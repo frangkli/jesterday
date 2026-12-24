@@ -8,14 +8,10 @@ import type { DB } from "./schema.gen.ts";
 export type Database = Kysely<DB>;
 
 export function connect(connectionString: string, max = 10): Database {
+  // Our queries read few rows. Compiling them first can take a hundred times as long as running them.
+  const options = "-c jit=off";
   // allowExitOnIdle lets the process end by itself once the server has closed.
-  // No jit: it takes longer to compile our queries than to run them.
-  const pool = new pg.Pool({
-    connectionString,
-    max,
-    allowExitOnIdle: true,
-    options: "-c jit=off",
-  });
+  const pool = new pg.Pool({ connectionString, max, options, allowExitOnIdle: true });
   // Without a listener, a dropped idle connection crashes the process.
   pool.on("error", (error) => console.error("[db] idle connection failed:", error.message));
   return new Kysely<DB>({

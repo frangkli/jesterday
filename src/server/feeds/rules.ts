@@ -1,7 +1,7 @@
 import { sql } from "kysely";
 
 import type { Database } from "../db.ts";
-import { isWelcome, type Viewer } from "../people/read.ts";
+import { notBlocked, type Viewer } from "../people/read.ts";
 
 /** Who reads, and the words they never want to see as one pattern for Postgres. */
 export interface Reader {
@@ -35,6 +35,12 @@ function wordPattern(word: string) {
   );
 }
 
+/** Leaves out people the reader muted, and those where either blocked the other. */
+export const isWelcome = ({ viewer }: Pick<Reader, "viewer">, column: string) => sql<boolean>`(
+  ${notBlocked(viewer, column)}
+  AND NOT EXISTS (SELECT FROM mutes WHERE muter_id = ${viewer} AND muted_id = ${sql.ref(column)})
+)`;
+
 /** Without muted words, in the post itself or in the one it quotes. Your own always pass. */
 export const isClean = ({ viewer, mutedWords }: Reader, post: string) =>
   mutedWords === null
@@ -48,7 +54,7 @@ export const isClean = ({ viewer, mutedWords }: Reader, post: string) =>
 /** A post the reader may see and wants to: out, still there, not hidden, by nobody they avoid. */
 export const isWanted = (reader: Reader, post: string) => sql<boolean>`(
   ${sql.ref(`${post}.publishedAt`)} IS NOT NULL AND ${sql.ref(`${post}.deletedAt`)} IS NULL
-  AND ${isWelcome(reader.viewer, `${post}.authorId`)}
+  AND ${isWelcome(reader, `${post}.authorId`)}
   AND NOT EXISTS (
     SELECT FROM hidden_posts
     WHERE user_id = ${reader.viewer ?? ""} AND post_id = ${sql.ref(`${post}.id`)}

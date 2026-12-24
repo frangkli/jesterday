@@ -47,7 +47,7 @@ const unless = ({ without }: Term) => (without ? sql`NOT` : sql``);
 function matches({ from, tags, words }: Query, viewer: Viewer) {
   const wanted = sql`websearch_to_tsquery('simple', ${words})`;
   const rules = [
-    sql`event.published_at IS NOT NULL AND event.deleted_at IS NULL AND event.kind <> 'repost'`,
+    sql`event.published_at IS NOT NULL AND event.deleted_at IS NULL AND event.kind = 'post'`,
     notBlocked(viewer, "event.authorId"),
     ...(words ? [sql`event.search @@ ${wanted}`] : []),
     ...tags.map(
@@ -66,8 +66,8 @@ function matches({ from, tags, words }: Query, viewer: Viewer) {
 
 /**
  * "Latest" and "media" are in the order of time. In "top" a post counts as a month younger each
- * time its likes double. Finds replies too. Only what is out has `search`, so nothing that waits
- * can be found, by its author neither.
+ * time its likes double. Replies are not found, for the same reason that they have no row in a home
+ * feed: they don't wait.
  */
 export async function searchPosts(
   db: Database,

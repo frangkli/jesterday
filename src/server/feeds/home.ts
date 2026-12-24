@@ -4,9 +4,9 @@ import type { FeedPage, Person } from "#/shared/contract.ts";
 
 import { type Database, exact } from "../db.ts";
 import { getList } from "../people/lists.ts";
-import { isWelcome, loadPeople, type Viewer } from "../people/read.ts";
+import { loadPeople, type Viewer } from "../people/read.ts";
 import { isNewestNote, type Line, lineColumns, lineTables, toRows } from "./lines.ts";
-import { isWanted, loadReader, type Reader } from "./rules.ts";
+import { isWanted, isWelcome, loadReader, type Reader } from "./rules.ts";
 
 const PAGE = 20;
 /** `freshRows` stops counting here. */
@@ -66,7 +66,7 @@ const byTime =
     for (;;) {
       const { rows } = await sql<Line & { kept: boolean }>`
         WITH author AS MATERIALIZED (
-          SELECT id FROM (${people}) person WHERE ${isWelcome(reader.viewer, "person.id")}
+          SELECT id FROM (${people}) person WHERE ${isWelcome(reader, "person.id")}
         ), everyone AS MATERIALIZED (
           SELECT id, published_at, author_id FROM posts
           WHERE published_at <= ${asOf} AND published_at > ${since} AND kind <> 'reply'
@@ -134,7 +134,7 @@ const byHeat: Source = async (db, reader, { asOf, after }, limit) => {
       WHERE event.published_at <= ${asOf} AND event.kind <> 'reply'
         AND ${after ? sql`(event.hot, event.id) < (${after.rank}::timestamp - ${push}, ${after.id})` : sql`true`}
         AND event.hot >= ${from}
-        AND ${who} AND ${isWelcome(reader.viewer, "event.authorId")}
+        AND ${who} AND ${isWelcome(reader, "event.authorId")}
         AND CASE WHEN event.deleted_at IS NOT NULL THEN ${isNewestNote(asOf)}
           ELSE ${isWanted(reader, "post")} AND NOT EXISTS (
             SELECT FROM posts other
@@ -146,7 +146,7 @@ const byHeat: Source = async (db, reader, { asOf, after }, limit) => {
               AND other.published_at <= ${asOf}
               AND other.published_at >= (event.hot + ${push} - ${PUSH}) AT TIME ZONE 'UTC'
               AND (other.hot + ${pushFor("other.authorId")}, other.id) > (event.hot + ${push}, event.id)
-              AND ${isWelcome(reader.viewer, "other.authorId")}
+              AND ${isWelcome(reader, "other.authorId")}
           ) END
       ORDER BY event.hot DESC, event.id DESC
       LIMIT ${limit}`;

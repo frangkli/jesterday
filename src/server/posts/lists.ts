@@ -4,8 +4,8 @@ import type { FeedPage } from "#/shared/contract.ts";
 
 import { type Database, exact, readCursor, writeCursor } from "../db.ts";
 import { forbidden } from "../errors.ts";
-import { isWanted, loadReader } from "../feeds/rules.ts";
-import { isWelcome, loadCards, notBlocked, type Viewer } from "../people/read.ts";
+import { isWanted, isWelcome, loadReader } from "../feeds/rules.ts";
+import { loadCards, notBlocked, type Viewer } from "../people/read.ts";
 import { findPost, isGone, loadPosts } from "./read.ts";
 
 const PAGE = 30;
@@ -100,14 +100,14 @@ export async function listPeople(
     what === "likes"
       ? {
           from: sql`likes`,
-          where: sql`post_id = ${id} AND ${isWelcome(viewer, "likes.userId")}`,
+          where: sql`post_id = ${id} AND ${isWelcome({ viewer }, "likes.userId")}`,
           id: "likes.userId",
           at: "likes.createdAt",
         }
       : {
           from: sql`posts`,
           where: sql`repost_of_id = ${id} AND published_at IS NOT NULL AND deleted_at IS NULL
-            AND ${isWelcome(viewer, "posts.authorId")}`,
+            AND ${isWelcome({ viewer }, "posts.authorId")}`,
           id: "posts.authorId",
           at: "posts.publishedAt",
         },

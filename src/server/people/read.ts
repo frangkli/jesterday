@@ -21,13 +21,6 @@ export const notBlocked = (viewer: Viewer, column: string) =>
         AND NOT EXISTS (SELECT FROM blocks WHERE blocked_id = ${viewer} AND blocker_id = ${sql.ref(column)})
       )`;
 
-/** The same, and without people the viewer muted. For feeds and other lists that nobody asked for by name. */
-export const isWelcome = (viewer: Viewer, column: string) => sql<boolean>`(
-  ${notBlocked(viewer, column)} AND NOT EXISTS (
-    SELECT FROM mutes WHERE muter_id = ${viewer ?? ""} AND muted_id = ${sql.ref(column)}
-  )
-)`;
-
 /** Names and photos by id. Always the current ones, not those from the day a post was written. */
 export async function loadPeople(
   db: Database,
