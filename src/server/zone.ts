@@ -12,8 +12,8 @@ async function readNames(db: Database) {
 
 /** Where the days of whoever sent this begin and end. UTC when they don't say, or it makes no sense. */
 export async function timeZoneOf(db: Database, headers: Headers): Promise<string> {
-  const cookie = /(?:^|; )time-zone=([^;]*)/.exec(headers.get("cookie") ?? "")?.[1];
-  const name = headers.get("x-time-zone") ?? cookie?.replaceAll(/%2F/gi, "/");
+  const cookies = new URLSearchParams(headers.get("cookie")?.replaceAll("; ", "&"));
+  const name = headers.get("x-time-zone") ?? cookies.get("time-zone");
   if (!name) return "UTC";
   known ??= readNames(db).catch((error: unknown) => {
     known = undefined;

@@ -150,6 +150,40 @@ describe("what a post says", () => {
     });
   });
 
+  test("has three parts in a list and all of them on its own page", async () => {
+    const id = await world.post(ann);
+    const part = (text: string, link: string | null = null) => ({
+      text,
+      media: [],
+      poll: null,
+      link,
+    });
+    await world.db
+      .updateTable("posts")
+      .set({ parts: toJson(["1", "2", "3", "4", "5"].map((text) => part(text))), hasMedia: true })
+      .where("id", "=", id)
+      .execute();
+    const by = await quote(bob, id);
+    const texts = (post: unknown) =>
+      expect.objectContaining({
+        partCount: 5,
+        parts: (post === "whole" ? ["1", "2", "3", "4", "5"] : ["1", "2", "3"]).map((text) =>
+          expect.objectContaining({ text }),
+        ),
+      });
+    const { posts, people, feeds } = world.as(bob);
+    expect((await posts.get({ id })).post).toEqual(texts("whole"));
+    expect((await posts.get({ id: by })).post.quote).toEqual(texts("short"));
+    const { rows } = await feeds.list({ name: "for-you" });
+    expect(rows).toMatchObject([
+      { post: { id: by, partCount: 1, quote: texts("short") } },
+      { post: texts("short") },
+    ]);
+    // Any part can have the photo that someone looks for there.
+    const media = await people.feed({ handle: "ann", tab: "media" });
+    expect(media.rows).toMatchObject([{ post: texts("whole") }]);
+  });
+
   test("names people as they are called today", async () => {
     const id = await world.post(ann);
     await world.db

@@ -291,3 +291,23 @@ describe("people who blocked each other", () => {
       });
   });
 });
+
+test("someone who was tagged can take their name off, and only theirs", async () => {
+  const cat = await world.person("cat");
+  const { id } = await world.as(ann).posts.schedule({
+    id: newId(),
+    parts: [{ text: "With @bob" }],
+    dueAt: inDays(30),
+    tagged: [bob, cat],
+  });
+  // Nobody knows about it yet.
+  await expect(world.as(cat).posts.untag({ id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await world.publish();
+  await world.as(cat).posts.untag({ id });
+  await world.as(cat).posts.untag({ id });
+  expect((await read(null, id)).tagged).toMatchObject([{ handle: "bob" }]);
+  // The text still mentions bob, and what he heard about that stays.
+  await world.as(bob).posts.untag({ id });
+  expect((await read(null, id)).tagged).toEqual([]);
+  expect(await world.told()).toEqual(["ann: published", "bob: mention by ann"]);
+});

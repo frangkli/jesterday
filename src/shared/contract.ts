@@ -134,10 +134,11 @@ const PlainPost = z.object({
   author: Person,
   kind: z.enum(["post", "reply"]),
   /**
-   * Everywhere but in `posts.get` only the first three, so that a feed stays small. The two media tabs
-   * have all of them too, because any part can have a photo. `partCount` says how many there are.
+   * The first three at most, so that a feed stays small. All of them in the `post` of `posts.get`, and
+   * in the two media tabs, because any part can have the photo.
    */
   parts: z.array(Part),
+  /** How many there are. */
   partCount: z.int(),
   writtenAt: When,
   dueAt: When,
@@ -264,7 +265,7 @@ export type ScheduledItem = z.infer<typeof ScheduledItem>;
 
 /** A GIF that someone picked from KLIPY. It stays there, because KLIPY allows no copies. */
 const NewGif = z.object({
-  /** The addresses KLIPY gave for its `mp4` and for a `jpg` or `webp` of the first picture. */
+  /** What KLIPY gave as the `mp4` and as the `jpg`, unchanged. */
   url: z.string().check(z.maxLength(2048)),
   still: z.optional(z.nullable(z.string().check(z.maxLength(2048)))),
   width: z.int().check(z.positive(), z.maximum(20_000)),
@@ -380,7 +381,7 @@ const LiveEvent = z.object({
    * this and `authorId`, because its own `id` is in none of them.
    */
   repostOf: z.optional(z.string()),
-  /** For `deleted`: the day the note about it says. */
+  /** For a repost in `deleted`: when it was due, which is the day its note says. */
   dueAt: z.optional(When),
   /** For `reply`: the post it answers and the top of the conversation. */
   parentId: z.optional(z.string()),
