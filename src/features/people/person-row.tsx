@@ -34,7 +34,11 @@ export function PersonRow({ person, action }: PersonRowProps) {
           <span className="min-w-0 shrink-[3] truncate text-14 text-ink-3 max-[359px]:hidden">
             @{handle}
           </span>
-          {relation?.followsYou && <FollowsYou />}
+          {relation?.followsYou && (
+            <span className="shrink-0 max-[359px]:hidden">
+              <FollowsYou />
+            </span>
+          )}
         </span>
         {bio && (
           <span dir="auto" className="line-clamp-2 text-14 wrap-anywhere text-ink-2">

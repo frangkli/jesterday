@@ -15,7 +15,7 @@ export function Settings() {
   const { setShortcutsOpen } = useCompose();
   return (
     <>
-      <TitleHeader title="Settings" />
+      <TitleHeader title="Settings" back />
       <Section title="You">
         <You />
         <Place to="/settings/account" words="Your data, or delete your account">

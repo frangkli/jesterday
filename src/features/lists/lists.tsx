@@ -32,6 +32,7 @@ export function Lists() {
     <>
       <TitleHeader
         title="Lists"
+        back
         end={
           lists.length > 0 && (
             <Button size={32} onClick={create} className="-mr-0.5">
