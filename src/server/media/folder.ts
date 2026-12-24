@@ -97,7 +97,8 @@ export const folder = (): Storage => ({
   remove: (key) => rm(fileOf(key), { force: true }),
 
   async serve(key, type, request) {
-    const file = await openAsBlob(fileOf(key)).catch(() => null);
+    // Throws at once, not later, when there is no such file.
+    const file = await Promise.try(() => openAsBlob(fileOf(key))).catch(() => null);
     if (!file) return new Response("Not found", { status: 404 });
     const headers = new Headers({
       "content-type": type,
