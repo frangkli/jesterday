@@ -4,7 +4,7 @@ import {
   type UseSuspenseInfiniteQueryOptions,
   useSuspenseInfiniteQuery,
 } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 import { More, Pages } from "#/features/feed/feed.tsx";
 import { Rows } from "#/features/feed/rows.tsx";
@@ -28,6 +28,8 @@ interface PeopleListProps {
     string | undefined
   >;
   empty: ReactNode;
+  /** Draws one of them, where there is something else to do than to follow. */
+  row?: ComponentType<{ item: PersonCard }>;
 }
 
 /** A list of people with everything around it, like `Feed` for posts. */
@@ -44,13 +46,13 @@ export const PeopleList = (props: PeopleListProps) => (
 
 const Entry = ({ item }: { item: PersonCard }) => <PersonRow person={item} />;
 
-function People({ name, query, empty }: PeopleListProps) {
+function People({ name, query, empty, row = Entry }: PeopleListProps) {
   const list = useSuspenseInfiniteQuery(query);
   const people = list.data.pages.flatMap(({ items }) => items);
   if (people.length === 0) return empty;
   return (
     <>
-      <Rows name={name} items={people} keyOf={({ id }) => id} row={Entry} />
+      <Rows name={name} items={people} keyOf={({ id }) => id} row={row} />
       <More query={list} skeleton={<PeopleSkeleton count={2} />} />
     </>
   );

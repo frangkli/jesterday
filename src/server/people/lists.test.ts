@@ -123,6 +123,10 @@ test("at most five are pinned, and they come first in the order you pinned them"
   await pin(4, false);
   expect((await names(ann)).slice(0, 3)).toEqual(["3", "1", "2"]);
 
+  // Another order. The one that is left out stays behind the others, and a list of nobody’s is ignored.
+  await world.as(ann).lists.order({ ids: [lists[1]!, newId(), lists[2]!, lists[0]!] });
+  expect((await names(ann)).slice(0, 4)).toEqual(["2", "3", "1", expect.stringMatching(/[46]/)]);
+
   // Pinning someone else's list also follows it.
   const { id } = await create(bob, { name: "Bob’s" });
   await world.as(ann).lists.pin({ id, on: true });
@@ -170,4 +174,33 @@ test("people who blocked each other do not meet in lists", async () => {
   await expect(
     world.as(ann).lists.setMember({ id, personId: bob, on: true }),
   ).rejects.toMatchObject({ code: "FORBIDDEN" });
+});
+
+test("whoever was put in a list finds it and can leave, but not come back", async () => {
+  const [open, secret] = [
+    await create(ann, { name: "Open" }),
+    await create(ann, { name: "Secret", private: true }),
+  ];
+  const own = await create(bob, { name: "Own" });
+  const add = (owner: string, id: string) =>
+    world.as(owner).lists.setMember({ id, personId: bob, on: true });
+  await add(ann, open.id);
+  await add(ann, secret.id);
+  await add(bob, own.id);
+
+  const { lists } = world.as(bob);
+  expect(await lists.joined()).toMatchObject([
+    { name: "Open", members: 1, mine: { following: false, member: true } },
+  ]);
+  expect(await world.as(ann).lists.get({ id: open.id })).toMatchObject({ mine: { member: false } });
+
+  const leave = (id: string) => lists.setMember({ id, personId: bob, on: false });
+  await leave(open.id);
+  expect(await lists.joined()).toEqual([]);
+  await expect(add(bob, open.id)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  // Only yourself, and leaving a secret list says nothing about it.
+  await expect(lists.setMember({ id: open.id, personId: ann, on: false })).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
+  expect(await leave(secret.id)).toEqual(await leave(newId()));
 });

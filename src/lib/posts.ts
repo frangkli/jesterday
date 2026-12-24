@@ -203,11 +203,13 @@ export function useUnrepost() {
           scope: { id: `repost ${post.id}` },
           mutationFn: () => api.posts.unrepost({ postId: post.id }),
           onSuccess: () => {
-            if (author) markRepostDeleted(client, post.id, author.id);
-            changePost(client, post.id, (cached) => ({
-              ...cached,
-              mine: { ...cached.mine, repost: null },
-            }));
+            if (author)
+              markRepostDeleted(client, {
+                id: repost.id,
+                repostOf: post.id,
+                authorId: author.id,
+                dueAt: repost.dueAt,
+              });
             void refreshScheduled(client);
             onDone?.();
           },

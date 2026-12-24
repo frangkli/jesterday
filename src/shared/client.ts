@@ -12,11 +12,13 @@ interface Options {
   origin: string | (() => string);
   /** A phone sends its session here. The website sends a cookie instead. */
   token?: () => Promise<string | null>;
+  /** Where the reader's days begin and end, such as `Europe/Berlin`. The website has a cookie for it. */
+  timeZone?: () => string;
   /** Lets the server see which app versions are still in use, such as `ios/1.4.0`. */
   app?: string;
 }
 
-export function createApi({ origin, token, app }: Options): Api {
+export function createApi({ origin, token, timeZone, app }: Options): Api {
   return createORPCClient(
     new OpenAPILink(contract, {
       url: () => `${typeof origin === "string" ? origin : origin()}/api/v1`,
@@ -24,6 +26,7 @@ export function createApi({ origin, token, app }: Options): Api {
         const session = await token?.();
         return {
           ...(session ? { authorization: `Bearer ${session}` } : {}),
+          ...(timeZone ? { "x-time-zone": timeZone() } : {}),
           ...(app ? { "x-app": app } : {}),
         };
       },

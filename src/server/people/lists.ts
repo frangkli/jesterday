@@ -246,3 +246,16 @@ export async function pinList(db: Database, viewer: string, id: string, on: bool
       .execute();
   });
 }
+
+/** They are in the order of when they were pinned, so a new order is new times. */
+export async function orderPinned(db: Database, viewer: string, ids: string[]) {
+  await sql`
+    UPDATE list_follows SET pinned_at = now() - interval '1 second' * place.up
+    FROM (
+      SELECT list_id AS id,
+        row_number() OVER (ORDER BY array_position(${ids}::text[], list_id) DESC NULLS FIRST, pinned_at DESC) AS up
+      FROM list_follows WHERE user_id = ${viewer} AND pinned_at IS NOT NULL
+    ) place
+    WHERE user_id = ${viewer} AND list_id = place.id
+  `.execute(db);
+}

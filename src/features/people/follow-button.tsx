@@ -1,39 +1,37 @@
-import { useState } from "react";
-
-import { cn } from "#/lib/cn.ts";
-import { useFollow, usePendingPerson } from "#/lib/people.ts";
+import { useMe } from "#/lib/me.ts";
+import { useBlock, useFollow, usePendingPerson } from "#/lib/people.ts";
 import type { PersonCard } from "#/shared/contract.ts";
-import { Button } from "#/ui/button.tsx";
+import { StateButton } from "#/ui/state-button.tsx";
+import { toast } from "#/ui/toast.ts";
 
-/** Keeps one width in both states, so nothing around it moves. Not there for yourself. */
+/** Follows someone, or unblocks them first. Not there for yourself, or when they blocked you. */
 export function FollowButton({ person }: { person: PersonCard }) {
-  const { relation, name, ...rest } = usePendingPerson(person);
+  const shown = usePendingPerson(person);
+  const { person: me } = useMe();
   const follow = useFollow();
-  // Says "Following" right after you follow, and only offers to stop once you come back to it.
-  const [pressed, setPressed] = useState(false);
-  if (!relation) return null;
-  const { following } = relation;
+  const block = useBlock();
+  const { relation, name } = shown;
+  if (relation?.blocking)
+    return (
+      <StateButton
+        isOn
+        start="Follow"
+        now="Blocked"
+        stop="Unblock"
+        about={name}
+        onPress={() => block(person, false, () => toast(`Unblocked ${name}`))}
+      />
+    );
+  // Signed out nobody has a relation, and pressing leads to the sign-in page.
+  if (relation?.blockedBy || (me && !relation)) return null;
   return (
-    <Button
-      size={32}
-      variant={following ? "soft" : "outline"}
-      aria-pressed={following}
-      aria-label={`${following ? "Unfollow" : "Follow"} ${name}`}
-      onClick={() => {
-        setPressed(true);
-        follow({ ...rest, name, relation });
-      }}
-      onPointerLeave={() => setPressed(false)}
-      className="group/follow w-21"
-    >
-      {following ? (
-        <>
-          <span className={cn(!pressed && "group-hover/follow:hidden")}>Following</span>
-          <span className={cn("hidden", !pressed && "group-hover/follow:inline")}>Unfollow</span>
-        </>
-      ) : (
-        "Follow"
-      )}
-    </Button>
+    <StateButton
+      isOn={relation?.following ?? false}
+      start="Follow"
+      now="Following"
+      stop="Unfollow"
+      about={name}
+      onPress={() => follow(shown)}
+    />
   );
 }

@@ -54,10 +54,13 @@ export async function createWorld() {
     },
 
     /** The API as this person sees it, or as a visitor without an account. */
-    as: (id: string | null) =>
+    as: (id: string | null, headers: Record<string, string> = {}) =>
       createRouterClient(router, {
         context: {
-          headers: new Headers(id === null ? {} : { cookie: signInAs(id).split(";")[0]! }),
+          headers: new Headers({
+            ...(id === null ? {} : { cookie: signInAs(id).split(";")[0]! }),
+            ...headers,
+          }),
         },
       }),
 

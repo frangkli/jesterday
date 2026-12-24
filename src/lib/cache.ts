@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-import type { FeedRow, Gone, PersonCard, PlainPost, Post } from "#/shared/contract.ts";
+import type { FeedRow, Gone, Person, PersonCard, PlainPost, Post } from "#/shared/contract.ts";
 
 /** What a change makes of one thing. Null takes it out of the list it is in. */
 type Change = (node: object) => object | null;
@@ -74,6 +74,15 @@ export function changePerson(
   changeCached(client, (node) => (isCard(node) && node.id === id ? change(node) : node));
 }
 
+const isPerson = (node: object): node is Person => "handle" in node && "avatar" in node;
+
+/** Someone has a new name, handle or photo. It shows on everything they are named on. */
+export function changeName(client: QueryClient, { id, handle, name, avatar }: Person) {
+  changeCached(client, (node) =>
+    isPerson(node) && node.id === id ? { ...node, handle, name, avatar } : node,
+  );
+}
+
 /** A feed row that closed while the reader was there. The next fetch leaves it out. */
 export interface ClosedRow {
   kind: "closed";
@@ -109,13 +118,14 @@ export function reopenRows(client: QueryClient, matches: (row: PostRow) => boole
   changeCached(client, (node) => (isClosedRow(node) && matches(node.was()) ? node.was() : node));
 }
 
-export const note = ({ key, post, repostedBy }: PostRow): FeedRow => ({
+/** The note that takes the place of a post, or of a repost when `dueAt` says when that was due. */
+export const note = ({ key, post, repostedBy }: PostRow, dueAt = post.dueAt): FeedRow => ({
   kind: "deleted",
   key,
   author: repostedBy ?? post.author,
   what: repostedBy ? "repost" : "post",
   count: 1,
-  dueAt: (repostedBy && post.mine.repost?.dueAt) ?? post.dueAt,
+  dueAt,
   wasLive: true,
 });
 
@@ -130,9 +140,25 @@ export function markDeleted(client: QueryClient, id: string) {
   });
 }
 
-/** The same for a repost of yours. Other people's have ids that nobody else gets to know. */
-export function markRepostDeleted(client: QueryClient, postId: string, myId: string) {
+interface DeletedRepost {
+  id: string;
+  /** The post it repeats, which stays. */
+  repostOf: string;
+  authorId: string;
+  dueAt: string;
+}
+
+/** The same for a repost, by you or by someone else. If it was yours, you can repost again. */
+export function markRepostDeleted(
+  client: QueryClient,
+  { id, repostOf, authorId, dueAt }: DeletedRepost,
+) {
   changeCached(client, (node) =>
-    isPostRow(node) && node.post.id === postId && node.repostedBy?.id === myId ? note(node) : node,
+    isPostRow(node) && node.post.id === repostOf && node.repostedBy?.id === authorId
+      ? note(node, dueAt)
+      : node,
+  );
+  changePost(client, repostOf, (post) =>
+    post.mine.repost?.id === id ? { ...post, mine: { ...post.mine, repost: null } } : post,
   );
 }

@@ -4,7 +4,7 @@ import { expect, test } from "vite-plus/test";
 import type { Notification } from "#/shared/contract.ts";
 
 import { addPeople, addPosts, useDatabase } from "../../../test/scene.ts";
-import { countUnread, listNotifications, markSeen } from "./notifications.ts";
+import { countNew, countUnread, listNotifications, markSeen } from "./notifications.ts";
 
 const world = useDatabase();
 
@@ -93,6 +93,56 @@ test("groups likes and reposts of one post and new followers, by day", async () 
   ]);
   expect(await read("mentions")).toEqual(["quote b1 bob", "reply a1 ann"]);
   expect(await countUnread(world.db, "me")).toBe(8);
+});
+
+test("a day is one where the reader is", async () => {
+  await setUp();
+  await tell(
+    { kind: "like", by: "ann", post: "m1", day: 2 },
+    { kind: "like", by: "bob", post: "m1", day: 2 },
+  );
+  // Around midnight in UTC, which is the afternoon in Los Angeles.
+  await sql`UPDATE notifications SET created_at = date_trunc('day', created_at, 'UTC')
+    + CASE actor_id WHEN 'ann' THEN -1 ELSE 1 END * interval '1 hour'`.execute(world.db);
+  const timeZone = "America/Los_Angeles";
+  expect(await read()).toEqual(["like m1 bob", "like m1 ann"]);
+  expect(await countUnread(world.db, "me")).toBe(2);
+  const { items } = await listNotifications(world.db, "me", "all", { timeZone });
+  expect(draw(items)).toEqual(["like m1 bob+ann"]);
+  expect(await countUnread(world.db, "me", timeZone)).toBe(1);
+});
+
+test("counts what came after the list that is open, and says from whom", async () => {
+  await setUp();
+  const fresh = (tab: "all" | "mentions", asOf: string) =>
+    countNew(world.db, "me", { tab, since: new Date(asOf) });
+  const empty = await listNotifications(world.db, "me", "all");
+  await tell(
+    { kind: "like", by: "ann", post: "m1", day: 2 },
+    { kind: "follow", by: "cat", day: 2 },
+  );
+  expect(await fresh("all", empty.asOf)).toMatchObject({
+    count: 2,
+    people: [{ id: "cat" }, { id: "ann" }],
+  });
+
+  const { asOf } = await listNotifications(world.db, "me", "all");
+  expect(await fresh("all", asOf)).toEqual({ count: 0, people: [] });
+  // Two likes are one notification, and what time did has no face.
+  await tell(
+    { kind: "like", by: "bob", post: "m1" },
+    { kind: "like", by: "cat", post: "m1" },
+    { kind: "reply", by: "ann", post: "a1" },
+    { kind: "published", post: "m2" },
+  );
+  expect(await fresh("all", asOf)).toMatchObject({
+    count: 3,
+    people: [{ id: "ann" }, { id: "cat" }, { id: "bob" }],
+  });
+  expect(await fresh("mentions", asOf)).toMatchObject({ count: 1, people: [{ id: "ann" }] });
+  // It is a question about this list. What was seen elsewhere makes no difference.
+  await markSeen(world.db, "me");
+  expect((await fresh("all", asOf)).count).toBe(3);
 });
 
 test("shows eight faces and counts everyone", async () => {

@@ -6,6 +6,7 @@ import {
   listPeople,
   loadList,
   loadLists,
+  orderPinned,
   pinList,
   removeList,
   setMember,
@@ -42,6 +43,10 @@ export const lists = {
   }),
   pin: signedIn.lists.pin.handler(async ({ context, input }) => {
     await pinList(db(), context.viewer, input.id, input.on);
+    return done;
+  }),
+  order: signedIn.lists.order.handler(async ({ context, input }) => {
+    await orderPinned(db(), context.viewer, input.ids);
     return done;
   }),
 };

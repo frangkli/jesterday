@@ -5,9 +5,9 @@ import { watchLive } from "#/shared/client.ts";
 import type { LiveEvent } from "#/shared/contract.ts";
 
 import { api, orpc } from "./api.ts";
-import { changePost, markDeleted } from "./cache.ts";
+import { changePost, markDeleted, markRepostDeleted } from "./cache.ts";
 import { refreshMe } from "./me.ts";
-import { scheduledQuery } from "./queries.ts";
+import { postQuery, scheduledQuery } from "./queries.ts";
 
 /** A tab in the background lets go of its connection after this long. */
 const PATIENCE_MS = 60_000;
@@ -44,17 +44,33 @@ function catchUp(client: QueryClient) {
   });
 }
 
+/** Your own repost went out. Nobody else has it in what they were sent. */
+const markRepostLive = (client: QueryClient, id: string, repostOf: string) =>
+  changePost(client, repostOf, (post) => {
+    const { repost } = post.mine;
+    return repost?.id === id
+      ? { ...post, mine: { ...post.mine, repost: { ...repost, live: true } } }
+      : post;
+  });
+
 function takeIn(client: QueryClient, event: LiveEvent, askFresh: () => void) {
-  const { kind, id } = event;
+  const { kind, id, repostOf, authorId, dueAt } = event;
   switch (kind) {
     case "resync":
       catchUp(client);
       break;
     case "published":
       askFresh();
+      if (!id) break;
+      if (repostOf) markRepostLive(client, id, repostOf);
+      // Its author may have it open, and from now on people can answer.
+      else void client.invalidateQueries({ queryKey: postQuery(id).queryKey });
       break;
     case "deleted":
-      if (id) markDeleted(client, id);
+      if (!id) break;
+      if (repostOf && authorId && dueAt)
+        markRepostDeleted(client, { id, repostOf, authorId, dueAt });
+      else markDeleted(client, id);
       break;
     case "counts":
       if (id)
@@ -70,7 +86,7 @@ function takeIn(client: QueryClient, event: LiveEvent, askFresh: () => void) {
       break;
     case "inbox":
       void refreshMe(client);
-      void client.invalidateQueries({ queryKey: orpc.notifications.list.key() });
+      void client.invalidateQueries({ queryKey: orpc.notifications.key() });
       break;
     case "scheduled":
       void refreshMe(client);

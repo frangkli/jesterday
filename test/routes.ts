@@ -151,6 +151,7 @@ export function goodInputs({ person, post, poll, me, uploads }: About): Record<s
     "lists.people": { id: me.list, what: "members", cursor },
     "lists.follow": { id: me.list, on: true },
     "lists.pin": { id: me.list, on: true },
+    "lists.order": { ids: [me.list] },
     "lists.remove": { id: me.list },
     "media.start": {
       kind: "image",
