@@ -645,6 +645,10 @@ export const contract = {
     pin: put("/lists/{id}/pinned")
       .input(z.extend(Switch, { id: Id }))
       .output(Done),
+    /** The order of the pinned ones. Ids of others are ignored, and pinned ones left out go last. */
+    order: put("/pinned-lists")
+      .input(z.object({ ids: z.array(Id).check(z.maxLength(20)) }))
+      .output(Done),
   },
 
   media: {

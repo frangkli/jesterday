@@ -87,4 +87,22 @@ export const notificationsQuery = (tab: "all" | "mentions") =>
   });
 
 export const listsQuery = orpc.lists.all.queryOptions({ input: {} });
+/** Your lists, each with whether this person is in it. */
+export const listsWithQuery = (personId: string) =>
+  orpc.lists.all.queryOptions({ input: { personId } });
 export const listQuery = (id: string) => orpc.lists.get.queryOptions({ input: { id } });
+export const listPeopleQuery = (id: string, what: "members" | "followers") =>
+  orpc.lists.people.infiniteOptions({
+    ...pages,
+    input: (cursor: string | undefined) => ({ id, what, cursor }),
+  });
+
+export const mutedQuery = orpc.me.muted.infiniteOptions({
+  ...pages,
+  input: (cursor: string | undefined) => ({ cursor }),
+});
+export const blockedQuery = orpc.me.blocked.infiniteOptions({
+  ...pages,
+  input: (cursor: string | undefined) => ({ cursor }),
+});
+export const mutedWordsQuery = orpc.me.words.queryOptions();

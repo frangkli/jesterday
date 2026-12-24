@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-import type { FeedRow, Gone, PersonCard, PlainPost, Post } from "#/shared/contract.ts";
+import type { FeedRow, Gone, Person, PersonCard, PlainPost, Post } from "#/shared/contract.ts";
 
 /** What a change makes of one thing. Null takes it out of the list it is in. */
 type Change = (node: object) => object | null;
@@ -72,6 +72,15 @@ export function changePerson(
   change: (person: PersonCard) => PersonCard,
 ) {
   changeCached(client, (node) => (isCard(node) && node.id === id ? change(node) : node));
+}
+
+const isPerson = (node: object): node is Person => "handle" in node && "avatar" in node;
+
+/** Someone has a new name, handle or photo. It shows on everything they are named on. */
+export function changeName(client: QueryClient, { id, handle, name, avatar }: Person) {
+  changeCached(client, (node) =>
+    isPerson(node) && node.id === id ? { ...node, handle, name, avatar } : node,
+  );
 }
 
 /** A feed row that closed while the reader was there. The next fetch leaves it out. */

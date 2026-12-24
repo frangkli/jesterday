@@ -237,7 +237,56 @@ export const LogOutIcon = icon(16, () => (
   </>
 ));
 
+export const SmallCheckListIcon = icon(16, () => (
+  <>
+    <path d="M2.75 4h7M2.75 8h4.5M2.75 12h4.5" />
+    <path d="m9.25 10.75 1.75 1.75 3-3.5" />
+  </>
+));
+export const BlockIcon = icon(16, () => (
+  <>
+    <circle cx="8" cy="8" r="5.5" />
+    <path d="m4.25 4.25 7.5 7.5" />
+  </>
+));
+export const LockIcon = icon(16, () => (
+  <>
+    <rect x="3.25" y="7" width="9.5" height="6.5" rx="1.75" />
+    <path d="M5.25 6.75V5a2.75 2.75 0 0 1 5.5 0v1.75" />
+  </>
+));
+export const PenIcon = icon(16, () => (
+  <path d="m10.9 2.9 2.2 2.2a.9.9 0 0 1 0 1.27L6.4 13.1l-3.4.75.75-3.4 6.6-6.75a.9.9 0 0 1 .55-.8Z" />
+));
+export const GripIcon = icon(16, () => (
+  <g fill="currentColor" stroke="none">
+    {[4, 8, 12].flatMap((y) => [
+      <circle key={`${y} left`} cx="6" cy={y} r="1.1" />,
+      <circle key={`${y} right`} cx="10" cy={y} r="1.1" />,
+    ])}
+  </g>
+));
+export const ClockIcon = icon(16, () => (
+  <>
+    <circle cx="8" cy="8" r="5.5" />
+    <path d="M8 5v3.25l2 1.25" />
+  </>
+));
+export const SmallPlusIcon = icon(16, () => <path d="M8 3.25v9.5M3.25 8h9.5" />);
+
 /* On photos and videos, 20px */
+export const CameraIcon = icon(20, () => (
+  <>
+    <path d="M7.4 4.3c.3-.5.8-.8 1.4-.8h2.4c.6 0 1.1.3 1.4.8l.7 1.2h1.45c1.1 0 2 .9 2 2v6.75c0 1.1-.9 2-2 2H5.25a2 2 0 0 1-2-2V7.5c0-1.1.9-2 2-2H6.7l.7-1.2Z" />
+    <circle cx="10" cy="10.75" r="2.75" />
+  </>
+));
+export const StackIcon = icon(20, () => (
+  <>
+    <rect x="3.5" y="6.5" width="10" height="10" rx="2" />
+    <path d="M7 3.75h7.25a2.25 2.25 0 0 1 2.25 2.25v7.25" />
+  </>
+));
 export const PlayIcon = icon(20, () => (
   <path
     d="M6.75 4.6v10.8c0 .75.82 1.2 1.45.8l8.4-5.4a.95.95 0 0 0 0-1.6l-8.4-5.4a.95.95 0 0 0-1.45.8Z"
