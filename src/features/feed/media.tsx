@@ -6,7 +6,7 @@ import { cn } from "#/lib/cn.ts";
 import { scrollBehavior } from "#/lib/motion.ts";
 import type { Media, PlainPost } from "#/shared/contract.ts";
 import { Button } from "#/ui/button.tsx";
-import { ChevronLeftIcon, ChevronRightIcon, SmallCloseIcon } from "#/ui/icons.tsx";
+import { ChevronLeftIcon, ChevronRightIcon } from "#/ui/icons.tsx";
 
 import { AltButton, fillClass } from "./alt.tsx";
 import { Gif, Video } from "./clip.tsx";
@@ -21,12 +21,10 @@ interface MediaGridProps {
   /** Up to twenty photos, or one GIF, or one video. */
   media: Media[];
   /** The post they belong to, which is beside a photo when it is open. */
-  post?: PlainPost;
+  post: PlainPost;
   className?: string;
   /** Hides them until someone asks, because the writer said they may be upsetting. */
   isCovered?: boolean;
-  /** Marks them while writing. Without it they open full size. */
-  onRemove?: (id: string) => void;
 }
 
 const layouts: Record<number, string> = {
@@ -40,19 +38,16 @@ const layouts: Record<number, string> = {
 const uncovered = new Set<string>();
 
 /** The photos of a post, or its GIF or video. */
-export function MediaGrid({ media, post, className, isCovered = false, onRemove }: MediaGridProps) {
+export function MediaGrid({ media, post, className, isCovered = false }: MediaGridProps) {
   const name = media.map(({ id }) => id).join();
   const [covered, setCovered] = useState(isCovered && !uncovered.has(name));
-  const isWriting = onRemove !== undefined;
   const contents = (item: Media) => !covered && <Item item={item} post={post} />;
   return (
     <div className={cn("relative", className)}>
-      {media.length > IN_GRID && !isWriting ? (
+      {media.length > IN_GRID ? (
         <Strip photos={media}>{contents}</Strip>
       ) : (
-        <Grid media={media} onRemove={onRemove}>
-          {contents}
-        </Grid>
+        <Grid media={media}>{contents}</Grid>
       )}
       <AnimatePresence initial={false}>
         {covered && (
@@ -80,7 +75,7 @@ export function MediaGrid({ media, post, className, isCovered = false, onRemove 
   );
 }
 
-function Item({ item, post }: { item: Media; post: PlainPost | undefined }) {
+function Item({ item, post }: { item: Media; post: PlainPost }) {
   switch (item.kind) {
     case "image":
       return <Photo photo={item} post={post} />;
@@ -93,22 +88,14 @@ function Item({ item, post }: { item: Media; post: PlainPost | undefined }) {
 
 interface GridProps {
   media: Media[];
-  onRemove: ((id: string) => void) | undefined;
   children: (item: Media) => ReactNode;
 }
 
 /** One outer corner radius around the whole set, tighter corners where photos meet. */
-function Grid({ media, onRemove, children }: GridProps) {
+function Grid({ media, children }: GridProps) {
   const only = media.length === 1 ? media[0] : undefined;
-  const isWriting = onRemove !== undefined;
   return (
-    <div
-      className={cn(
-        "grid gap-[3px] select-none",
-        layouts[Math.min(media.length, IN_GRID)],
-        isWriting && !only && "aspect-[2/1]!",
-      )}
-    >
+    <div className={cn("grid gap-[3px] select-none", layouts[media.length])}>
       {media.map((item, index) => (
         <div
           key={item.id}
@@ -119,20 +106,10 @@ function Grid({ media, onRemove, children }: GridProps) {
           )}
           style={{
             backgroundColor: item.color ?? undefined,
-            ...(only && (isWriting ? whileWriting(only) : inFeed(only))),
+            ...(only && inFeed(only)),
           }}
         >
           {children(item)}
-          {onRemove && (
-            <button
-              type="button"
-              aria-label={`Remove ${item.alt || "this photo"}`}
-              onClick={() => onRemove(item.id)}
-              className="press hit absolute! top-2 right-2 flex size-7 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-md hover:bg-black/75"
-            >
-              <SmallCloseIcon />
-            </button>
-          )}
         </div>
       ))}
     </div>
@@ -216,18 +193,16 @@ const StripButton = ({ label, isHidden, onClick, children }: StripButtonProps) =
   </button>
 );
 
-function Photo({ photo, post }: { photo: Media; post: PlainPost | undefined }) {
+function Photo({ photo, post }: { photo: Media; post: PlainPost }) {
   const lightbox = useLightbox();
   return (
     <>
       <button
         type="button"
-        disabled={!post}
         aria-label={photo.alt ? `Open photo: ${photo.alt}` : "Open photo"}
         onPointerEnter={lightbox.prepare}
         onFocus={lightbox.prepare}
         onClick={(event) =>
-          post &&
           lightbox.open({
             post,
             photo: photo.id,
@@ -239,7 +214,7 @@ function Photo({ photo, post }: { photo: Media; post: PlainPost | undefined }) {
         data-photo={photo.id}
         // Invisible but still there, so a click can call the photo back on its way home.
         style={{ opacity: lightbox.away === photo.id ? 0 : undefined }}
-        className="photo-edge absolute inset-0 cursor-zoom-in rounded-[inherit] focus-visible:-outline-offset-2 disabled:cursor-default"
+        className="photo-edge absolute inset-0 cursor-zoom-in rounded-[inherit] focus-visible:-outline-offset-2"
       >
         <img
           src={photo.small}
@@ -249,11 +224,9 @@ function Photo({ photo, post }: { photo: Media; post: PlainPost | undefined }) {
           className={fillClass}
         />
       </button>
-      {post && (
-        <span className="absolute bottom-2 left-2 z-1 flex">
-          <AltButton>{photo.alt}</AltButton>
-        </span>
-      )}
+      <span className="absolute bottom-2 left-2 z-1 flex">
+        <AltButton>{photo.alt}</AltButton>
+      </span>
     </>
   );
 }
@@ -263,12 +236,6 @@ function inFeed({ kind, width, height }: Media) {
   const narrowest = kind === "video" ? 9 / 16 : 3 / 4;
   const ratio = Math.min(Math.max(width / height, narrowest), 5 / 2);
   return { aspectRatio: ratio, width: `min(100%, ${Math.round(TALLEST * ratio)}px)` };
-}
-
-/** Whole, but never so tall that the button to post it leaves the screen. */
-function whileWriting({ width, height }: Media) {
-  const ratio = width / height;
-  return { aspectRatio: ratio, width: `min(100%, ${Math.round(266 * ratio)}px)` };
 }
 
 function corners(count: number, index: number) {

@@ -89,16 +89,13 @@ function Skipping({ days }: { days: number }) {
             <p className="text-14 text-ink-3">Posts are going out…</p>
           ) : (
             <m.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
-              {isError ? (
+              {isError && (
                 <p className="text-14 text-ink-2">
                   That didn’t work, and no time went by. Is the server still running?
                 </p>
-              ) : (
-                data && <WentOut {...data} />
               )}
-              <p className="mt-4 text-13 text-ink-3">
-                Everything in this machine’s database is {plural(days, "day")} older now.
-              </p>
+              {data && <WentOut {...data} />}
+              <p className="mt-4 text-13 text-ink-3">Only this machine’s data got older.</p>
             </m.div>
           )}
         </div>
@@ -130,7 +127,7 @@ function WentOut({ mine, others }: Skipped) {
             {mine.slice(0, SHOWN).map(({ what, post, at }) => (
               <li key={`${what} ${post.id}`} className="flex items-baseline gap-4 py-1.5 text-14">
                 <span className="min-w-0 grow truncate">
-                  {what === "repost" ? "Repost" : <Words post={post} />}
+                  <Words what={what} post={post} />
                 </span>
                 <Day at={at} className="shrink-0 text-13 text-ink-3" />
               </li>
@@ -144,8 +141,9 @@ function WentOut({ mine, others }: Skipped) {
   );
 }
 
-function Words({ post }: { post: Skipped["mine"][number]["post"] }) {
-  if (isGone(post)) return "A post";
+function Words({ what, post }: Pick<Skipped["mine"][number], "what" | "post">) {
+  if (isGone(post)) return "A post you can’t see";
+  if (what === "repost") return `Repost of ${post.author.name}`;
   const [part] = post.parts;
   return part?.text || <MediaWords part={part} />;
 }

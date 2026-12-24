@@ -39,7 +39,7 @@ function useHandleCheck(handle: string) {
   return {
     /** Too short is only wrong once someone stops there. */
     isWrong: problem !== null && (problem !== "short" || settled === handle),
-    words: problem ? PROBLEMS[problem] : answer ? "Free." : "",
+    words: problem ? PROBLEMS[problem] : answer ? "Nobody has it yet." : "",
     canUse: handle !== "" && problem === null,
   };
 }

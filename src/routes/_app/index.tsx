@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_app/")({
     );
     return { arrivals: [] };
   },
-  head: () => ({ meta: [title("Home")] }),
+  head: ({ match: { context } }) => ({ meta: context.me.person ? [title("Home")] : [] }),
   component: Page,
 });
 

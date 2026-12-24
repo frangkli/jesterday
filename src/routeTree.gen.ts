@@ -21,6 +21,7 @@ import { Route as ApiLocalRouteImport } from './routes/api/local'
 import { Route as MediaKeyRouteImport } from './routes/media.$key'
 import { Route as AppHandlePeopleRouteImport } from './routes/_app/$handle/_people'
 import { Route as AppHandleProfileRouteImport } from './routes/_app/$handle/_profile'
+import { Route as AppMemberComposeRouteImport } from './routes/_app/_member/compose'
 import { Route as AppMemberNotificationsRouteImport } from './routes/_app/_member/notifications'
 import { Route as AppMemberSavedRouteImport } from './routes/_app/_member/saved'
 import { Route as AppMemberScheduledRouteImport } from './routes/_app/_member/scheduled'
@@ -111,6 +112,11 @@ const AppHandleProfileRoute = AppHandleProfileRouteImport.update({
   id: '/$handle/_profile',
   path: '/$handle',
   getParentRoute: () => AppRoute,
+} as any)
+const AppMemberComposeRoute = AppMemberComposeRouteImport.update({
+  id: '/compose',
+  path: '/compose',
+  getParentRoute: () => AppMemberRoute,
 } as any)
 const AppMemberNotificationsRoute = AppMemberNotificationsRouteImport.update({
   id: '/notifications',
@@ -294,6 +300,7 @@ export interface FileRoutesByFullPath {
   '/media/$key': typeof MediaKeyRoute
   '/lists/$listId': typeof AppListsListIdRouteRouteWithChildren
   '/$handle': typeof AppHandleProfileRouteWithChildren
+  '/compose': typeof AppMemberComposeRoute
   '/notifications': typeof AppMemberNotificationsRoute
   '/saved': typeof AppMemberSavedRoute
   '/scheduled': typeof AppMemberScheduledRoute
@@ -333,6 +340,7 @@ export interface FileRoutesByTo {
   '/api/local': typeof ApiLocalRoute
   '/media/$key': typeof MediaKeyRoute
   '/$handle': typeof AppHandleProfileIndexRoute
+  '/compose': typeof AppMemberComposeRoute
   '/notifications': typeof AppMemberNotificationsRoute
   '/saved': typeof AppMemberSavedRoute
   '/scheduled': typeof AppMemberScheduledRoute
@@ -375,6 +383,7 @@ export interface FileRoutesById {
   '/_app/lists/$listId': typeof AppListsListIdRouteRouteWithChildren
   '/_app/$handle/_people': typeof AppHandlePeopleRouteWithChildren
   '/_app/$handle/_profile': typeof AppHandleProfileRouteWithChildren
+  '/_app/_member/compose': typeof AppMemberComposeRoute
   '/_app/_member/notifications': typeof AppMemberNotificationsRoute
   '/_app/_member/saved': typeof AppMemberSavedRoute
   '/_app/_member/scheduled': typeof AppMemberScheduledRoute
@@ -420,6 +429,7 @@ export interface FileRouteTypes {
     | '/media/$key'
     | '/lists/$listId'
     | '/$handle'
+    | '/compose'
     | '/notifications'
     | '/saved'
     | '/scheduled'
@@ -459,6 +469,7 @@ export interface FileRouteTypes {
     | '/api/local'
     | '/media/$key'
     | '/$handle'
+    | '/compose'
     | '/notifications'
     | '/saved'
     | '/scheduled'
@@ -500,6 +511,7 @@ export interface FileRouteTypes {
     | '/_app/lists/$listId'
     | '/_app/$handle/_people'
     | '/_app/$handle/_profile'
+    | '/_app/_member/compose'
     | '/_app/_member/notifications'
     | '/_app/_member/saved'
     | '/_app/_member/scheduled'
@@ -629,6 +641,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/$handle'
       preLoaderRoute: typeof AppHandleProfileRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/_app/_member/compose': {
+      id: '/_app/_member/compose'
+      path: '/compose'
+      fullPath: '/compose'
+      preLoaderRoute: typeof AppMemberComposeRouteImport
+      parentRoute: typeof AppMemberRoute
     }
     '/_app/_member/notifications': {
       id: '/_app/_member/notifications'
@@ -858,6 +877,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppMemberRouteChildren {
+  AppMemberComposeRoute: typeof AppMemberComposeRoute
   AppMemberNotificationsRoute: typeof AppMemberNotificationsRoute
   AppMemberSavedRoute: typeof AppMemberSavedRoute
   AppMemberScheduledRoute: typeof AppMemberScheduledRoute
@@ -870,6 +890,7 @@ interface AppMemberRouteChildren {
 }
 
 const AppMemberRouteChildren: AppMemberRouteChildren = {
+  AppMemberComposeRoute: AppMemberComposeRoute,
   AppMemberNotificationsRoute: AppMemberNotificationsRoute,
   AppMemberSavedRoute: AppMemberSavedRoute,
   AppMemberScheduledRoute: AppMemberScheduledRoute,

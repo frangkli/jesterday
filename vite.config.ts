@@ -7,6 +7,8 @@ import { defineConfig } from "vite-plus";
 export default defineConfig({
   server: { port: 3000 },
   resolve: { tsconfigPaths: true },
+  // Only imported once someone adds a video. Finding it then would reload the page in their hands.
+  optimizeDeps: { include: ["mediabunny"] },
   // Nitro would start the whole server inside every test run.
   plugins: process.env.VITEST
     ? [react({ compiler: true })]

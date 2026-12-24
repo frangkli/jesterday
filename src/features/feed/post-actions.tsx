@@ -9,8 +9,9 @@ import { useMe } from "#/lib/me.ts";
 import { plural } from "#/lib/plural.ts";
 import { useLike, useSave } from "#/lib/posts.ts";
 import { profileQuery } from "#/lib/queries.ts";
-import type { PlainPost } from "#/shared/contract.ts";
+import type { PlainPost, ReplyPolicy } from "#/shared/contract.ts";
 import { useClock } from "#/state/clock.ts";
+import { useCompose } from "#/state/compose.tsx";
 import { Count, formatCount } from "#/ui/count.tsx";
 import { HeartIcon, MoreIcon, ReplyIcon, RepostIcon, SaveIcon } from "#/ui/icons.tsx";
 import { createMenu, MenuTrigger } from "#/ui/menu-trigger.tsx";
@@ -118,15 +119,24 @@ export function useToggleSaved() {
   };
 }
 
-/** Opens a post with the keyboard already in its reply box. */
+/** For someone who may not. */
+export const WHO_CAN_REPLY: Record<ReplyPolicy, string> = {
+  everyone: "You can’t reply to this.",
+  following: "Only people the author follows can reply.",
+  mentioned: "Only people mentioned in the post can reply.",
+};
+
+/** Puts the keyboard in the reply box of a post, or opens one over the page. */
 export function useReplyTo() {
   const router = useRouter();
   const signInFirst = useSignInFirst();
+  const { setAnswering } = useCompose();
   return (post: PlainPost) => {
     if (signInFirst(router.buildLocation(postLink(post)).href)) return;
     const field = document.querySelector<HTMLElement>(`[data-reply-field="${post.id}"]`);
     if (field) field.focus();
-    else void router.navigate({ ...postLink(post), state: { reply: true } });
+    else if (post.canReply) setAnswering(post);
+    else toast(WHO_CAN_REPLY[post.replyPolicy], undefined, "note");
   };
 }
 

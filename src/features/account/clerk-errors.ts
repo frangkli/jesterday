@@ -36,4 +36,6 @@ export function explainClerk(error: Error): string {
 
 /** The address was right, and nobody has an account with it yet. */
 export const isNewPerson = (error: Error | null) =>
-  isClerkAPIResponseError(error) && error.errors[0]?.code === "sign_up_if_missing_transfer";
+  error !== null &&
+  isClerkAPIResponseError(error) &&
+  error.errors[0]?.code === "sign_up_if_missing_transfer";

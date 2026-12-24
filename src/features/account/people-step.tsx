@@ -24,9 +24,15 @@ export function PeopleStep({ onDone }: { onDone: () => void }) {
           <Suggested />
         </Suspense>
       </div>
-      <Button variant="solid" size={44} onClick={onDone} className="mt-4 w-full">
-        {person?.following ? "Done" : "Skip"}
-      </Button>
+      {person?.following ? (
+        <Button variant="solid" size={44} onClick={onDone} className="mt-4 w-full">
+          Done
+        </Button>
+      ) : (
+        <Button size={44} onClick={onDone} className="mt-4 w-full">
+          Skip
+        </Button>
+      )}
     </>
   );
 }

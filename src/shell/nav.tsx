@@ -4,6 +4,7 @@ import type { ComponentType, SVGProps } from "react";
 import { useRefreshFeed } from "#/features/feed/new-posts.tsx";
 import { cn } from "#/lib/cn.ts";
 import { useMe } from "#/lib/me.ts";
+import { useWaitingCount } from "#/lib/scheduled.ts";
 import { useCompose } from "#/state/compose.tsx";
 import { Avatar } from "#/ui/avatar.tsx";
 import { Count } from "#/ui/count.tsx";
@@ -33,7 +34,8 @@ const place = <Where,>(label: string, link: Where, icon: Icon, count = 0) => ({
 
 /** The places you can always go to, with what is waiting there. */
 export function useDestinations() {
-  const { person, unread, scheduled } = useMe();
+  const { person, unread } = useMe();
+  const scheduled = useWaitingCount();
   const home = place("Home", linkOptions({ to: "/" }), HomeIcon);
   const search = place("Search", linkOptions({ to: "/search" }), SearchIcon);
   if (!person) return [home, search];

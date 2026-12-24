@@ -566,31 +566,29 @@
   }
 }
 
-/* From a feed to a post and back only the opened post moves. The rest of the page swaps at once. */
+/*
+ * From a feed to a post and back only the opened post moves, and from the welcome page to signing in
+ * only what someone wrote there. The rest of the page swaps at once.
+ */
 :root {
   view-transition-name: none;
 }
 ::view-transition {
   pointer-events: none;
 }
-/* From the welcome page to signing in, only what they wrote comes along. */
-::view-transition-group(line) {
-  animation-duration: 320ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-}
-::view-transition-group(post) {
+::view-transition-group(*) {
   /* Solid, so its words never lie on top of the ones it passes. */
   background: var(--page);
   animation-duration: 260ms;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
-::view-transition-old(post),
-::view-transition-new(post) {
+::view-transition-old(*),
+::view-transition-new(*) {
   animation-duration: 120ms;
 }
 /* Out of sight on the other page: nothing to travel to, so it doesn't fade either. */
-::view-transition-old(post):only-child,
-::view-transition-new(post):only-child {
+::view-transition-old(*):only-child,
+::view-transition-new(*):only-child {
   animation: none;
 }
 

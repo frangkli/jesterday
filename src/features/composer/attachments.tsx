@@ -97,44 +97,42 @@ export function Attachments({ media, onChange, onDescribe }: AttachmentsProps) {
   };
 
   return (
-    <ul
-      ref={box}
-      className="relative mt-3"
-      style={{ height: rows * step.y - GAP, visibility: width === 0 ? "hidden" : undefined }}
-    >
-      <AnimatePresence initial={false}>
-        {media.map((one, index) => {
-          const held = drag?.key === one.key ? drag : null;
-          const place = held ?? {
-            x: (index % columns) * step.x,
-            y: Math.floor(index / columns) * step.y,
-          };
-          return (
-            <m.li
-              key={one.key}
-              data-key={one.key}
-              className={cn("absolute top-0 left-0", held && "z-1")}
-              initial={{ ...place, ...size, opacity: 0, scale: 0.94 }}
-              animate={{ x: place.x, y: place.y, ...size, opacity: 1, scale: held ? 1.03 : 1 }}
-              exit={{ opacity: 0, scale: 0.94, transition: quick }}
-              transition={held ? { ...settle, x: { duration: 0 }, y: { duration: 0 } } : settle}
-            >
-              <Tile
-                one={one}
-                label={`${nameOf(one)}${media.length > 1 ? ` ${index + 1} of ${media.length}` : ""}`}
-                canMove={media.length > 1}
-                isHeld={held !== null}
-                place={place}
-                onDrag={(at) => onDrag({ key: one.key, ...at })}
-                onDrop={() => setDrag(null)}
-                onStep={(by) => move(one.key, index + by)}
-                onRemove={() => remove(one.key)}
-                onDescribe={() => onDescribe(one.key)}
-              />
-            </m.li>
-          );
-        })}
-      </AnimatePresence>
+    <ul ref={box} className="relative mt-3" style={{ height: rows * step.y - GAP }}>
+      {width > 0 && (
+        <AnimatePresence initial={false}>
+          {media.map((one, index) => {
+            const held = drag?.key === one.key ? drag : null;
+            const place = held ?? {
+              x: (index % columns) * step.x,
+              y: Math.floor(index / columns) * step.y,
+            };
+            return (
+              <m.li
+                key={one.key}
+                data-key={one.key}
+                className={cn("absolute top-0 left-0", held && "z-1")}
+                initial={{ ...place, ...size, opacity: 0, scale: 0.94 }}
+                animate={{ x: place.x, y: place.y, ...size, opacity: 1, scale: held ? 1.03 : 1 }}
+                exit={{ opacity: 0, scale: 0.94, transition: quick }}
+                transition={held ? { ...settle, x: { duration: 0 }, y: { duration: 0 } } : settle}
+              >
+                <Tile
+                  one={one}
+                  label={`${nameOf(one)}${media.length > 1 ? ` ${index + 1} of ${media.length}` : ""}`}
+                  canMove={media.length > 1}
+                  isHeld={held !== null}
+                  place={place}
+                  onDrag={(at) => onDrag({ key: one.key, ...at })}
+                  onDrop={() => setDrag(null)}
+                  onStep={(by) => move(one.key, index + by)}
+                  onRemove={() => remove(one.key)}
+                  onDescribe={() => onDescribe(one.key)}
+                />
+              </m.li>
+            );
+          })}
+        </AnimatePresence>
+      )}
     </ul>
   );
 }
@@ -282,7 +280,7 @@ const clock = (seconds: number) =>
 export const isFilm = ({ kind, url }: Attachment["shown"]) =>
   kind === "gif" && url.endsWith(".mp4");
 
-function Picture({ one: { shown, alt } }: { one: Attachment }) {
+function Picture({ one: { shown, saved, alt } }: { one: Attachment }) {
   if (isFilm(shown))
     return (
       <video src={shown.url} aria-label={alt} autoPlay muted loop playsInline className={fill} />
@@ -290,14 +288,14 @@ function Picture({ one: { shown, alt } }: { one: Attachment }) {
   return (
     <>
       <img src={shown.poster ?? shown.small} alt="" draggable={false} className={fill} />
-      {shown.kind === "video" && (
+      {shown.kind === "video" && saved && (
         <span className="absolute inset-0 flex items-center justify-center">
           <span className="flex size-11 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md">
             <PlayIcon />
           </span>
-          {shown.seconds !== null && (
+          {saved.seconds !== null && (
             <span className="absolute right-2 bottom-2 rounded-[5px] bg-black/60 px-1.5 text-11 leading-5 font-medium text-white tabular-nums">
-              {clock(shown.seconds)}
+              {clock(saved.seconds)}
             </span>
           )}
         </span>

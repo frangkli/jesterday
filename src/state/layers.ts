@@ -14,8 +14,6 @@ declare module "@tanstack/react-router" {
     page?: string;
     /** What the topmost one shows in the address bar. The router only sees a change if it is here. */
     address?: string;
-    /** Set on the way to a post by pressing Reply: the keyboard goes to the reply box. */
-    reply?: boolean;
   }
 }
 

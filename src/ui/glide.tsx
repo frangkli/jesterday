@@ -4,11 +4,14 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 import { settle } from "#/lib/motion.ts";
 
-/** Takes a box from one height to the height of what is in it now, while that fades in. */
+const moving = new WeakMap<HTMLElement, { cancel: () => void }>();
+
+/**
+ * Takes a box from one height to the height of what is in it now, while that fades in. Can start
+ * again from wherever it is.
+ */
 export async function glide(box: HTMLElement, from: number) {
-  // Asked again while it is still moving, which React also does in development, it starts over.
-  for (const animation of box.getAnimations()) animation.cancel();
-  box.style.removeProperty("height");
+  moving.get(box)?.cancel();
   const to = box.offsetHeight;
   const opacity = { duration: 0.2 };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -16,11 +19,14 @@ export async function glide(box: HTMLElement, from: number) {
     return;
   }
   box.style.overflowY = "clip";
-  await animate(
+  const movement = animate(
     box,
     { height: [`${from}px`, `${to}px`], opacity: [0, 1] },
     { ...settle, type: spring, opacity },
   );
+  moving.set(box, movement);
+  await movement;
+  if (moving.get(box) !== movement) return;
   for (const property of ["height", "overflow-y", "opacity"]) box.style.removeProperty(property);
 }
 

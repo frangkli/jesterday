@@ -34,10 +34,10 @@ export function SignIn({ next, isBackFromX }: { next: string; isBackFromX: boole
 function KeptLine({ words }: { words: string }) {
   const clock = useClock();
   return (
-    <p className="mb-8 flex items-baseline gap-6 border-y border-line py-4 text-16">
+    <p className="mb-8 flex items-baseline justify-between gap-6 border-y border-line py-4 text-16">
       <span
         dir="auto"
-        className="line-clamp-4 min-w-0 grow wrap-anywhere"
+        className="line-clamp-4 min-w-0 wrap-anywhere"
         style={{ viewTransitionName: "line" }}
       >
         {words}

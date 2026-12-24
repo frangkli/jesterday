@@ -1,4 +1,4 @@
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import {
   type ClipboardEvent,
@@ -40,13 +40,16 @@ import { AutoHeight } from "#/ui/auto-height.tsx";
 import { Avatar } from "#/ui/avatar.tsx";
 import { IconButton } from "#/ui/button.tsx";
 import { createDialog } from "#/ui/dialog-handle.ts";
-import { PhotoIcon, PlusIcon, PollIcon } from "#/ui/icons.tsx";
+import { GifIcon, PhotoIcon, PlusIcon, PollIcon } from "#/ui/icons.tsx";
 import { toast } from "#/ui/toast.ts";
 import { Tooltip } from "#/ui/tooltip.tsx";
 
 import { addFiles } from "./add-files.ts";
 import { ComposerPart } from "./composer-part.tsx";
 import { DescribeDialog, type Describing } from "./describe-dialog.tsx";
+import { DraftsButton } from "./drafts-button.tsx";
+import { flyToScheduled } from "./fly.ts";
+import { GifDialog } from "./gif-dialog.tsx";
 import { ReplyPolicyMenu } from "./reply-policy.tsx";
 import { ScheduleControl } from "./schedule-control.tsx";
 import { Rail, Remaining, TagsAndWarning } from "./small.tsx";
@@ -80,11 +83,12 @@ export function Composer({
   if (!paused && held !== current) setHeld(current);
   const draft = paused ? held : current;
 
-  const { person: me } = useMe();
+  const { person: me, features } = useMe();
   const compose = useCompose();
   const clock = useClock();
   const post = usePost();
   const isInline = place === "inline";
+  const isStill = useReducedMotion();
   const [active, setActive] = useState(!isInline);
   const [activeKey, setActiveKey] = useState("");
   /** A part that was just added, or stays when the one with the keyboard goes. */
@@ -97,6 +101,7 @@ export function Composer({
   const [isWaiting, setWaiting] = useState(false);
   const [describer] = useState(() => createDialog<Describing>());
   const [tagger] = useState(() => createDialog<true>());
+  const [gifs] = useState(() => createDialog<true>());
   const root = useRef<HTMLDivElement>(null);
   const files = useRef<HTMLInputElement>(null);
 
@@ -107,6 +112,8 @@ export function Composer({
   const due = dueOf(draft, clock);
   const remaining = remainingIn(part.text);
   const hasMedia = parts.some(({ media }) => media.length > 0);
+  /** Nothing but words so far. */
+  const isAlone = parts.length === 1 && !quote && !hasMedia && !part.poll;
   const hasPoll = parts.some(({ poll }) => poll !== null);
 
   const fieldOf = (key = part.key) =>
@@ -141,6 +148,8 @@ export function Composer({
         return;
       }
     }
+    const date = root.current?.querySelector<HTMLElement>("[data-date]");
+    if (date) flyToScheduled(date);
     setSentFor(post());
     if (isInline) {
       // Stays on the composer, so Tab and J go on from here.
@@ -263,20 +272,21 @@ export function Composer({
         "relative py-3 pr-4 pl-4",
         // In the feed it stands on the same two edges as the posts below: photo, then words.
         place !== "screen" && "pl-13",
-        expanded && "tablet:pb-15",
       )}
     >
       {place !== "screen" && me && <Avatar person={me} size={24} className="absolute! left-4" />}
       <div className={cn(!expanded && "pr-46")}>
-        <AnimatePresence initial={false}>
+        {/* Another draft is another set of parts. They only move within one. */}
+        <AnimatePresence key={draft.id} initial={false}>
           {parts.map((one, index) => (
             <m.div
               key={one.key}
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
+              initial={{ height: 0, opacity: 0, overflowY: "clip" }}
+              // A photo in someone's hand may leave its part.
+              animate={{ height: "auto", opacity: 1, transitionEnd: { overflowY: "visible" } }}
+              exit={{ height: 0, opacity: 0, overflowY: "clip" }}
               transition={settle}
-              className="relative overflow-y-clip"
+              className="relative"
             >
               {parts.length > 1 && (
                 <Rail index={index} count={parts.length} isUnderPhoto={place !== "screen"} />
@@ -287,14 +297,7 @@ export function Composer({
                   index={index}
                   count={parts.length}
                   placeholder={placeholderOf(index)}
-                  room={
-                    expanded &&
-                    parts.length === 1 &&
-                    !quote &&
-                    one.media.length === 0 &&
-                    !one.poll &&
-                    (isInline ? "min-h-12" : "min-h-15")
-                  }
+                  room={isAlone && expanded ? (isInline ? "min-h-12" : "min-h-15") : "min-h-6"}
                   autoFocus={focusKey === one.key}
                   readOnly={isWaiting}
                   onChange={(changes) => updatePart(one.key, changes)}
@@ -375,6 +378,17 @@ export function Composer({
                 <PhotoIcon />
               </IconButton>
             </Tooltip>
+            {features.klipyKey && (
+              <Tooltip label="GIF">
+                <IconButton
+                  label="Add a GIF"
+                  disabled={part.media.length > 0 || part.poll !== null || isWaiting}
+                  onClick={() => gifs.openWithPayload(true)}
+                >
+                  <GifIcon />
+                </IconButton>
+              </Tooltip>
+            )}
             <Tooltip label="Poll">
               <IconButton
                 label={part.poll ? "Remove the poll" : "Add a poll"}
@@ -403,6 +417,8 @@ export function Composer({
       </AnimatePresence>
       <div className="ml-auto flex min-w-0 items-center gap-3">
         {place !== "screen" && left}
+        {/* The dialog has it at the top. */}
+        {isInline && active && nothingWritten && <DraftsButton />}
         <ScheduleControl
           value={sentFor ?? due}
           onChange={(date) =>
@@ -443,6 +459,7 @@ export function Composer({
         media={parts.flatMap(({ media }) => media)}
         onDescribe={(key, alt) => updateAttachment(key, { alt })}
       />
+      <GifDialog handle={gifs} onPick={(gif) => updatePart(part.key, { media: [gif] })} />
       <TagDialog
         handle={tagger}
         tagged={tagged}
@@ -470,10 +487,15 @@ export function Composer({
   return (
     <div {...frame} className={cn("relative outline-none", className)}>
       <AutoHeight>{body}</AutoHeight>
-      {/* Lies over the text field, so only the controls in it may catch the pointer. */}
-      <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 flex items-center *:pointer-events-auto">
+      {/* At rest it lies over the one line there is, so only its controls may catch the pointer. */}
+      <m.div
+        className="pointer-events-none relative flex h-12 items-center px-1.5 *:pointer-events-auto"
+        initial={false}
+        animate={{ marginTop: expanded ? 0 : -48 }}
+        transition={isStill ? { duration: 0 } : settle}
+      >
         {tools}
-      </div>
+      </m.div>
       <AnimatePresence>
         {dropping && (
           <m.div

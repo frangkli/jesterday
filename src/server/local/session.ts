@@ -10,9 +10,10 @@ const ATTRIBUTES = "Path=/; HttpOnly; SameSite=Lax";
 const set = (name: string, value: string) => `${name}=${value}; ${ATTRIBUTES}; Max-Age=31536000`;
 const forget = (name: string) => `${name}=; ${ATTRIBUTES}; Max-Age=0`;
 
+/** Counts for more than a newcomer, so that one can stay. */
 export const signInAs = (id: string) => set(SAMPLE, id);
 /** Someone who signs in for the first time. Stands for an account at Clerk, which needs its keys. */
-export const signInAsNewcomer = () => set(NEWCOMER, `local_${newId()}`);
+export const signInAsNewcomer = () => [set(NEWCOMER, `local_${newId()}`), forget(SAMPLE)];
 export const signOut = [forget(SAMPLE), forget(NEWCOMER)];
 
 const readCookie = (headers: Headers, name: string, value: string) =>

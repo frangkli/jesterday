@@ -18,6 +18,7 @@ import { useTellWentOut } from "#/features/notifications/went-out.ts";
 import { useLiveUpdates } from "#/lib/live.ts";
 import { meQuery, useMe } from "#/lib/me.ts";
 import { followOtherTabs } from "#/lib/session.ts";
+import { SITE, shareTags } from "#/lib/share.ts";
 import { keepClicksSteady } from "#/lib/steady-clicks.ts";
 import { TabTitle } from "#/shell/tab-title.tsx";
 import { FirstClock, readClock } from "#/state/clock.ts";
@@ -56,13 +57,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content:
           "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content",
       },
-      { title: "jesterday" },
-      { name: "description", content: "Everything you post goes out a month from now." },
+      { title: SITE.title },
+      ...shareTags(SITE),
     ],
     links: [
       { rel: "preload", href: font, as: "font", type: "font/woff2", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: styles },
-      { rel: "icon", href: "/icon.svg", type: "image/svg+xml" },
+      { rel: "icon", href: "/favicon.ico", sizes: "32x32" },
+      { rel: "icon", href: "/icon.svg", type: "image/svg+xml", sizes: "any" },
       { rel: "apple-touch-icon", href: "/icon-180.png" },
       { rel: "manifest", href: "/manifest.webmanifest" },
     ],
