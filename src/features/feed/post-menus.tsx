@@ -70,6 +70,7 @@ export function PostMenus() {
         {(options) =>
           options && (
             <RepostItems
+              key={options.post.id}
               post={options.post}
               onChooseDay={() => {
                 setChoosing(options);
@@ -80,7 +81,7 @@ export function PostMenus() {
         }
       </SharedMenu>
       <SharedMenu handle={moreMenu} align="end" alignOffset={-8}>
-        {(options) => options && <MoreItems {...options} />}
+        {(options) => options && <MoreItems key={options.post.id} {...options} />}
       </SharedMenu>
       {choosing && (
         <RepostDay
@@ -92,6 +93,17 @@ export function PostMenus() {
       )}
     </>
   );
+}
+
+/**
+ * What it was when it was first there. A menu keeps its words until it has gone, also when what was
+ * chosen in it has already changed them.
+ */
+function useFirst<Value>(value: Value) {
+  const [first, setFirst] = useState(value);
+  if (first !== undefined || value === undefined) return first;
+  setFirst(value);
+  return value;
 }
 
 /** Schedules a repost and says when it goes out. */
@@ -114,7 +126,7 @@ interface RepostItemsProps {
 }
 
 function RepostItems({ post: opened, onChooseDay }: RepostItemsProps) {
-  const post = usePending(opened);
+  const post = useFirst(usePending(opened));
   const { repost } = post.mine;
   const clock = useClock();
   const navigate = useNavigate();
@@ -154,7 +166,7 @@ function RepostItems({ post: opened, onChooseDay }: RepostItemsProps) {
         <>
           <MenuSeparator />
           <MenuItem icon={<SmallCloseIcon />} danger onClick={() => askToUnrepost(post)}>
-            {repost.live ? "Delete your repost" : "Cancel your repost"}
+            Delete your repost
           </MenuItem>
         </>
       )}
@@ -190,7 +202,7 @@ function RepostDay({ post, button, ...menu }: RepostDayProps) {
 }
 
 function MoreItems({ post: opened, canSave, folds }: MoreOptions) {
-  const post = usePending(opened);
+  const post = useFirst(usePending(opened));
   const { person: me } = useMe();
   const router = useRouter();
   const toggleSaved = useToggleSaved();
@@ -302,7 +314,7 @@ function OthersItems({ post, folds }: { post: PlainPost; folds: boolean }) {
   const untag = useUntag();
   const report = useReportPost();
   const { person: me } = useMe();
-  const isMuted = profile?.relation?.muting ?? false;
+  const isMuted = useFirst(profile?.relation?.muting);
 
   /** Says what happened where the post was, or in a toast when it is still there. */
   const say = (fold: Fold) =>
@@ -389,7 +401,7 @@ function FollowItem({ author, profile }: { author: Person; profile: Profile | un
 }
 
 function KnownFollowItem({ profile }: { profile: Profile }) {
-  const person = usePendingPerson(profile);
+  const person = useFirst(usePendingPerson(profile));
   const follow = useFollow();
   const isFollowing = person.relation?.following;
   return (

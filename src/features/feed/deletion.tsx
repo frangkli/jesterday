@@ -72,10 +72,10 @@ export function useAskToUnrepost() {
     if (!repost) return;
     const { live, dueAt } = repost;
     ask({
-      title: live ? "Delete your repost?" : "Cancel your repost?",
+      title: "Delete your repost?",
       body: <Trace what="repost" dueAt={dueAt} isOut={live} />,
-      confirm: live ? "Delete repost" : "Cancel repost",
-      onConfirm: () => takeBack(post, () => toast(live ? "Repost deleted" : "Repost cancelled")),
+      confirm: "Delete",
+      onConfirm: () => takeBack(post, () => toast("Repost deleted")),
     });
   };
 }
