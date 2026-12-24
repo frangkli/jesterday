@@ -1,8 +1,14 @@
-import { signedIn } from "./base.ts";
-import { todo } from "./todo.ts";
+import { db } from "../db.ts";
+import { searchPosts, trends } from "../feeds/search.ts";
+import { searchPeople } from "../people/find.ts";
+import { open } from "./base.ts";
 
 export const search = {
-  posts: signedIn.search.posts.handler(todo),
-  people: signedIn.search.people.handler(todo),
-  trends: signedIn.search.trends.handler(todo),
+  posts: open.search.posts.handler(({ context, input }) =>
+    searchPosts(db(), context.viewer, input),
+  ),
+  people: open.search.people.handler(({ context, input }) =>
+    searchPeople(db(), context.viewer, input.q, input.cursor),
+  ),
+  trends: open.search.trends.handler(({ context }) => trends(db(), context.viewer)),
 };

@@ -1,7 +1,12 @@
-import { signedIn } from "./base.ts";
-import { todo } from "./todo.ts";
+import { db } from "../db.ts";
+import { freshRows, homeFeed } from "../feeds/home.ts";
+import { open } from "./base.ts";
 
 export const feeds = {
-  list: signedIn.feeds.list.handler(todo),
-  fresh: signedIn.feeds.fresh.handler(todo),
+  list: open.feeds.list.handler(({ context, input }) =>
+    homeFeed(db(), context.viewer, input.name, input.cursor),
+  ),
+  fresh: open.feeds.fresh.handler(({ context, input }) =>
+    freshRows(db(), context.viewer, input.name, input.since),
+  ),
 };

@@ -1,18 +1,17 @@
-import { expressionBuilder, type RawBuilder, sql } from "kysely";
+import { type RawBuilder, sql } from "kysely";
 
 import type { FeedPage } from "#/shared/contract.ts";
 
 import { type Database, exact, readCursor, writeCursor } from "../db.ts";
 import { forbidden } from "../errors.ts";
 import { loadCards, notBlocked, type Viewer } from "../people/read.ts";
-import type { DB } from "../schema.gen.ts";
 import { findPost, isGone, loadPosts } from "./read.ts";
 
 const PAGE = 30;
 
 /** Leaves out people the viewer muted, and those where either blocked the other. */
 export const isWelcome = (viewer: Viewer, column: string) => sql<boolean>`(
-  ${notBlocked(viewer, column)(expressionBuilder<DB>())} AND NOT EXISTS (
+  ${notBlocked(viewer, column)} AND NOT EXISTS (
     SELECT FROM mutes WHERE muter_id = ${viewer ?? ""} AND muted_id = ${sql.ref(column)}
   )
 )`;
@@ -86,7 +85,7 @@ export const listSaved = (db: Database, viewer: string, cursor: string | undefin
   pageOfPosts(db, viewer, cursor, {
     from: sql`saves JOIN posts ON posts.id = saves.post_id`,
     where: sql`saves.user_id = ${viewer}
-      AND ${notBlocked(viewer, "posts.authorId")(expressionBuilder<DB>())}`,
+      AND ${notBlocked(viewer, "posts.authorId")}`,
     id: "saves.postId",
     at: "saves.createdAt",
   });

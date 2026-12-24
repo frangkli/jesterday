@@ -1,4 +1,4 @@
-import { type RawBuilder, sql } from "kysely";
+import { sql } from "kysely";
 
 import type { FeedRow } from "#/shared/contract.ts";
 
@@ -15,20 +15,17 @@ export interface Line {
   kind: "post" | "reply" | "repost";
   /** The post to show. The original, for a repost. */
   postId: string;
+  /** What a reply answers. */
+  parentId: string | null;
   deleted: boolean;
   wasLive: boolean;
   /** How many notes share this one. */
   notes: number;
   dueAt: Date;
   publishedAt: Date;
-  /** What the feed is ordered by. A time in UTC with microseconds: a JS Date would round it. */
+  /** The time the feed is ordered by, from `exact`. */
   rank: string;
 }
-
-const ISO = `YYYY-MM-DD"T"HH24:MI:SS.US"Z"`;
-/** For a time without a zone, in UTC. */
-export const asText = (time: RawBuilder<unknown>) => sql<string>`to_char(${time}, ${sql.lit(ISO)})`;
-export const inUtc = (time: RawBuilder<unknown>) => sql`(${time} AT TIME ZONE 'UTC')`;
 
 /**
  * Deletions by one person of the same kind and due the same day, which share the row of the newest.
@@ -49,7 +46,7 @@ export const isNewestNote = (until: string) => sql<boolean>`NOT EXISTS (
 
 /** The columns of a `Line`. Needs `posts event`, and `posts post` for the original of a repost. */
 export const lineColumns = (until: string) => sql`
-  event.id, event.author_id, event.kind, post.id AS post_id, event.due_at, event.published_at,
+  event.id, event.author_id, event.kind, post.id AS post_id, event.parent_id, event.due_at, event.published_at,
   event.deleted_at IS NOT NULL AS deleted,
   coalesce(event.deleted_at >= event.published_at, false) AS was_live,
   CASE WHEN event.deleted_at IS NULL THEN 0
@@ -86,8 +83,7 @@ interface Extras {
   /** Puts a good reply under a post. */
   withReplies?: boolean;
   /** Puts what a reply answers above it. */
-  withParents?: Map<string, string>;
-  pinnedId?: string | null;
+  withParents?: boolean;
 }
 
 /** Loads everything the rows show. A post that went away in the meantime is left out. */
@@ -95,12 +91,13 @@ export async function toRows(
   db: Database,
   reader: Reader,
   lines: readonly Line[],
-  { withReplies = false, withParents = new Map(), pinnedId = null }: Extras = {},
+  { withReplies = false, withParents = false }: Extras = {},
 ): Promise<FeedRow[]> {
   const shown = lines.filter((line) => !line.deleted).map((line) => line.postId);
   const replies = withReplies ? await pickReplies(db, reader, shown) : new Map<string, string>();
+  const parents = withParents ? lines.flatMap((line) => line.parentId ?? []) : [];
   const [posts, people] = await Promise.all([
-    loadPosts(db, reader.viewer, [...shown, ...replies.values(), ...withParents.values()]),
+    loadPosts(db, reader.viewer, [...shown, ...replies.values(), ...parents]),
     loadPeople(
       db,
       lines.filter((line) => line.deleted || line.kind === "repost").map((line) => line.authorId),
@@ -133,8 +130,8 @@ export async function toRows(
         key: line.postId,
         post,
         repostedBy: (line.kind === "repost" && author) || null,
-        pinned: line.id === pinnedId,
-        parent: posts.get(withParents.get(line.postId) ?? "") ?? null,
+        pinned: false,
+        parent: (withParents && posts.get(line.parentId ?? "")) || null,
         reply: reply && !isGone(reply) ? reply : null,
       },
     ];
