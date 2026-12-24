@@ -1,7 +1,12 @@
 import { sql } from "kysely";
 
 import type { Database } from "../db.ts";
+import { invalid } from "../errors.ts";
+import { oneLine } from "../text.ts";
 import { pageOfPeople } from "./page.ts";
+
+/** Every post in a feed is checked against all of them. */
+const MOST_WORDS = 200;
 
 export const mutedPeople = (db: Database, viewer: string, cursor?: string) =>
   pageOfPeople(
@@ -38,13 +43,18 @@ export async function setMutedWord(
   word: string,
   on: boolean,
 ): Promise<string[]> {
-  const plain = word.normalize("NFC").replaceAll("\0", "").trim().toLowerCase();
-  if (on && plain)
+  const plain = oneLine(word).normalize("NFC").toLowerCase();
+  if (on && plain) {
+    const words = await mutedWords(db, viewer);
+    if (words.includes(plain)) return words;
+    if (words.length >= MOST_WORDS)
+      throw invalid(`You can mute ${MOST_WORDS} words. Remove one first.`);
     await db
       .insertInto("mutedWords")
       .values({ userId: viewer, word: plain })
       .onConflict((conflict) => conflict.doNothing())
       .execute();
+  }
   if (!on)
     await db
       .deleteFrom("mutedWords")

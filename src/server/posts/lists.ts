@@ -94,21 +94,20 @@ export async function listPeople(
   const { authorId } = await findPost(db, viewer, id);
   if (what === "likes" && authorId !== viewer)
     throw forbidden("Only its author can see who liked a post.");
-  const reader = await loadReader(db, viewer);
   const { ids, next } = await pageOfIds(
     db,
     cursor,
     what === "likes"
       ? {
           from: sql`likes`,
-          where: sql`post_id = ${id} AND ${isWelcome(reader, "likes.userId")}`,
+          where: sql`post_id = ${id} AND ${isWelcome({ viewer }, "likes.userId")}`,
           id: "likes.userId",
           at: "likes.createdAt",
         }
       : {
           from: sql`posts`,
           where: sql`repost_of_id = ${id} AND published_at IS NOT NULL AND deleted_at IS NULL
-            AND ${isWelcome(reader, "posts.authorId")}`,
+            AND ${isWelcome({ viewer }, "posts.authorId")}`,
           id: "posts.authorId",
           at: "posts.publishedAt",
         },

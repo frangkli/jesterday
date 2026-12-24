@@ -4,17 +4,15 @@ import type { LinkCard } from "#/shared/contract.ts";
 
 import type { Database } from "../db.ts";
 import { toJson } from "../posts/parts.ts";
-import { newKey, realType } from "./file.ts";
 import { readPage } from "./page.ts";
-import { getPublic, type Internet, publicUrl, readUpTo } from "./public.ts";
-import { removeFiles, storage } from "./storage.ts";
+import { copyPicture } from "./picture.ts";
+import { type Internet, publicUrl } from "./public.ts";
+import { removeFiles } from "./storage.ts";
 import { mediaUrl } from "./url.ts";
 
 const HOUR = 3_600_000;
 const KEEP = 7 * 24 * HOUR;
 const LOOKUPS_PER_MINUTE = 30;
-const PICTURE_TIME = 8_000;
-const PICTURE_BYTES = 3_000_000;
 
 /** The preview for a link someone is writing. */
 export async function previewLink(
@@ -113,26 +111,6 @@ async function makeCard(address: string, via?: Internet): Promise<LinkCard | nul
       description: page.description,
       image: mediaUrl(key),
     };
-  } catch {
-    return null;
-  }
-}
-
-/** Kept here, so the site can't change it later or see who reads the post. */
-async function copyPicture(address: string, via?: Internet) {
-  try {
-    const answer = await getPublic(address, {
-      accept: "image/avif,image/webp,image/png,image/jpeg,image/gif",
-      signal: AbortSignal.timeout(PICTURE_TIME),
-      ...(via ? { via } : {}),
-    });
-    if (!answer) return null;
-    const bytes = await readUpTo(answer, PICTURE_BYTES + 1);
-    const type = realType(bytes);
-    if (!type?.startsWith("image/") || bytes.length > PICTURE_BYTES) return null;
-    const key = newKey(type);
-    await storage().save(key, type, bytes);
-    return key;
   } catch {
     return null;
   }

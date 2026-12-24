@@ -4,6 +4,7 @@ import type { Person, PersonCard } from "#/shared/contract.ts";
 
 import type { Database } from "../db.ts";
 import { isWelcome } from "../feeds/rules.ts";
+import { oneLine } from "../text.ts";
 import { loadCards, loadPeople, notBlocked, type Viewer } from "./read.ts";
 
 const SUGGESTED = 20;
@@ -45,19 +46,19 @@ async function matchPeople(
   typed: string,
   { limit, offset = 0 }: { limit: number; offset?: number },
 ) {
-  const text = typed.replaceAll("\0", "").trim().replace(/^@/, "").toLowerCase();
+  const text = oneLine(typed).replace(/^@/, "").toLowerCase();
   if (!text) return [];
   const start = text.replaceAll(/[\\%_]/g, "\\$&");
   const starts = sql<boolean>`(lower(handle) LIKE ${`${start}%`}
     OR lower(name) LIKE ${`${start}%`} OR lower(name) LIKE ${`% ${start}%`})`;
   const { rows } = await sql<{ id: string }>`
     SELECT id FROM users
-    WHERE (${starts} OR ${text} <% lower(handle) OR ${text} <% lower(name))
+    WHERE (${starts} OR lower(handle) % ${text} OR ${text} <% lower(name))
       AND ${notBlocked(viewer, "users.id")}
     ORDER BY ${starts} DESC, lower(handle) = ${text} DESC,
       EXISTS (SELECT FROM follows WHERE follower_id = ${viewer} AND followed_id = users.id) DESC,
       CASE WHEN ${starts} THEN 0
-        ELSE greatest(word_similarity(${text}, lower(handle)), word_similarity(${text}, lower(name)))
+        ELSE greatest(similarity(${text}, lower(handle)), word_similarity(${text}, lower(name)))
       END DESC,
       followers DESC, id
     LIMIT ${limit} OFFSET ${offset}
@@ -67,7 +68,7 @@ async function matchPeople(
 
 /** For `@` while writing. Nothing typed yet gives the people you followed last. */
 export async function findPeople(db: Database, viewer: string, typed: string): Promise<Person[]> {
-  const ids = typed.replace(/^@/, "").trim()
+  const ids = oneLine(typed).replace(/^@/, "")
     ? await matchPeople(db, viewer, typed, { limit: FOUND })
     : (
         await db

@@ -1,0 +1,244 @@
+import { ORPCError } from "@orpc/server";
+import { sql } from "kysely";
+import pg from "pg";
+
+import type { Me, Profile } from "#/shared/contract.ts";
+import { newId } from "#/shared/id.ts";
+import { type HandleProblem, handleProblem, LIMITS } from "#/shared/limits.ts";
+
+import type { Database } from "../db.ts";
+import { env } from "../env.ts";
+import { invalid } from "../errors.ts";
+import { copyPicture } from "../media/picture.ts";
+import { removeFiles, storage } from "../media/storage.ts";
+import { countUnread } from "../people/notifications.ts";
+import { loadProfile } from "../people/profile.ts";
+import { loadCards, type Viewer } from "../people/read.ts";
+import { oneLine } from "../text.ts";
+import { currentAccount, deleteAccount, hasRealAccounts, suggestionFrom } from "./clerk.ts";
+import { accountsOf, addLogin, findUser } from "./logins.ts";
+import { removePeople } from "./remove.ts";
+
+export async function loadMe(db: Database, viewer: Viewer): Promise<Me> {
+  const features = {
+    signIn: hasRealAccounts(),
+    local: env().LOCAL_TOOLS,
+    klipyKey: env().KLIPY_KEY ?? null,
+  };
+  if (viewer === null) {
+    const setup = await suggestSetup(db);
+    return { person: null, setup, unread: 0, scheduled: 0, features };
+  }
+  const [cards, unread, { scheduled }] = await Promise.all([
+    loadCards(db, viewer, [viewer]),
+    countUnread(db, viewer),
+    db
+      .selectFrom("posts")
+      .select(sql<number>`count(*)::int`.as("scheduled"))
+      .where("authorId", "=", viewer)
+      .where("publishedAt", "is", null)
+      .where("deletedAt", "is", null)
+      .executeTakeFirstOrThrow(),
+  ]);
+  return { person: cards[0] ?? null, setup: null, unread, scheduled, features };
+}
+
+/** For someone who signed in and has no profile yet. */
+async function suggestSetup(db: Database): Promise<Me["setup"]> {
+  const account = await currentAccount();
+  if (account === null) return null;
+  try {
+    const from = await suggestionFrom(account);
+    if (!from) return null;
+    const name = Array.from(oneLine(from.name)).slice(0, LIMITS.name).join("");
+    return { handle: await freeHandle(db, from.handle), name, avatar: from.photo };
+  } catch {
+    // The form works without suggestions too.
+    return { handle: "", name: "", avatar: null };
+  }
+}
+
+/** The handle someone has elsewhere, or one close to it. Empty when nothing near it is free. */
+async function freeHandle(db: Database, wanted: string) {
+  const plain = wanted
+    .normalize("NFKD")
+    .replaceAll(/\p{M}/gu, "")
+    .replaceAll(/\W+/g, "_")
+    .replaceAll(/^_+|_+$/g, "")
+    .slice(0, LIMITS.handleMax);
+  if (plain === "") return "";
+  for (const ending of ["", "1", "2", "3", String(Math.floor(Math.random() * 9000) + 1000)]) {
+    const handle = plain.slice(0, LIMITS.handleMax - ending.length) + ending;
+    if ((await problemWith(db, null, handle)) === null) return handle;
+  }
+  return "";
+}
+
+export async function problemWith(
+  db: Database,
+  viewer: Viewer,
+  handle: string,
+): Promise<HandleProblem | "taken" | null> {
+  const problem = handleProblem(handle);
+  if (problem) return problem;
+  const owner = await db
+    .selectFrom("users")
+    .select("id")
+    .where(sql`lower(handle)`, "=", handle.toLowerCase())
+    .executeTakeFirst();
+  return owner && owner.id !== viewer ? "taken" : null;
+}
+
+interface NewProfile {
+  handle: string;
+  name: string;
+  bio?: string | undefined;
+  avatarId?: string | null | undefined;
+}
+
+/** Makes the profile of someone who signed in for the first time. Doing it again changes nothing. */
+export async function setUpProfile(db: Database, input: NewProfile) {
+  const account = await currentAccount();
+  if (account === null) throw new ORPCError("UNAUTHORIZED", { message: "Sign in first." });
+  const made = await findUser(db, account);
+  if (made) return cardOf(db, made);
+
+  checkHandle(input.handle);
+  if (input.avatarId) throw invalid("Add a photo once your profile is there.");
+  const about = { handle: input.handle, name: cleanName(input.name), bio: cleanBio(input.bio) };
+  const photo = input.avatarId === undefined ? (await suggestionFrom(account))?.photo : null;
+  const avatar = photo ? await copyPicture(photo) : null;
+  const id = newId();
+  try {
+    await db.transaction().execute(async (tx) => {
+      await tx
+        .insertInto("users")
+        .values({ id, ...about, avatar })
+        .execute();
+      await addLogin(tx, account, id);
+    });
+  } catch (error) {
+    if (avatar) await removeFiles([avatar]);
+    // Two tabs at once: the other one was first.
+    const other = await findUser(db, account);
+    if (other) return cardOf(db, other);
+    throw handleTaken(error);
+  }
+  return cardOf(db, id);
+}
+
+const cardOf = async (db: Database, id: string) => (await loadCards(db, id, [id]))[0]!;
+
+interface Changes {
+  name?: string | undefined;
+  handle?: string | undefined;
+  bio?: string | undefined;
+  location?: string | undefined;
+  website?: string | undefined;
+  avatarId?: string | null | undefined;
+  bannerId?: string | null | undefined;
+}
+
+/** Changes only what is given. */
+export async function updateProfile(
+  db: Database,
+  viewer: string,
+  { name, handle, bio, location, website, avatarId, bannerId }: Changes,
+): Promise<Profile> {
+  if (handle !== undefined) checkHandle(handle);
+  const unused: (string | null)[] = [];
+  try {
+    await db.transaction().execute(async (tx) => {
+      const before = await tx
+        .selectFrom("users")
+        .select(["avatar", "banner"])
+        .where("id", "=", viewer)
+        .forNoKeyUpdate()
+        .executeTakeFirstOrThrow();
+      const changes = {
+        ...(name === undefined ? {} : { name: cleanName(name) }),
+        ...(handle === undefined ? {} : { handle }),
+        ...(bio === undefined ? {} : { bio: cleanBio(bio) }),
+        ...(location === undefined ? {} : { location: oneLine(location) }),
+        ...(website === undefined ? {} : { website: cleanWebsite(website) }),
+        ...(avatarId === undefined ? {} : { avatar: await takePhoto(tx, viewer, avatarId) }),
+        ...(bannerId === undefined ? {} : { banner: await takePhoto(tx, viewer, bannerId) }),
+      };
+      if (Object.keys(changes).length === 0) return;
+      await tx.updateTable("users").set(changes).where("id", "=", viewer).execute();
+      if (avatarId !== undefined) unused.push(before.avatar);
+      if (bannerId !== undefined) unused.push(before.banner);
+    });
+  } catch (error) {
+    throw handleTaken(error);
+  }
+  await removeFiles(unused.filter((key) => key !== null));
+  return loadProfile(db, viewer, viewer);
+}
+
+/** From here on the photo belongs to the profile, so its upload is no longer a loose one to clean up. */
+async function takePhoto(tx: Database, viewer: string, id: string | null) {
+  if (id === null) return null;
+  const upload = await tx
+    .deleteFrom("media")
+    .where("id", "=", id)
+    .where("ownerId", "=", viewer)
+    .where("postId", "is", null)
+    .where("kind", "=", "image")
+    .returning("key")
+    .executeTakeFirst();
+  if (!upload || !(await storage().has(upload.key)))
+    throw invalid("That photo is missing. Add it again.");
+  return upload.key;
+}
+
+/** Removes the viewer for good, here and at Clerk. `typed` is their handle, to be sure they mean it. */
+export async function removeProfile(db: Database, viewer: string, typed: string) {
+  const { handle } = await db
+    .selectFrom("users")
+    .select("handle")
+    .where("id", "=", viewer)
+    .executeTakeFirstOrThrow();
+  if (typed.trim().replace(/^@/, "").toLowerCase() !== handle.toLowerCase())
+    throw invalid("Type your handle to delete your account.");
+  const accounts = await accountsOf(db, viewer);
+  await removePeople(db, [viewer], async () => {
+    for (const account of accounts) await deleteAccount(account);
+  });
+}
+
+const PROBLEMS: Record<HandleProblem, string> = {
+  short: `A handle has at least ${LIMITS.handleMin} characters.`,
+  long: `A handle has at most ${LIMITS.handleMax} characters.`,
+  characters: "A handle can only have letters, numbers and _.",
+  reserved: "That handle is not available.",
+};
+
+function checkHandle(handle: string) {
+  const problem = handleProblem(handle);
+  if (problem) throw invalid(PROBLEMS[problem]);
+}
+
+/** What to tell someone when the database refused their handle. Any other error stays what it is. */
+function handleTaken(error: unknown) {
+  return error instanceof pg.DatabaseError && error.constraint === "users_handle"
+    ? new ORPCError("HANDLE_TAKEN", { status: 409, message: "That handle is taken." })
+    : error;
+}
+
+function cleanName(text: string) {
+  const name = oneLine(text);
+  if (name === "") throw invalid("Enter a name.");
+  return name;
+}
+
+const cleanBio = (text = "") => text.split("\n").map(oneLine).join("\n").trim();
+
+function cleanWebsite(text: string) {
+  const website = oneLine(text);
+  if (website === "") return "";
+  const url = URL.parse(/^https?:\/\//i.test(website) ? website : `https://${website}`);
+  if (!url?.hostname.includes(".") || url.username || url.href.length > LIMITS.website)
+    throw invalid("That website address doesn’t look right.");
+  return url.href.replace(/\/$/, "");
+}

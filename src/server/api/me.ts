@@ -1,14 +1,36 @@
-import { signedIn } from "./base.ts";
-import { todo } from "./todo.ts";
+import {
+  loadMe,
+  problemWith,
+  removeProfile,
+  setUpProfile,
+  updateProfile,
+} from "../auth/profile.ts";
+import { db } from "../db.ts";
+import { blockedPeople, mutedPeople, mutedWords, setMutedWord } from "../people/settings.ts";
+import { open, signedIn } from "./base.ts";
 
 export const me = {
-  get: signedIn.me.get.handler(todo),
-  handle: signedIn.me.handle.handler(todo),
-  setup: signedIn.me.setup.handler(todo),
-  update: signedIn.me.update.handler(todo),
-  remove: signedIn.me.remove.handler(todo),
-  muted: signedIn.me.muted.handler(todo),
-  blocked: signedIn.me.blocked.handler(todo),
-  words: signedIn.me.words.handler(todo),
-  setWord: signedIn.me.setWord.handler(todo),
+  get: open.me.get.handler(({ context }) => loadMe(db(), context.viewer)),
+  handle: open.me.handle.handler(async ({ context, input }) => ({
+    problem: await problemWith(db(), context.viewer, input.handle),
+  })),
+  // Open, because someone without a profile is not a viewer yet. It checks the sign-in itself.
+  setup: open.me.setup.handler(({ input }) => setUpProfile(db(), input)),
+  update: signedIn.me.update.handler(({ context, input }) =>
+    updateProfile(db(), context.viewer, input),
+  ),
+  remove: signedIn.me.remove.handler(async ({ context, input }) => {
+    await removeProfile(db(), context.viewer, input.handle);
+    return { ok: true };
+  }),
+  muted: signedIn.me.muted.handler(({ context, input }) =>
+    mutedPeople(db(), context.viewer, input.cursor),
+  ),
+  blocked: signedIn.me.blocked.handler(({ context, input }) =>
+    blockedPeople(db(), context.viewer, input.cursor),
+  ),
+  words: signedIn.me.words.handler(({ context }) => mutedWords(db(), context.viewer)),
+  setWord: signedIn.me.setWord.handler(({ context, input }) =>
+    setMutedWord(db(), context.viewer, input.word, input.on),
+  ),
 };
