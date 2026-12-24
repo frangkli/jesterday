@@ -87,8 +87,8 @@ export function Notifications({ tab }: { tab: "all" | "mentions" }) {
 }
 
 function Notices({ tab }: { tab: "all" | "mentions" }) {
-  const { data, ...more } = useSuspenseInfiniteQuery(notificationsQuery(tab));
-  const notices = data.pages.flatMap(({ items }) => items);
+  const list = useSuspenseInfiniteQuery(notificationsQuery(tab));
+  const notices = list.data.pages.flatMap(({ items }) => items);
   if (notices.length === 0)
     return (
       <Empty title="Nothing yet">
@@ -105,7 +105,7 @@ function Notices({ tab }: { tab: "all" | "mentions" }) {
         keyOf={({ key }) => key}
         row={NoticeRow}
       />
-      <More {...more} skeleton={<FeedSkeleton count={2} />} />
+      <More query={list} skeleton={<FeedSkeleton count={2} />} />
     </>
   );
 }

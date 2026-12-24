@@ -28,5 +28,5 @@ export const Route = createFileRoute("/_app/$handle/post/$postId")({
       throw redirect({ href: location.href.replace(handle, post.author.handle), replace: true });
     return { title: titleOf(post) };
   },
-  head: ({ loaderData }) => ({ meta: [title(loaderData?.title ?? "Post")] }),
+  head: ({ loaderData }) => ({ meta: [title(loaderData?.title ?? "Not found")] }),
 });

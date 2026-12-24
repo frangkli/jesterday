@@ -145,8 +145,8 @@ function MainPost({ post }: { post: Post }) {
 }
 
 function Replies({ post }: { post: Post }) {
-  const { data, ...more } = useSuspenseInfiniteQuery(repliesQuery(post.id, "relevant"));
-  const fetched = data.pages.flatMap(({ items }) => items);
+  const list = useSuspenseInfiniteQuery(repliesQuery(post.id, "relevant"));
+  const fetched = list.data.pages.flatMap(({ items }) => items);
   const known = new Set(fetched.map((item) => item.post.id));
   // Yours are here at once. The server's answer then takes their place.
   const sending = usePendingReplies(post).filter(({ id }) => !known.has(id));
@@ -161,7 +161,7 @@ function Replies({ post }: { post: Post }) {
       {items.length === 0 && (
         <p className="py-14 text-center text-14 text-ink-3">No replies yet.</p>
       )}
-      <More {...more} skeleton={<FeedSkeleton count={2} />} />
+      <More query={list} skeleton={<FeedSkeleton count={2} />} />
     </>
   );
 }

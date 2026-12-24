@@ -14,7 +14,7 @@ const WHY = {
   },
   deleted: {
     title: "This post was deleted",
-    words: "Its author took it back.",
+    words: "All that’s left is a note in the feed, on the day it was due.",
   },
   blocked: {
     title: "You can’t see this post",

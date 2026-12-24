@@ -14,7 +14,9 @@ export const Route = createFileRoute("/_app/$handle/_people")({
       throw redirect({ href: location.href.replace(params.handle, handle), replace: true });
     return { name };
   },
-  head: ({ loaderData }) => ({ meta: [title(`People ${loaderData?.name ?? ""} knows`)] }),
+  head: ({ loaderData }) => ({
+    meta: [title(loaderData ? `People ${loaderData.name} knows` : "Not found")],
+  }),
   component: Page,
 });
 

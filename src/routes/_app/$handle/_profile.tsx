@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_app/$handle/_profile")({
     return { name };
   },
   head: ({ loaderData, params: { handle } }) => ({
-    meta: [title(`${loaderData?.name ?? ""} (@${handle})`)],
+    meta: [title(loaderData ? `${loaderData.name} (@${handle})` : "Not found")],
   }),
   component: Page,
 });

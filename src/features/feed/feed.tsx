@@ -57,13 +57,13 @@ export const Feed = (props: FeedProps) => (
 );
 
 function Posts({ name, query, empty, end }: FeedProps) {
-  const { data, ...more } = useSuspenseInfiniteQuery(query);
-  const rows: ShownRow[] = data.pages.flatMap((page) => page.rows);
+  const posts = useSuspenseInfiniteQuery(query);
+  const rows: ShownRow[] = posts.data.pages.flatMap((page) => page.rows);
   if (rows.length === 0) return empty;
   return (
     <>
       <Rows name={name} items={rows} keyOf={({ key }) => key} row={FeedEntry} />
-      <More {...more} skeleton={<FeedSkeleton count={2} />}>
+      <More query={posts} skeleton={<FeedSkeleton count={2} />}>
         {end && <p className="py-10 text-center text-14 text-ink-3">{end}</p>}
       </More>
     </>
@@ -108,36 +108,21 @@ function Failed({ reset }: ErrorComponentProps) {
 const AHEAD = 1600;
 
 interface MoreProps {
-  hasNextPage: boolean;
-  isFetchingNextPage: boolean;
-  isFetchNextPageError: boolean;
-  fetchNextPage: () => Promise<unknown>;
+  /** What `useSuspenseInfiniteQuery` gave. */
+  query: {
+    data: { pages: unknown[] };
+    hasNextPage: boolean;
+    isFetchNextPageError: boolean;
+    fetchNextPage: (options?: { cancelRefetch?: boolean }) => Promise<unknown>;
+  };
   skeleton: ReactNode;
   /** Shown once there is no more. */
   children?: ReactNode;
 }
 
 /** The end of a list, which fetches more as it comes near the screen. */
-export function More({
-  hasNextPage,
-  isFetchingNextPage,
-  isFetchNextPageError,
-  fetchNextPage,
-  skeleton,
-  children,
-}: MoreProps) {
-  const marker = useRef<HTMLDivElement>(null);
-  const isWaiting = hasNextPage && !isFetchingNextPage && !isFetchNextPageError;
-  const onReach = useEffectEvent(() => void fetchNextPage());
-  useEffect(() => {
-    if (!isWaiting || !marker.current) return;
-    const observer = new IntersectionObserver(([entry]) => entry?.isIntersecting && onReach(), {
-      rootMargin: `${AHEAD}px 0px`,
-    });
-    observer.observe(marker.current);
-    return () => observer.disconnect();
-  }, [isWaiting]);
-
+export function More({ query, skeleton, children }: MoreProps) {
+  const { data, hasNextPage, isFetchNextPageError, fetchNextPage } = query;
   if (!hasNextPage) return children;
   if (isFetchNextPageError)
     return (
@@ -148,7 +133,32 @@ export function More({
         </Button>
       </div>
     );
-  return <div ref={marker}>{skeleton}</div>;
+  return (
+    <>
+      {/* A new one for every page, so a short page that doesn't fill the screen asks again. */}
+      <Marker
+        key={data.pages.length}
+        onReach={() => void fetchNextPage({ cancelRefetch: false })}
+      />
+      {skeleton}
+    </>
+  );
+}
+
+function Marker({ onReach }: { onReach: () => void }) {
+  const marker = useRef<HTMLDivElement>(null);
+  const reach = useEffectEvent(onReach);
+  useEffect(() => {
+    if (!marker.current) return;
+    // Several changes can come at once, and only the last one still holds.
+    const observer = new IntersectionObserver(
+      (entries) => entries.at(-1)?.isIntersecting && reach(),
+      { rootMargin: `${AHEAD}px 0px` },
+    );
+    observer.observe(marker.current);
+    return () => observer.disconnect();
+  }, []);
+  return <div ref={marker} />;
 }
 
 const WIDTHS = ["84%", "62%", "91%", "48%", "73%"];

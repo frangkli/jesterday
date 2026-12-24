@@ -12,7 +12,7 @@ export function Settings() {
   return (
     <>
       <TitleHeader title="Settings" />
-      <fieldset className="pt-5 max-tablet:px-4">
+      <fieldset className="mt-5 max-tablet:px-4">
         <legend className="mb-1 text-14 font-strong">Colours</legend>
         {THEMES.map(({ value, label }) => (
           <label key={value} className="flex h-10 items-center gap-3 text-15 max-tablet:h-11">

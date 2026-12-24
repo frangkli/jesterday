@@ -147,8 +147,8 @@ function Clip({ clip }: { clip: Media }) {
     const element = video.current;
     if (!element) return;
     const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry?.isIntersecting) element.pause();
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.at(-1)?.isIntersecting) element.pause();
       // Browsers may refuse, to save power. Then the still picture stays.
       else if (isGif && !isStill) element.play().catch(() => {});
     });

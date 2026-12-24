@@ -51,11 +51,15 @@ export function Row({ children, post, label, className }: RowProps) {
         // Otherwise the middle button starts scrolling the page.
         if (event.button === 1 && post && isOnRow(event)) event.preventDefault();
       }}
-      onPointerEnter={({ pointerType }) => {
+      // Moved onto it, not scrolled past under a mouse that holds still.
+      onPointerMove={({ pointerType }) => {
         if (!post || pointerType !== "mouse") return;
-        rest.current = setTimeout(() => void router.preloadRoute(postLink(post)), REST_MS);
+        rest.current ??= setTimeout(() => void router.preloadRoute(postLink(post)), REST_MS);
       }}
-      onPointerLeave={() => clearTimeout(rest.current)}
+      onPointerLeave={() => {
+        clearTimeout(rest.current);
+        rest.current = undefined;
+      }}
       className={cn(
         "row relative -mx-3 flex scroll-mt-16 scroll-mb-24 gap-3 rounded-xl px-3 pt-4 pb-2 max-tablet:mx-0 max-tablet:rounded-none max-tablet:px-4 max-tablet:pt-3.5",
         // The line starts where the text starts and stops where it stops.

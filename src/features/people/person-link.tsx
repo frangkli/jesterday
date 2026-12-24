@@ -24,7 +24,7 @@ function WithCard({ person, children }: { person: Person; children: ReactElement
       delay={450}
       closeDelay={160}
       render={children}
-      onPointerEnter={({ pointerType }) => {
+      onPointerMove={({ pointerType }) => {
         // The card takes a moment to open. By then it knows everything.
         if (pointerType === "mouse") void client.prefetchQuery(profileQuery(person.handle));
       }}

@@ -45,13 +45,13 @@ export const PeopleList = (props: PeopleListProps) => (
 const Entry = ({ item }: { item: PersonCard }) => <PersonRow person={item} />;
 
 function People({ name, query, empty }: PeopleListProps) {
-  const { data, ...more } = useSuspenseInfiniteQuery(query);
-  const people = data.pages.flatMap(({ items }) => items);
+  const list = useSuspenseInfiniteQuery(query);
+  const people = list.data.pages.flatMap(({ items }) => items);
   if (people.length === 0) return empty;
   return (
     <>
       <Rows name={name} items={people} keyOf={({ id }) => id} row={Entry} />
-      <More {...more} skeleton={<PeopleSkeleton count={2} />} />
+      <More query={list} skeleton={<PeopleSkeleton count={2} />} />
     </>
   );
 }
