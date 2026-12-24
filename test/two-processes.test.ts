@@ -4,11 +4,10 @@ import { sql } from "kysely";
 import { afterAll, beforeAll, expect, test } from "vite-plus/test";
 
 import { signInAs } from "#/server/local/session.ts";
-import { createApi } from "#/shared/client.ts";
 import type { LiveEvent } from "#/shared/contract.ts";
 import { newId } from "#/shared/id.ts";
 
-import { startServer, stopServers } from "./server.ts";
+import { listen, startServer, stopServers } from "./server.ts";
 import { createWorld, type World } from "./world.ts";
 
 // Runs the production build twice against one database, like a deploy where old and new overlap.
@@ -40,20 +39,6 @@ function startApp(name: string) {
     LOCAL_TOOLS: "true",
     PUBLISH_EVERY_MS: "20",
   });
-}
-
-/** A page that stays open. Collects what the server says and how the stream ended. */
-async function listen(url: string) {
-  const events: LiveEvent[] = [];
-  const stream = await createApi({ origin: url }).live();
-  const ended = (async () => {
-    for await (const event of stream) events.push(event);
-  })().then(
-    () => "clean" as const,
-    () => "broken" as const,
-  );
-  await expect.poll(() => events[0]).toEqual({ kind: "resync" });
-  return { events, ended };
 }
 
 /** Quotes of one post that mention one person, by ten writers, due at once. */
