@@ -110,7 +110,9 @@ export function useCamera(options: CameraOptions) {
     };
   };
   const begin = () => {
-    for (const value of [row, x, y, scale]) value.stop();
+    // Stops each of them, and forgets how fast it went. Two fingers report one after the other, which
+    // looks like a throw there and back.
+    for (const value of [row, x, y, scale]) value.jump(value.get());
     start.current = {
       ...fingers(),
       view: { x: x.get(), y: y.get(), scale: scale.get() },
@@ -134,7 +136,13 @@ export function useCamera(options: CameraOptions) {
     const [right, down] = [middle.x - before.middle.x, middle.y - before.middle.y];
 
     if (points.current.size === 2) doing.current = "pinch";
-    else if (!doing.current) {
+    else if (doing.current === "pinch") {
+      // One of two fingers is left, and goes on from here once it really moves.
+      if (Math.hypot(right, down) < SLOP) return;
+      begin();
+      doing.current = "pan";
+      return;
+    } else if (!doing.current) {
       if (Math.hypot(right, down) < SLOP) return;
       const isSideways = Math.abs(right) > Math.abs(down);
       doing.current = isSideways ? "swipe" : "pull";
@@ -164,9 +172,8 @@ export function useCamera(options: CameraOptions) {
   const onPointerUp = ({ pointerId }: PointerEvent) => {
     if (!points.current.delete(pointerId)) return;
     if (points.current.size > 0) {
-      // One of two fingers is left, and goes on from here.
       begin();
-      doing.current = "pan";
+      doing.current = "pinch";
       return;
     }
     const [right, down] = [row.get() - start.current.row, y.get() - start.current.view.y];
@@ -194,6 +201,8 @@ export function useCamera(options: CameraOptions) {
         );
         break;
       case "pinch":
+        lookAt(view.current, settle);
+        break;
       case undefined:
         break;
     }
