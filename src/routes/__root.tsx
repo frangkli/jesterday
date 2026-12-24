@@ -4,6 +4,7 @@ import {
   createRootRouteWithContext,
   HeadContent,
   Outlet,
+  type ParsedLocation,
   redirect,
   ScriptOnce,
   Scripts,
@@ -13,8 +14,11 @@ import { LazyMotion, MotionConfig } from "motion/react";
 import { lazy, type ReactNode, Suspense, useEffect } from "react";
 
 import { LightboxProvider } from "#/features/feed/lightbox.tsx";
+import { useTellWentOut } from "#/features/notifications/went-out.ts";
 import { useLiveUpdates } from "#/lib/live.ts";
-import { meQuery } from "#/lib/me.ts";
+import { meQuery, useMe } from "#/lib/me.ts";
+import { followOtherTabs } from "#/lib/session.ts";
+import { SITE, shareTags } from "#/lib/share.ts";
 import { keepClicksSteady } from "#/lib/steady-clicks.ts";
 import { TabTitle } from "#/shell/tab-title.tsx";
 import { FirstClock, readClock } from "#/state/clock.ts";
@@ -26,13 +30,21 @@ import font from "../assets/fonts/hanken-grotesk.woff2?url";
 import styles from "../styles.css?url";
 
 const loadMotion = async () => (await import("#/lib/motion-features.ts")).default;
+const KeepSession = lazy(() => import("#/features/account/clerk.tsx"));
 const Overlays = lazy(() => import("#/shell/overlays.tsx"));
 
+/** Where someone was going, before signing in and setting up got in between. Not said for home. */
+function wantedOf({ pathname, href, searchStr }: ParsedLocation) {
+  const wanted = pathname === "/sign-in" ? new URLSearchParams(searchStr).get("next") : href;
+  return wanted === null || wanted === "/" ? undefined : wanted;
+}
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  beforeLoad: async ({ context: { queryClient }, location: { pathname } }) => {
+  beforeLoad: async ({ context: { queryClient }, location }) => {
     const me = await queryClient.ensureQueryData(meQuery);
     // Someone who just signed in has no profile yet, and there is nothing to do without one.
-    if (me.setup && pathname !== "/start") throw redirect({ to: "/start" });
+    if (me.setup && location.pathname !== "/start")
+      throw redirect({ to: "/start", search: { next: wantedOf(location) } });
     return { me };
   },
   loader: () => readClock(),
@@ -45,13 +57,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content:
           "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content",
       },
-      { title: "jesterday" },
-      { name: "description", content: "Everything you post goes out a month from now." },
+      { title: SITE.title },
+      ...shareTags(SITE),
     ],
     links: [
       { rel: "preload", href: font, as: "font", type: "font/woff2", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: styles },
-      { rel: "icon", href: "/icon.svg", type: "image/svg+xml" },
+      { rel: "icon", href: "/favicon.ico", sizes: "32x32" },
+      { rel: "icon", href: "/icon.svg", type: "image/svg+xml", sizes: "any" },
       { rel: "apple-touch-icon", href: "/icon-180.png" },
       { rel: "manifest", href: "/manifest.webmanifest" },
     ],
@@ -84,8 +97,10 @@ const Nothing = () => null;
 function Root() {
   const clock = Route.useLoaderData();
   const isAlive = useHydrated();
+  const { person, setup, features } = useMe();
   useDeviceTheme();
-  useLiveUpdates();
+  useLiveUpdates(useTellWentOut());
+  useEffect(followOtherTabs, []);
   useEffect(keepClicksSteady, []);
   return (
     <FirstClock value={clock}>
@@ -102,6 +117,7 @@ function Root() {
                 <CatchBoundary getResetKey={() => "overlays"} errorComponent={Nothing}>
                   <Suspense>
                     <Overlays />
+                    {features.signIn && (person || setup) && <KeepSession />}
                   </Suspense>
                 </CatchBoundary>
               )}

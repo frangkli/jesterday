@@ -43,9 +43,11 @@ export async function readVideo(file: Blob) {
     const loaded = next(video, "loadeddata");
     video.src = url;
     await loaded;
-    const { videoWidth: width, videoHeight: height, duration: seconds } = video;
+    const { videoWidth: width, videoHeight: height, duration } = video;
+    // A recording from a browser doesn't say how long it is.
+    const seconds = Number.isFinite(duration) ? duration : null;
     const found = next(video, "seeked");
-    video.currentTime = Math.min(1, seconds / 2);
+    video.currentTime = Math.min(1, duration / 2);
     await found;
     const still = draw(video, { width, height }, STILL);
     return {

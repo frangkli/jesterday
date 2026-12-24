@@ -25,6 +25,7 @@ import {
   suggestedQuery,
   trendsQuery,
 } from "#/lib/queries.ts";
+import { useWaiting } from "#/lib/scheduled.ts";
 import type { PersonCard, ScheduledItem } from "#/shared/contract.ts";
 import { useCompose } from "#/state/compose.tsx";
 import { formatCount } from "#/ui/count.tsx";
@@ -121,7 +122,7 @@ const NewHere = () => (
 );
 
 function GoingOutNext() {
-  const { data: scheduled } = useSuspenseQuery(scheduledQuery);
+  const scheduled = useWaiting(useSuspenseQuery(scheduledQuery).data);
   if (scheduled.length === 0) return null;
   return (
     <Section

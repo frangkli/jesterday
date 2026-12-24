@@ -17,7 +17,7 @@ import { BackButton, PageHeader } from "#/shell/page-header.tsx";
 import { Avatar } from "#/ui/avatar.tsx";
 import { Button, IconButton } from "#/ui/button.tsx";
 import { Count, formatCount } from "#/ui/count.tsx";
-import { MoreIcon } from "#/ui/icons.tsx";
+import { SettingsIcon } from "#/ui/icons.tsx";
 import { Tabs } from "#/ui/tabs.tsx";
 import { Day } from "#/ui/time.tsx";
 
@@ -188,7 +188,7 @@ function Bar({ profile, isMine, isPast }: BarProps) {
         <span className="tablet:hidden">
           <AccountButton>
             <IconButton label="Your account" className="-mr-2">
-              <MoreIcon />
+              <SettingsIcon className="size-4.5" />
             </IconButton>
           </AccountButton>
         </span>
@@ -266,7 +266,7 @@ function ProfileTabs({ handle, isMine }: { handle: string; isMine: boolean }) {
   return (
     <div
       data-profile-tabs
-      className="sticky top-[calc(52px+env(safe-area-inset-top))] z-20 -mx-3 mt-2 bg-page px-3 before:absolute before:inset-x-3 before:-top-[1.5px] before:h-[2px] before:bg-page max-tablet:mx-0 max-tablet:px-4 max-tablet:before:inset-x-4"
+      className="sticky top-[calc(52px+env(safe-area-inset-top))] z-20 -mx-3 mt-2 bg-page px-3 before:absolute before:inset-x-3 before:-top-0.5 before:h-0.75 before:bg-page max-tablet:mx-0 max-tablet:px-4 max-tablet:before:inset-x-4"
     >
       <Tabs
         value={tab.value}

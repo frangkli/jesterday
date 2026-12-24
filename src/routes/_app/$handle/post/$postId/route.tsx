@@ -3,6 +3,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { findPost } from "#/lib/cache.ts";
 import { orNotFound, title } from "#/lib/load.ts";
 import { postQuery } from "#/lib/queries.ts";
+import { canonical, sharedPost, shareTags } from "#/lib/share.ts";
 import type { Post } from "#/shared/contract.ts";
 
 /** "Marta Ruiz: “just found out thanksgiving is at my place…”" */
@@ -27,7 +28,13 @@ export const Route = createFileRoute("/_app/$handle/post/$postId")({
     const { post } = await orNotFound(queryClient.ensureQueryData(query));
     if (post.author.handle !== handle)
       throw redirect({ href: location.href.replace(handle, post.author.handle), replace: true });
-    return { title: titleOf(post) };
+    return { title: titleOf(post), shared: sharedPost(post) };
   },
-  head: ({ loaderData }) => ({ meta: [title(loaderData?.title ?? "Not found")] }),
+  head: ({ loaderData, params: { handle, postId } }) =>
+    loaderData
+      ? {
+          meta: [title(loaderData.title), ...shareTags(loaderData.shared)],
+          links: [canonical(`/${handle}/post/${postId}`)],
+        }
+      : { meta: [title("Not found")] },
 });

@@ -1,5 +1,6 @@
 import type { ErrorComponentProps, NotFoundRouteProps } from "@tanstack/react-router";
-import { useRouter } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
+import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react";
 
 import { FeedSkeleton } from "#/features/feed/feed.tsx";
 import type { Missing } from "#/lib/load.ts";
@@ -23,11 +24,17 @@ const WHY = {
 } as const satisfies Record<Missing, { title: string; words: string }>;
 
 export function MissingPage({ why }: { why: Missing }) {
+  const navigate = useNavigate();
   const { title, words } = WHY[why];
   return (
     <>
       <TitleHeader title={why === "missing" ? "Not found" : "Post"} back />
-      <Empty title={title}>{words}</Empty>
+      <Empty
+        title={title}
+        action={{ label: "Go to the home page", onClick: () => void navigate({ to: "/" }) }}
+      >
+        {words}
+      </Empty>
     </>
   );
 }
@@ -39,24 +46,54 @@ export const NotFoundPage = ({ data }: NotFoundRouteProps) => (
 
 export function ErrorPage({ reset }: ErrorComponentProps) {
   const router = useRouter();
+  const isOffline = useIsOffline();
+  const tryAgain = () => {
+    reset();
+    void router.invalidate();
+  };
+  const goOn = useEffectEvent(tryAgain);
+  const wasOffline = useRef(false);
+  useEffect(() => {
+    if (wasOffline.current && !isOffline) goOn();
+    wasOffline.current = isOffline;
+  }, [isOffline]);
   return (
     <>
-      <TitleHeader title="Something went wrong" back />
-      <Empty
-        title="This page didn’t load"
-        action={{
-          label: "Try again",
-          onClick: () => {
-            reset();
-            void router.invalidate();
-          },
-        }}
-      >
-        Check your connection. Anything you’ve scheduled is safe and will still go out.
-      </Empty>
+      <TitleHeader title={isOffline ? "Offline" : "Something went wrong"} back />
+      {isOffline ? (
+        <Empty title="You’re offline">
+          This page loads by itself once you’re back. Anything you’ve scheduled is safe and will
+          still go out.
+        </Empty>
+      ) : (
+        <Empty
+          title="This page didn’t load"
+          action={{
+            label: "Try again",
+            onClick: tryAgain,
+          }}
+        >
+          It’s probably on our side. Anything you’ve scheduled is safe and will still go out.
+        </Empty>
+      )}
     </>
   );
 }
+
+const watchConnection = (onChange: () => void) => {
+  addEventListener("online", onChange);
+  addEventListener("offline", onChange);
+  return () => {
+    removeEventListener("online", onChange);
+    removeEventListener("offline", onChange);
+  };
+};
+const useIsOffline = () =>
+  useSyncExternalStore(
+    watchConnection,
+    () => !navigator.onLine,
+    () => false,
+  );
 
 /** While a page is on its way and it takes long enough to notice. */
 export const PendingPage = () => (

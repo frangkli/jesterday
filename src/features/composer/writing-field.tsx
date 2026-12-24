@@ -23,6 +23,8 @@ interface WritingFieldProps {
   onKeyDown?: (event: KeyboardEvent) => void;
   onPaste?: (event: ClipboardEvent) => void;
   readOnly?: boolean;
+  /** Finds the field by the post it answers. */
+  "data-reply-field"?: string;
   /** For the size of the text, and how much room there is before there is any. */
   className?: string;
 }
