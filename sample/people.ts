@@ -1,3 +1,5 @@
+import type { Span } from "./posts.ts";
+
 /** Everyone who writes. The first one is who you are when you try the app. */
 export interface SamplePerson {
   handle: string;
@@ -16,9 +18,17 @@ export interface SamplePerson {
 export const ME = "frangkli";
 
 /** Who the first person follows. */
-export const FOLLOWED_BY_ME = `martaruiz danoye tomhale inesfalk kofimensah priyavenn lenapark samwhitlock
+export const FOLLOWED_BY_ME =
+  `martaruiz danoye tomhale inesfalk kofimensah priyavenn lenapark samwhitlock
   yukitan aoifeb laylamansour hughpem elkevdb oksanah ginnymarsh winstonclarke thutrang bo_ aegirth
   ruthabara ravisubra alexkw kensato`.split(/\s+/);
+
+/** Who followed the first person lately. */
+export const NEW_FOLLOWERS: Record<string, Span> = {
+  yukitan: "3h",
+  ravisubra: "28h",
+  chiamakaobi: "4d",
+};
 
 export const PEOPLE: SamplePerson[] = [
   {
