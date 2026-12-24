@@ -94,12 +94,9 @@ test("someone known is back at the same post, and stays signed in with an old co
   await makeProfile(context, clerk, "known_one");
   await page.goto("/martaruiz");
   await expect(page.getByRole("region", { name: "Notifications" })).toBeAttached();
-  const post = postsOf(page).nth(4);
-  await post.scrollIntoViewIfNeeded();
-  await page.mouse.wheel(0, 300);
-  await page.waitForTimeout(200);
-  const id = await post.getAttribute("data-post");
+  const id = await postsOf(page).nth(4).getAttribute("data-post");
   const same = page.locator(`article[data-post="${id}"]`);
+  await same.evaluate((row) => row.scrollIntoView({ block: "center" }));
   const before = await same.boundingBox();
   await same.getByRole("button", { name: /^Like/ }).click();
   await askForCode(page, "known_one@example.com");

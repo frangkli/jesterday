@@ -54,13 +54,14 @@ async function write(authorId: string, days: number) {
 test("skipping moves every time back, and what went out meanwhile did so on its own day", async () => {
   const author = await addPerson("skipper", true);
   const [soon, later] = [await write(author, 10), await write(author, 40)];
-  await skipDays(db, 30);
+  const skipped = await skipDays(db, 30);
   const posts = await db
     .selectFrom("posts")
     .select(["id", "dueAt", "publishedAt", "pollClosesAt", "deletedAt"])
     .orderBy("dueAt")
     .execute();
   const out = soon.dueAt - 30 * DAY;
+  expect(skipped).toEqual([{ postId: soon.id, authorId: author, what: "post", at: new Date(out) }]);
   expect(posts).toEqual([
     {
       id: soon.id,
