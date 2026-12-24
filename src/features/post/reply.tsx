@@ -96,7 +96,7 @@ function ReplyRow({ post: cached, isJoined, isApart = false }: PlaceProps & { po
       <div className="min-w-0 grow">
         <header className="flex items-center gap-1.5 text-15">
           <PersonName person={author} />
-          <span className="min-w-0 shrink-[3] truncate text-14 text-ink-3 max-tablet:hidden">
+          <span className="min-w-0 shrink-[3] truncate text-14 text-ink-3 in-data-narrow:hidden max-tablet:hidden">
             @{author.handle}
           </span>
           <PostAge post={post} at={publishedAt ?? writtenAt} />
