@@ -97,44 +97,42 @@ export function Attachments({ media, onChange, onDescribe }: AttachmentsProps) {
   };
 
   return (
-    <ul
-      ref={box}
-      className="relative mt-3"
-      style={{ height: rows * step.y - GAP, visibility: width === 0 ? "hidden" : undefined }}
-    >
-      <AnimatePresence initial={false}>
-        {media.map((one, index) => {
-          const held = drag?.key === one.key ? drag : null;
-          const place = held ?? {
-            x: (index % columns) * step.x,
-            y: Math.floor(index / columns) * step.y,
-          };
-          return (
-            <m.li
-              key={one.key}
-              data-key={one.key}
-              className={cn("absolute top-0 left-0", held && "z-1")}
-              initial={{ ...place, ...size, opacity: 0, scale: 0.94 }}
-              animate={{ x: place.x, y: place.y, ...size, opacity: 1, scale: held ? 1.03 : 1 }}
-              exit={{ opacity: 0, scale: 0.94, transition: quick }}
-              transition={held ? { ...settle, x: { duration: 0 }, y: { duration: 0 } } : settle}
-            >
-              <Tile
-                one={one}
-                label={`${nameOf(one)}${media.length > 1 ? ` ${index + 1} of ${media.length}` : ""}`}
-                canMove={media.length > 1}
-                isHeld={held !== null}
-                place={place}
-                onDrag={(at) => onDrag({ key: one.key, ...at })}
-                onDrop={() => setDrag(null)}
-                onStep={(by) => move(one.key, index + by)}
-                onRemove={() => remove(one.key)}
-                onDescribe={() => onDescribe(one.key)}
-              />
-            </m.li>
-          );
-        })}
-      </AnimatePresence>
+    <ul ref={box} className="relative mt-3" style={{ height: rows * step.y - GAP }}>
+      {width > 0 && (
+        <AnimatePresence initial={false}>
+          {media.map((one, index) => {
+            const held = drag?.key === one.key ? drag : null;
+            const place = held ?? {
+              x: (index % columns) * step.x,
+              y: Math.floor(index / columns) * step.y,
+            };
+            return (
+              <m.li
+                key={one.key}
+                data-key={one.key}
+                className={cn("absolute top-0 left-0", held && "z-1")}
+                initial={{ ...place, ...size, opacity: 0, scale: 0.94 }}
+                animate={{ x: place.x, y: place.y, ...size, opacity: 1, scale: held ? 1.03 : 1 }}
+                exit={{ opacity: 0, scale: 0.94, transition: quick }}
+                transition={held ? { ...settle, x: { duration: 0 }, y: { duration: 0 } } : settle}
+              >
+                <Tile
+                  one={one}
+                  label={`${nameOf(one)}${media.length > 1 ? ` ${index + 1} of ${media.length}` : ""}`}
+                  canMove={media.length > 1}
+                  isHeld={held !== null}
+                  place={place}
+                  onDrag={(at) => onDrag({ key: one.key, ...at })}
+                  onDrop={() => setDrag(null)}
+                  onStep={(by) => move(one.key, index + by)}
+                  onRemove={() => remove(one.key)}
+                  onDescribe={() => onDescribe(one.key)}
+                />
+              </m.li>
+            );
+          })}
+        </AnimatePresence>
+      )}
     </ul>
   );
 }
