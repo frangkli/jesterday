@@ -155,7 +155,7 @@ const NothingFound = ({ q, tab }: SearchPageProps) => (
     </Empty>
     {/* Beside the page when there is room for a column. */}
     <section className="mx-auto max-w-80 px-4 desk:hidden">
-      <h2 className="mb-1 text-14 font-strong">Look closer</h2>
+      <h2 className="mb-1 text-14 font-strong">Narrow it down</h2>
       <SearchHelp />
     </section>
   </>

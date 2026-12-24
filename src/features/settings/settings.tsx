@@ -46,7 +46,7 @@ export function Settings() {
 }
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="pt-7 max-tablet:px-4 max-tablet:pt-6">
+  <section className="pt-[30px] max-tablet:px-4 max-tablet:pt-6">
     <h2 className="mb-1.5 text-14 font-strong">{title}</h2>
     {children}
   </section>

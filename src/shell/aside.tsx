@@ -65,7 +65,7 @@ export function Aside() {
       <Extra name={place}>{theirs && <Photos handle={theirs} />}</Extra>
       <Extra name={place}>{hasNext && <GoingOutNext />}</Extra>
       {isSearch ? (
-        <Section title="Look closer">
+        <Section title="Narrow it down">
           <SearchHelp />
         </Section>
       ) : (
@@ -117,17 +117,6 @@ const NewHere = () => (
       Everything posted here was written at least a week ago, and most of it a month. Nobody can
       change it in between.
     </p>
-    <div className="mt-3 flex items-center gap-4">
-      <Link
-        to="/sign-in"
-        className="press hit flex h-9 items-center rounded-lg bg-solid px-3.5 text-14 font-medium text-on-solid shadow-solid select-none hover:bg-solid-hover"
-      >
-        Sign in
-      </Link>
-      <Link to="/about" className={quietLink}>
-        How it works
-      </Link>
-    </div>
   </Section>
 );
 
@@ -189,12 +178,16 @@ function NextPost({ item: { what, post, dueAt } }: { item: ScheduledItem }) {
 /** Who wrote it, whom it quotes and who is in the photos. */
 function InThisPost({ id }: { id: string }) {
   const { data } = useSuspenseQuery(postQuery(id));
+  const { person: me } = useMe();
   if (isGone(data.post)) return null;
   const { author, quote, tagged } = data.post;
   const people = [author, ...(quote && !isGone(quote) ? [quote.author] : []), ...tagged];
-  const handles = [...new Set(people.map(({ handle }) => handle))].slice(0, 3);
+  const handles = [...new Set(people.map(({ handle }) => handle))]
+    .filter((handle) => handle !== me?.handle)
+    .slice(0, 3);
+  if (handles.length === 0) return null;
   return (
-    <Section title={handles.length === 1 ? "Written by" : "In this post"}>
+    <Section title={people.length === 1 ? "Written by" : "In this post"}>
       <Profiles handles={handles} />
     </Section>
   );

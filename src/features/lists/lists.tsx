@@ -55,7 +55,8 @@ export function Lists() {
             >
               <ListRow
                 list={list}
-                grip={pinned.length > 1 && list.mine.pinned && gripFor(list.id)}
+                hasGrips={pinned.length > 1}
+                grip={list.mine.pinned && gripFor(list.id)}
               />
             </li>
           ))}
@@ -72,10 +73,12 @@ export function Lists() {
 
 interface ListRowProps {
   list: List;
+  /** Whether pinned ones can change places. The others leave room for the grip. */
+  hasGrips: boolean;
   grip: ReturnType<ReturnType<typeof useSorting>["gripFor"]> | false;
 }
 
-function ListRow({ list, grip }: ListRowProps) {
+function ListRow({ list, hasGrips, grip }: ListRowProps) {
   const { person: me } = useMe();
   const { pin } = useListChanges();
   const { id, name, description, members, mine, owner } = list;
@@ -113,7 +116,8 @@ function ListRow({ list, grip }: ListRowProps) {
           <PinIcon filled={mine.pinned} />
         </IconButton>
       </Tooltip>
-      {grip && (
+      {hasGrips && !grip && <span className="w-6" />}
+      {hasGrips && grip && (
         <IconButton
           label={`Move ${name}. Use the arrow keys`}
           className="-ml-1 w-7! cursor-grab touch-none text-ink-3 in-data-held:cursor-grabbing"
