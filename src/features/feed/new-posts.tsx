@@ -96,7 +96,7 @@ export function NewPostsRow({ feed, onAway }: { feed: string; onAway: (isAway: b
     // Out of sight is anywhere above the lower edge of the header.
     const observer = new IntersectionObserver(
       (entries) => onMove(entries.at(-1)?.isIntersecting === false),
-      { rootMargin: "0px 0px 100% 0px" },
+      { rootMargin: "-51px 0px 100% 0px" },
     );
     observer.observe(place.current);
     return () => observer.disconnect();

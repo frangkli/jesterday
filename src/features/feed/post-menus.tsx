@@ -5,6 +5,7 @@ import { useState } from "react";
 import { DateMenu } from "#/features/composer/date-menu.tsx";
 import { REPLY_POLICIES } from "#/features/composer/reply-policy.tsx";
 import { listPicker } from "#/features/lists/open-dialogs.ts";
+import { askToBlock } from "#/features/people/ask-to-block.ts";
 import { askReason } from "#/features/report/ask-reason.ts";
 import { copyLink } from "#/lib/copy-link.ts";
 import { formatWeekday } from "#/lib/dates.ts";
@@ -25,7 +26,6 @@ import type { Person, PlainPost, Profile, ReplyPolicy } from "#/shared/contract.
 import { defaultDue } from "#/shared/schedule.ts";
 import { useClock } from "#/state/clock.ts";
 import { useCompose } from "#/state/compose.tsx";
-import { ask } from "#/ui/ask.ts";
 import {
   BellOffIcon,
   BlockIcon,
@@ -361,14 +361,9 @@ function OthersItems({ post, folds }: { post: PlainPost; folds: boolean }) {
         icon={<BlockIcon />}
         danger
         onClick={() =>
-          ask({
-            title: `Block ${author.name}?`,
-            body: "Neither of you will see the other’s posts, and you stop following each other. They can tell when they open your profile.",
-            confirm: "Block",
-            onConfirm: () => {
-              block(author, true);
-              say({ words: `Blocked ${author.name}`, undo: () => block(author, false) });
-            },
+          askToBlock(author, () => {
+            block(author, true);
+            say({ words: `Blocked ${author.name}`, undo: () => block(author, false) });
           })
         }
       >
