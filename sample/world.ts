@@ -208,7 +208,7 @@ export class World {
     const all = Object.entries(POSTS).flatMap(([handle, list]) => {
       const author = this.writer(handle);
       const items = list.map((item) => (typeof item === "string" ? { text: item } : item));
-      const untimed = items.filter((item) => !dueIn(item)).length;
+      const untimed = items.filter((item) => !("ago" in item || "in" in item)).length;
       const spread = Array.from({ length: untimed - 1 }, () => -between(0.4, 60) * DAY)
         .toSorted((a, b) => a - b)
         .concat(between(0.1, 40) * DAY);
@@ -437,7 +437,11 @@ export class World {
     for (const { id: postId, author, at, likes, mine } of this.out) {
       const followers = this.followers.get(author.id)!;
       const others = this.everyone.filter((person) => person !== author);
-      const crowd = draw(others, likes, (person) => (followers.has(person) ? 5 : 1));
+      const crowd = draw(
+        others,
+        likes,
+        (person) => (followers.has(person) ? 5 : 1) * (this.writers.has(person.handle) ? 4 : 1),
+      );
       if (mine === "liked" && !crowd.includes(this.me)) crowd.push(this.me);
       const window = Math.min(this.now - at, 6 * DAY);
       const soon = () => at + random() ** 2 * window;
@@ -534,8 +538,11 @@ const idAt = (at: number) => newId(Math.floor(at));
 
 /** Milliseconds from now, negative for the past. Null when the file leaves it open. */
 function dueIn(item: { ago?: string; in?: string }) {
-  if (item.ago) return -span(item.ago);
-  return item.in ? span(item.in) : null;
+  const time = item.ago ?? item.in;
+  if (!time) return null;
+  // Minutes are meant exactly. The rest would look odd if they all fell on the same one.
+  const exact = span(time) * (time.endsWith("m") ? 1 : between(1, 1.05));
+  return item.ago ? -exact : exact;
 }
 
 /** Most people leave the date at a month. */
