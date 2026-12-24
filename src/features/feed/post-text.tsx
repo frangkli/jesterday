@@ -5,19 +5,27 @@ import { cn } from "#/lib/cn.ts";
 import { displayUrl, type Entity, parseEntities } from "#/shared/text.ts";
 
 /** On the search page, the words that were looked for. Posts mark them in their text. */
-export const SearchedFor = createContext("");
+export const SearchedFor = createContext<string[]>([]);
 
-function marked(text: string, words: string): ReactNode {
-  const at = words ? text.toLowerCase().indexOf(words) : -1;
-  if (at < 0) return text;
-  return (
-    <>
-      {text.slice(0, at)}
-      <mark className="rounded-[3px] bg-fill-strong text-inherit shadow-[0_0_0_1.5px_var(--fill-strong)]">
-        {text.slice(at, at + words.length)}
+/** Whole words only, because that is how they are found: "art" is not in "start". */
+function marked(text: string, words: string[]): ReactNode {
+  if (words.length === 0) return text;
+  const any = words.map((word) => RegExp.escape(word)).join("|");
+  const found = new RegExp(`(?<![\\p{L}\\p{N}])(${any})(?![\\p{L}\\p{N}])`, "giu");
+  // Splitting by a group keeps it, so every second piece is a word.
+  return text.split(found).map((piece, index) =>
+    index % 2 === 0 ? (
+      piece
+    ) : (
+      <mark
+        // Pieces of one text never change places.
+        // oxlint-disable-next-line react/no-array-index-key
+        key={index}
+        className="rounded-[3px] bg-fill-strong text-inherit shadow-[0_0_0_1.5px_var(--fill-strong)]"
+      >
+        {piece}
       </mark>
-      {marked(text.slice(at + words.length), words)}
-    </>
+    ),
   );
 }
 

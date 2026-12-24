@@ -1,10 +1,12 @@
+import { useSuspenseQuery } from "@tanstack/react-query";
+
 import type { PersonCard, Relation, ReportReason } from "#/shared/contract.ts";
 
 import { api, orpc } from "./api.ts";
 import { changePerson, closeRows, type PostRow, reopenRows } from "./cache.ts";
 import { usePendingChanges, useSend } from "./changes.ts";
 import { readMe } from "./me.ts";
-import { feedQuery } from "./queries.ts";
+import { feedQuery, mutedWordsQuery } from "./queries.ts";
 
 type Change = { on: boolean } & (
   | { kind: "follow"; followers: number }
@@ -120,6 +122,36 @@ export function useBlock() {
         },
       ),
     );
+}
+
+const WORDS = ["muted-words"] as const;
+
+/** Words whose posts you don't want to see, the latest first. */
+export function useMutedWords() {
+  const { data } = useSuspenseQuery(mutedWordsQuery);
+  const send = useSend();
+  const words = usePendingChanges<{ word: string; on: boolean }>(WORDS).reduce(
+    (shown, { word, on }) => [...(on ? [word] : []), ...shown.filter((other) => other !== word)],
+    data,
+  );
+  const set = (word: string, on: boolean) =>
+    send((change, client) =>
+      change(
+        { word, on },
+        {
+          mutationKey: WORDS,
+          scope: { id: "muted words" },
+          mutationFn: () => api.me.setWord({ word, on }),
+          onSuccess: (now) => {
+            client.setQueryData(mutedWordsQuery.queryKey, now);
+            // What was left out before may belong in a feed now, and the other way round.
+            client.removeQueries({ queryKey: orpc.feeds.list.key(), type: "inactive" });
+          },
+          meta: { failed: `“${word}” ${on ? "didn’t get" : "is still"} muted.` },
+        },
+      ),
+    );
+  return { words, set };
 }
 
 export function useReportPerson() {

@@ -13,13 +13,12 @@ const Search = z.object({
 export const Route = createFileRoute("/_app/search")({
   validateSearch: Search,
   loaderDeps: ({ search: { q = "", tab } }) => ({ q: q.trim(), tab }),
-  loader: async ({ context: { queryClient, me }, deps: { q, tab } }) => {
+  loader: async ({ context: { queryClient }, deps: { q, tab } }) => {
     if (!q) {
-      if (me.person)
-        await load(
-          queryClient.ensureQueryData(suggestedQuery),
-          queryClient.ensureQueryData(trendsQuery),
-        );
+      await load(
+        queryClient.ensureQueryData(suggestedQuery),
+        queryClient.ensureQueryData(trendsQuery),
+      );
       return;
     }
     await load(

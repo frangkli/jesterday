@@ -8,7 +8,7 @@ import type { List } from "#/shared/contract.ts";
 import { TitleHeader } from "#/shell/page-header.tsx";
 import { Button, IconButton } from "#/ui/button.tsx";
 import { Empty } from "#/ui/empty.tsx";
-import { useGliding, useSorting } from "#/ui/gliding.ts";
+import { Gliding, useSorting } from "#/ui/gliding.tsx";
 import { GripIcon, LockIcon, PinIcon, SmallPlusIcon } from "#/ui/icons.tsx";
 import { Tooltip } from "#/ui/tooltip.tsx";
 
@@ -24,7 +24,6 @@ export function Lists() {
     ...order.flatMap((id) => lists.find((list) => list.id === id) ?? []),
     ...lists.filter(({ mine }) => !mine.pinned),
   ];
-  useGliding(box);
 
   const create = () => listForm.openWithPayload({});
   return (
@@ -45,18 +44,23 @@ export function Lists() {
           A list is a feed of a few people you choose. Pin one and it sits beside your home feed.
         </Empty>
       )}
-      <ul ref={box} className="relative pt-2 max-tablet:px-2">
-        {inOrder.map((list) => (
-          <li
-            key={list.id}
-            data-key={list.id}
-            data-held={list.id === heldId ? "" : undefined}
-            className="relative data-held:z-10"
-          >
-            <ListRow list={list} grip={pinned.length > 1 && list.mine.pinned && gripFor(list.id)} />
-          </li>
-        ))}
-      </ul>
+      <Gliding box={box}>
+        <ul ref={box} className="relative pt-2 max-tablet:px-2">
+          {inOrder.map((list) => (
+            <li
+              key={list.id}
+              data-key={list.id}
+              data-held={list.id === heldId ? "" : undefined}
+              className="relative data-held:z-10"
+            >
+              <ListRow
+                list={list}
+                grip={pinned.length > 1 && list.mine.pinned && gripFor(list.id)}
+              />
+            </li>
+          ))}
+        </ul>
+      </Gliding>
       {pinned.length > 0 && (
         <p className="pt-3 text-13 text-ink-3 max-tablet:px-4">
           Pinned lists are beside your home feed, in this order.

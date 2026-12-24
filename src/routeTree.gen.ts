@@ -15,6 +15,7 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as StartRouteImport } from './routes/start'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppMemberRouteImport } from './routes/_app/_member'
+import { Route as AppAboutRouteImport } from './routes/_app/about'
 import { Route as AppSearchRouteImport } from './routes/_app/search'
 import { Route as ApiLocalRouteImport } from './routes/api/local'
 import { Route as MediaKeyRouteImport } from './routes/media.$key'
@@ -23,7 +24,6 @@ import { Route as AppHandleProfileRouteImport } from './routes/_app/$handle/_pro
 import { Route as AppMemberNotificationsRouteImport } from './routes/_app/_member/notifications'
 import { Route as AppMemberSavedRouteImport } from './routes/_app/_member/saved'
 import { Route as AppMemberScheduledRouteImport } from './routes/_app/_member/scheduled'
-import { Route as AppMemberSettingsRouteImport } from './routes/_app/_member/settings'
 import { Route as AppListsListIdRouteRouteImport } from './routes/_app/lists.$listId/route'
 import { Route as ApiUploadKeyRouteImport } from './routes/api/upload.$key'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1.$'
@@ -37,6 +37,11 @@ import { Route as AppHandleProfileRepliesRouteImport } from './routes/_app/$hand
 import { Route as AppHandleProfileRepostsRouteImport } from './routes/_app/$handle/_profile/reposts'
 import { Route as AppHandlePostPostIdRouteRouteImport } from './routes/_app/$handle/post/$postId/route'
 import { Route as AppMemberListsIndexRouteImport } from './routes/_app/_member/lists.index'
+import { Route as AppMemberSettingsIndexRouteImport } from './routes/_app/_member/settings/index'
+import { Route as AppMemberSettingsAccountRouteImport } from './routes/_app/_member/settings/account'
+import { Route as AppMemberSettingsBlockedRouteImport } from './routes/_app/_member/settings/blocked'
+import { Route as AppMemberSettingsMutedRouteImport } from './routes/_app/_member/settings/muted'
+import { Route as AppMemberSettingsWordsRouteImport } from './routes/_app/_member/settings/words'
 import { Route as AppListsListIdIndexRouteImport } from './routes/_app/lists.$listId/index'
 import { Route as AppListsListIdPeopleRouteImport } from './routes/_app/lists.$listId/_people'
 import { Route as AppHandlePostPostIdActivityRouteImport } from './routes/_app/$handle/post/$postId/_activity'
@@ -77,6 +82,11 @@ const AppMemberRoute = AppMemberRouteImport.update({
   id: '/_member',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAboutRoute = AppAboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSearchRoute = AppSearchRouteImport.update({
   id: '/search',
   path: '/search',
@@ -115,11 +125,6 @@ const AppMemberSavedRoute = AppMemberSavedRouteImport.update({
 const AppMemberScheduledRoute = AppMemberScheduledRouteImport.update({
   id: '/scheduled',
   path: '/scheduled',
-  getParentRoute: () => AppMemberRoute,
-} as any)
-const AppMemberSettingsRoute = AppMemberSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
   getParentRoute: () => AppMemberRoute,
 } as any)
 const AppListsListIdRouteRoute = AppListsListIdRouteRouteImport.update({
@@ -190,6 +195,33 @@ const AppMemberListsIndexRoute = AppMemberListsIndexRouteImport.update({
   path: '/lists/',
   getParentRoute: () => AppMemberRoute,
 } as any)
+const AppMemberSettingsIndexRoute = AppMemberSettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
+  getParentRoute: () => AppMemberRoute,
+} as any)
+const AppMemberSettingsAccountRoute =
+  AppMemberSettingsAccountRouteImport.update({
+    id: '/settings/account',
+    path: '/settings/account',
+    getParentRoute: () => AppMemberRoute,
+  } as any)
+const AppMemberSettingsBlockedRoute =
+  AppMemberSettingsBlockedRouteImport.update({
+    id: '/settings/blocked',
+    path: '/settings/blocked',
+    getParentRoute: () => AppMemberRoute,
+  } as any)
+const AppMemberSettingsMutedRoute = AppMemberSettingsMutedRouteImport.update({
+  id: '/settings/muted',
+  path: '/settings/muted',
+  getParentRoute: () => AppMemberRoute,
+} as any)
+const AppMemberSettingsWordsRoute = AppMemberSettingsWordsRouteImport.update({
+  id: '/settings/words',
+  path: '/settings/words',
+  getParentRoute: () => AppMemberRoute,
+} as any)
 const AppListsListIdIndexRoute = AppListsListIdIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -256,6 +288,7 @@ export interface FileRoutesByFullPath {
   '/health': typeof HealthRoute
   '/sign-in': typeof SignInRoute
   '/start': typeof StartRoute
+  '/about': typeof AppAboutRoute
   '/search': typeof AppSearchRoute
   '/api/local': typeof ApiLocalRoute
   '/media/$key': typeof MediaKeyRoute
@@ -264,7 +297,6 @@ export interface FileRoutesByFullPath {
   '/notifications': typeof AppMemberNotificationsRoute
   '/saved': typeof AppMemberSavedRoute
   '/scheduled': typeof AppMemberScheduledRoute
-  '/settings': typeof AppMemberSettingsRoute
   '/api/upload/$key': typeof ApiUploadKeyRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/$handle/post/$postId': typeof AppHandlePostPostIdRouteRouteWithChildren
@@ -275,8 +307,13 @@ export interface FileRoutesByFullPath {
   '/$handle/media': typeof AppHandleProfileMediaRoute
   '/$handle/replies': typeof AppHandleProfileRepliesRoute
   '/$handle/reposts': typeof AppHandleProfileRepostsRoute
+  '/settings/account': typeof AppMemberSettingsAccountRoute
+  '/settings/blocked': typeof AppMemberSettingsBlockedRoute
+  '/settings/muted': typeof AppMemberSettingsMutedRoute
+  '/settings/words': typeof AppMemberSettingsWordsRoute
   '/$handle/': typeof AppHandleProfileIndexRoute
   '/lists/': typeof AppMemberListsIndexRoute
+  '/settings/': typeof AppMemberSettingsIndexRoute
   '/lists/$listId/': typeof AppListsListIdIndexRoute
   '/lists/$listId/followers': typeof AppListsListIdPeopleFollowersRoute
   '/lists/$listId/members': typeof AppListsListIdPeopleMembersRoute
@@ -291,6 +328,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/start': typeof StartRoute
   '/': typeof AppIndexRoute
+  '/about': typeof AppAboutRoute
   '/search': typeof AppSearchRoute
   '/api/local': typeof ApiLocalRoute
   '/media/$key': typeof MediaKeyRoute
@@ -298,7 +336,6 @@ export interface FileRoutesByTo {
   '/notifications': typeof AppMemberNotificationsRoute
   '/saved': typeof AppMemberSavedRoute
   '/scheduled': typeof AppMemberScheduledRoute
-  '/settings': typeof AppMemberSettingsRoute
   '/api/upload/$key': typeof ApiUploadKeyRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/$handle/post/$postId': typeof AppHandlePostPostIdPageIndexRoute
@@ -309,8 +346,13 @@ export interface FileRoutesByTo {
   '/$handle/media': typeof AppHandleProfileMediaRoute
   '/$handle/replies': typeof AppHandleProfileRepliesRoute
   '/$handle/reposts': typeof AppHandleProfileRepostsRoute
+  '/settings/account': typeof AppMemberSettingsAccountRoute
+  '/settings/blocked': typeof AppMemberSettingsBlockedRoute
+  '/settings/muted': typeof AppMemberSettingsMutedRoute
+  '/settings/words': typeof AppMemberSettingsWordsRoute
   '/lists/$listId': typeof AppListsListIdIndexRoute
   '/lists': typeof AppMemberListsIndexRoute
+  '/settings': typeof AppMemberSettingsIndexRoute
   '/lists/$listId/followers': typeof AppListsListIdPeopleFollowersRoute
   '/lists/$listId/members': typeof AppListsListIdPeopleMembersRoute
   '/$handle/post/$postId/likes': typeof AppHandlePostPostIdActivityLikesRoute
@@ -325,6 +367,7 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/start': typeof StartRoute
   '/_app/_member': typeof AppMemberRouteWithChildren
+  '/_app/about': typeof AppAboutRoute
   '/_app/search': typeof AppSearchRoute
   '/api/local': typeof ApiLocalRoute
   '/media/$key': typeof MediaKeyRoute
@@ -335,7 +378,6 @@ export interface FileRoutesById {
   '/_app/_member/notifications': typeof AppMemberNotificationsRoute
   '/_app/_member/saved': typeof AppMemberSavedRoute
   '/_app/_member/scheduled': typeof AppMemberScheduledRoute
-  '/_app/_member/settings': typeof AppMemberSettingsRoute
   '/api/upload/$key': typeof ApiUploadKeyRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/_app/$handle/post/$postId': typeof AppHandlePostPostIdRouteRouteWithChildren
@@ -346,9 +388,14 @@ export interface FileRoutesById {
   '/_app/$handle/_profile/media': typeof AppHandleProfileMediaRoute
   '/_app/$handle/_profile/replies': typeof AppHandleProfileRepliesRoute
   '/_app/$handle/_profile/reposts': typeof AppHandleProfileRepostsRoute
+  '/_app/_member/settings/account': typeof AppMemberSettingsAccountRoute
+  '/_app/_member/settings/blocked': typeof AppMemberSettingsBlockedRoute
+  '/_app/_member/settings/muted': typeof AppMemberSettingsMutedRoute
+  '/_app/_member/settings/words': typeof AppMemberSettingsWordsRoute
   '/_app/lists/$listId/_people': typeof AppListsListIdPeopleRouteWithChildren
   '/_app/$handle/_profile/': typeof AppHandleProfileIndexRoute
   '/_app/_member/lists/': typeof AppMemberListsIndexRoute
+  '/_app/_member/settings/': typeof AppMemberSettingsIndexRoute
   '/_app/lists/$listId/': typeof AppListsListIdIndexRoute
   '/_app/$handle/post/$postId/_activity': typeof AppHandlePostPostIdActivityRouteWithChildren
   '/_app/$handle/post/$postId/_page': typeof AppHandlePostPostIdPageRouteWithChildren
@@ -367,6 +414,7 @@ export interface FileRouteTypes {
     | '/health'
     | '/sign-in'
     | '/start'
+    | '/about'
     | '/search'
     | '/api/local'
     | '/media/$key'
@@ -375,7 +423,6 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/saved'
     | '/scheduled'
-    | '/settings'
     | '/api/upload/$key'
     | '/api/v1/$'
     | '/$handle/post/$postId'
@@ -386,8 +433,13 @@ export interface FileRouteTypes {
     | '/$handle/media'
     | '/$handle/replies'
     | '/$handle/reposts'
+    | '/settings/account'
+    | '/settings/blocked'
+    | '/settings/muted'
+    | '/settings/words'
     | '/$handle/'
     | '/lists/'
+    | '/settings/'
     | '/lists/$listId/'
     | '/lists/$listId/followers'
     | '/lists/$listId/members'
@@ -402,6 +454,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/start'
     | '/'
+    | '/about'
     | '/search'
     | '/api/local'
     | '/media/$key'
@@ -409,7 +462,6 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/saved'
     | '/scheduled'
-    | '/settings'
     | '/api/upload/$key'
     | '/api/v1/$'
     | '/$handle/post/$postId'
@@ -420,8 +472,13 @@ export interface FileRouteTypes {
     | '/$handle/media'
     | '/$handle/replies'
     | '/$handle/reposts'
+    | '/settings/account'
+    | '/settings/blocked'
+    | '/settings/muted'
+    | '/settings/words'
     | '/lists/$listId'
     | '/lists'
+    | '/settings'
     | '/lists/$listId/followers'
     | '/lists/$listId/members'
     | '/$handle/post/$postId/likes'
@@ -435,6 +492,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/start'
     | '/_app/_member'
+    | '/_app/about'
     | '/_app/search'
     | '/api/local'
     | '/media/$key'
@@ -445,7 +503,6 @@ export interface FileRouteTypes {
     | '/_app/_member/notifications'
     | '/_app/_member/saved'
     | '/_app/_member/scheduled'
-    | '/_app/_member/settings'
     | '/api/upload/$key'
     | '/api/v1/$'
     | '/_app/$handle/post/$postId'
@@ -456,9 +513,14 @@ export interface FileRouteTypes {
     | '/_app/$handle/_profile/media'
     | '/_app/$handle/_profile/replies'
     | '/_app/$handle/_profile/reposts'
+    | '/_app/_member/settings/account'
+    | '/_app/_member/settings/blocked'
+    | '/_app/_member/settings/muted'
+    | '/_app/_member/settings/words'
     | '/_app/lists/$listId/_people'
     | '/_app/$handle/_profile/'
     | '/_app/_member/lists/'
+    | '/_app/_member/settings/'
     | '/_app/lists/$listId/'
     | '/_app/$handle/post/$postId/_activity'
     | '/_app/$handle/post/$postId/_page'
@@ -526,6 +588,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMemberRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/about': {
+      id: '/_app/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AppAboutRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/search': {
       id: '/_app/search'
       path: '/search'
@@ -580,13 +649,6 @@ declare module '@tanstack/react-router' {
       path: '/scheduled'
       fullPath: '/scheduled'
       preLoaderRoute: typeof AppMemberScheduledRouteImport
-      parentRoute: typeof AppMemberRoute
-    }
-    '/_app/_member/settings': {
-      id: '/_app/_member/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof AppMemberSettingsRouteImport
       parentRoute: typeof AppMemberRoute
     }
     '/_app/lists/$listId': {
@@ -680,6 +742,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMemberListsIndexRouteImport
       parentRoute: typeof AppMemberRoute
     }
+    '/_app/_member/settings/': {
+      id: '/_app/_member/settings/'
+      path: '/settings'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof AppMemberSettingsIndexRouteImport
+      parentRoute: typeof AppMemberRoute
+    }
+    '/_app/_member/settings/account': {
+      id: '/_app/_member/settings/account'
+      path: '/settings/account'
+      fullPath: '/settings/account'
+      preLoaderRoute: typeof AppMemberSettingsAccountRouteImport
+      parentRoute: typeof AppMemberRoute
+    }
+    '/_app/_member/settings/blocked': {
+      id: '/_app/_member/settings/blocked'
+      path: '/settings/blocked'
+      fullPath: '/settings/blocked'
+      preLoaderRoute: typeof AppMemberSettingsBlockedRouteImport
+      parentRoute: typeof AppMemberRoute
+    }
+    '/_app/_member/settings/muted': {
+      id: '/_app/_member/settings/muted'
+      path: '/settings/muted'
+      fullPath: '/settings/muted'
+      preLoaderRoute: typeof AppMemberSettingsMutedRouteImport
+      parentRoute: typeof AppMemberRoute
+    }
+    '/_app/_member/settings/words': {
+      id: '/_app/_member/settings/words'
+      path: '/settings/words'
+      fullPath: '/settings/words'
+      preLoaderRoute: typeof AppMemberSettingsWordsRouteImport
+      parentRoute: typeof AppMemberRoute
+    }
     '/_app/lists/$listId/': {
       id: '/_app/lists/$listId/'
       path: '/'
@@ -764,16 +861,24 @@ interface AppMemberRouteChildren {
   AppMemberNotificationsRoute: typeof AppMemberNotificationsRoute
   AppMemberSavedRoute: typeof AppMemberSavedRoute
   AppMemberScheduledRoute: typeof AppMemberScheduledRoute
-  AppMemberSettingsRoute: typeof AppMemberSettingsRoute
+  AppMemberSettingsAccountRoute: typeof AppMemberSettingsAccountRoute
+  AppMemberSettingsBlockedRoute: typeof AppMemberSettingsBlockedRoute
+  AppMemberSettingsMutedRoute: typeof AppMemberSettingsMutedRoute
+  AppMemberSettingsWordsRoute: typeof AppMemberSettingsWordsRoute
   AppMemberListsIndexRoute: typeof AppMemberListsIndexRoute
+  AppMemberSettingsIndexRoute: typeof AppMemberSettingsIndexRoute
 }
 
 const AppMemberRouteChildren: AppMemberRouteChildren = {
   AppMemberNotificationsRoute: AppMemberNotificationsRoute,
   AppMemberSavedRoute: AppMemberSavedRoute,
   AppMemberScheduledRoute: AppMemberScheduledRoute,
-  AppMemberSettingsRoute: AppMemberSettingsRoute,
+  AppMemberSettingsAccountRoute: AppMemberSettingsAccountRoute,
+  AppMemberSettingsBlockedRoute: AppMemberSettingsBlockedRoute,
+  AppMemberSettingsMutedRoute: AppMemberSettingsMutedRoute,
+  AppMemberSettingsWordsRoute: AppMemberSettingsWordsRoute,
   AppMemberListsIndexRoute: AppMemberListsIndexRoute,
+  AppMemberSettingsIndexRoute: AppMemberSettingsIndexRoute,
 }
 
 const AppMemberRouteWithChildren = AppMemberRoute._addFileChildren(
@@ -898,6 +1003,7 @@ const AppHandlePostPostIdRouteRouteWithChildren =
 
 interface AppRouteChildren {
   AppMemberRoute: typeof AppMemberRouteWithChildren
+  AppAboutRoute: typeof AppAboutRoute
   AppSearchRoute: typeof AppSearchRoute
   AppIndexRoute: typeof AppIndexRoute
   AppListsListIdRouteRoute: typeof AppListsListIdRouteRouteWithChildren
@@ -908,6 +1014,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppMemberRoute: AppMemberRouteWithChildren,
+  AppAboutRoute: AppAboutRoute,
   AppSearchRoute: AppSearchRoute,
   AppIndexRoute: AppIndexRoute,
   AppListsListIdRouteRoute: AppListsListIdRouteRouteWithChildren,
