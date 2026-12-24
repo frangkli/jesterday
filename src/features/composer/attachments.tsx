@@ -278,7 +278,7 @@ const clock = (seconds: number) =>
 
 /** GIFs from a search are silent videos. One from a file is a picture like any other. */
 export const isFilm = ({ kind, url }: Attachment["shown"]) =>
-  kind === "gif" && url.endsWith(".mp4");
+  kind === "gif" && !/^blob:|\.gif$/.test(url);
 
 function Picture({ one: { shown, saved, alt } }: { one: Attachment }) {
   if (isFilm(shown))
