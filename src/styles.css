@@ -431,14 +431,6 @@
   }
 
   /*
-   * A reply opened by its address starts at itself, with the conversation above it out of sight. The
-   * browser does this before it draws anything. One that can't starts at the top.
-   */
-  .start-here {
-    scroll-initial-target: nearest;
-  }
-
-  /*
    * A post in a list, picked out by the keyboard. It is filled instead of framed, and the lines
    * above and below it step back, so it reads as one row and not as a box around one.
    */

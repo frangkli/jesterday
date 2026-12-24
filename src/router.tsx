@@ -7,6 +7,7 @@ import { routeTree } from "./routeTree.gen";
 import { ErrorPage, NotFoundPage, PendingPage } from "./shell/page-error.tsx";
 import { watchFocus } from "./state/focus.ts";
 import { forgetLayers, pageKey, watchLayers } from "./state/layers.ts";
+import { watchStart } from "./state/start.ts";
 
 export function getRouter() {
   const isBrowser = typeof window !== "undefined";
@@ -29,6 +30,7 @@ export function getRouter() {
   });
   if (isBrowser) {
     watchLayers(router);
+    watchStart(router);
     watchFocus(router);
     watchTransitions(router);
   }
