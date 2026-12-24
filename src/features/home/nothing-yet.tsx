@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { useRefreshFeed } from "#/features/feed/new-posts.tsx";
 import { PersonRow } from "#/features/people/person-row.tsx";
@@ -29,28 +30,33 @@ export function NothingYet({ feed }: { feed: string }) {
 }
 
 /** Explains the wait, and helps with what can be done about it now. */
-function NobodyYet() {
+export function NobodyYet() {
   const { person } = useMe();
   const refreshFeed = useRefreshFeed();
-  const isFollowing = (person?.following ?? 0) > 0;
+  const isFollowing = person !== null && person.following > 0;
+  // The words stay while someone goes down the list, or it would move under their finger.
+  const [wasFollowing] = useState(isFollowing);
   return (
-    <section className="pt-10 max-tablet:pt-8">
-      <div className="flex items-end justify-between gap-6 max-tablet:px-4">
-        <div>
+    <section className="pt-8">
+      <div className="max-tablet:px-4">
+        <div className="flex min-h-8 items-center justify-between gap-4">
           <h2 className="text-18 font-strong">
-            {isFollowing ? "Nothing of theirs has gone out yet" : "Follow a few people"}
+            {wasFollowing ? "Quiet so far" : "Follow a few people"}
           </h2>
-          <p className="mt-1 max-w-104 text-15 text-pretty text-ink-2">
-            {isFollowing
-              ? "Everyone’s posts wait for a week at least. They show up here on the day they go out."
-              : "Their posts show up here on the day they go out. Everyone’s wait for a week at least, so it can be quiet at first."}
-          </p>
-        </div>
-        {isFollowing && (
-          <Button size={32} onClick={() => void refreshFeed("following")}>
-            Look again
+          <Button
+            size={32}
+            inert={!isFollowing}
+            onClick={() => void refreshFeed("following")}
+            className="inert:opacity-0"
+          >
+            {wasFollowing ? "Look again" : "Show their posts"}
           </Button>
-        )}
+        </div>
+        <p className="mt-1 max-w-120 text-15 text-pretty text-ink-2">
+          {wasFollowing
+            ? "Nothing by the people you follow has gone out yet. Posts wait for a week at least, and show up here on their day."
+            : "Their posts show up here on the day they go out. Everyone’s wait for a week at least, so it can be quiet at first."}
+        </p>
       </div>
       <Suggestions />
     </section>

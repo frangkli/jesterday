@@ -5,16 +5,18 @@ import { InlineComposer } from "#/features/composer/inline-composer.tsx";
 import { Feed } from "#/features/feed/feed.tsx";
 import { NewPostsButton, NewPostsRow, useRefreshFeed } from "#/features/feed/new-posts.tsx";
 import { useLists } from "#/lib/lists.ts";
+import { useMe } from "#/lib/me.ts";
 import { feedQuery } from "#/lib/queries.ts";
 import { PageHeader } from "#/shell/page-header.tsx";
 import { Mark } from "#/ui/logo.tsx";
 import { Tabs } from "#/ui/tabs.tsx";
 
-import { NothingYet } from "./nothing-yet.tsx";
+import { NobodyYet, NothingYet } from "./nothing-yet.tsx";
 
 export function Home({ feed }: { feed: string }) {
   // Whether the row that new posts wait in is out of sight.
   const [isAway, setAway] = useState(false);
+  const { person } = useMe();
   return (
     <>
       <PageHeader>
@@ -32,7 +34,8 @@ export function Home({ feed }: { feed: string }) {
         name={feed}
         query={feedQuery(feed)}
         empty={<NothingYet feed={feed} />}
-        end="You’re up to date."
+        // With nobody to follow, the only posts here are your own.
+        end={feed === "following" && person?.following === 0 ? <NobodyYet /> : "You’re up to date."}
       />
     </>
   );

@@ -42,8 +42,8 @@ interface FeedProps {
   query: FeedQuery;
   /** Shown when there is nothing in it. */
   empty: ReactNode;
-  /** Said below the last post. */
-  end?: string;
+  /** Said below the last post, or what goes there instead of words. */
+  end?: ReactNode;
 }
 
 /** A list of posts with everything around it: loading, more as you go down, nothing, and failure. */
@@ -66,7 +66,11 @@ function Posts({ name, query, empty, end }: FeedProps) {
     <Selective value={isSelective(query.queryKey)}>
       <Rows name={name} items={rows} keyOf={({ key }) => key} row={FeedEntry} />
       <More query={posts} skeleton={<FeedSkeleton count={2} />}>
-        {end && <p className="py-10 text-center text-14 text-ink-3">{end}</p>}
+        {typeof end === "string" ? (
+          <p className="py-10 text-center text-14 text-ink-3">{end}</p>
+        ) : (
+          end
+        )}
       </More>
     </Selective>
   );
