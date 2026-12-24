@@ -1,6 +1,6 @@
 import type { Media } from "#/shared/contract.ts";
 
-import { api } from "./api.ts";
+import { api } from "../api.ts";
 
 /** The part of a picture to keep, in its own pixels. */
 export interface Frame {
@@ -21,7 +21,11 @@ async function toFile(canvas: OffscreenCanvas) {
 }
 
 /** Cuts a piece out of a picture. Nothing the camera wrote into it, such as the place, comes along. */
-export async function cutOut(picture: ImageBitmap, frame: Frame, size: { width: number; height: number }) {
+export async function cutOut(
+  picture: ImageBitmap,
+  frame: Frame,
+  size: { width: number; height: number },
+) {
   const canvas = new OffscreenCanvas(size.width, size.height);
   const context = canvas.getContext("2d");
   if (!context) throw new Error("This browser can’t draw");
@@ -35,7 +39,10 @@ export async function cutOut(picture: ImageBitmap, frame: Frame, size: { width: 
 }
 
 /** Sends a finished picture to where files are kept, for a post or a profile to use. */
-export async function uploadPhoto(file: Blob, size: { width: number; height: number }): Promise<Media> {
+export async function uploadPhoto(
+  file: Blob,
+  size: { width: number; height: number },
+): Promise<Media> {
   const { media, put } = await api.media.start({
     kind: "image",
     type: file.type,

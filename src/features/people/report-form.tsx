@@ -6,6 +6,7 @@ import { DialogBody, DialogButtons } from "#/ui/shared-dialog.tsx";
 
 const REASONS: Record<ReportReason, string> = {
   spam: "Spam or a scam",
+  impersonation: "Pretending to be someone else",
   abuse: "Insults or threats",
   hate: "Hate against a group of people",
   violence: "Violence",

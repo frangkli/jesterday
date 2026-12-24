@@ -30,6 +30,10 @@ const withChange = <Shown extends PersonCard>(person: Shown, change: Change): Sh
 export const usePendingPerson = <Shown extends PersonCard>(person: Shown): Shown =>
   usePendingChanges<Change>(keyOf(person.id)).reduce(withChange, person);
 
+/** Whether one of the two has blocked the other. */
+export const isApart = ({ relation }: PersonCard) =>
+  relation !== null && (relation.blocking || relation.blockedBy);
+
 /** True while someone is being muted or blocked, so their posts can close at once. */
 export const useIsClosing = (personId: string) =>
   usePendingChanges<Change>(keyOf(personId)).some(({ kind, on }) => kind !== "follow" && on);

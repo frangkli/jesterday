@@ -49,7 +49,11 @@ function withChange(lists: List[], change: Change, personId?: string): List[] {
             has: change.personId === personId ? change.on : list.has,
           };
         const { on, followers } = change;
-        return { ...list, followers, mine: { ...list.mine, following: on, pinned: on && list.mine.pinned } };
+        return {
+          ...list,
+          followers,
+          mine: { ...list.mine, following: on, pinned: on && list.mine.pinned },
+        };
       });
   }
 }
@@ -140,10 +144,6 @@ export function useListChanges() {
         after,
       ),
     remove: ({ id, name }: List) =>
-      change(
-        { kind: "remove", id },
-        () => api.lists.remove({ id }),
-        `“${name}” is still there.`,
-      ),
+      change({ kind: "remove", id }, () => api.lists.remove({ id }), `“${name}” is still there.`),
   };
 }

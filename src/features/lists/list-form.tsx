@@ -65,11 +65,7 @@ export function ListForm({ list, onDone }: { list: List | undefined; onDone: () 
           maxLength={LIMITS.listDescription}
           autoComplete="off"
         />
-        <Switch
-          label="Private"
-          checked={fields.private}
-          onChange={(on) => change({ private: on })}
-        >
+        <Switch label="Private" checked={fields.private} onChange={(on) => change({ private: on })}>
           {list && !isPrivate && fields.private && list.followers > 1
             ? "Only you will see it. Everyone who follows it loses it."
             : "Only you can see it, and who is in it."}

@@ -6,10 +6,11 @@ import { copyLink } from "#/lib/copy-link.ts";
 import { useMe } from "#/lib/me.ts";
 import { useBlock, useMute, usePendingPerson, useReportPerson } from "#/lib/people.ts";
 import type { PersonCard } from "#/shared/contract.ts";
+import { createDialog } from "#/ui/dialog-handle.ts";
 import { Confirm } from "#/ui/dialog.tsx";
 import { BlockIcon, FlagIcon, LinkIcon, ListsIcon, MuteIcon } from "#/ui/icons.tsx";
 import { MenuItem, MenuSeparator, SharedMenu } from "#/ui/menu.tsx";
-import { createDialog, SharedDialog } from "#/ui/shared-dialog.tsx";
+import { SharedDialog } from "#/ui/shared-dialog.tsx";
 import { toast } from "#/ui/toast.ts";
 
 import { personMenu } from "./person-menu.tsx";
@@ -44,9 +45,7 @@ export function PersonMenus() {
         title={`Block ${blocking?.name}?`}
         body="Neither of you will see the other’s posts, and you stop following each other. They can tell when they open your profile."
         confirm="Block"
-        onConfirm={() =>
-          blocking && block(blocking, true, () => toast(`Blocked ${blocking.name}`))
-        }
+        onConfirm={() => blocking && block(blocking, true, () => toast(`Blocked ${blocking.name}`))}
       />
       <SharedDialog handle={reportDialog} title="Report">
         {(person, close) => (
@@ -114,11 +113,7 @@ function PersonItems({ person: opened, onBlock }: { person: PersonCard; onBlock:
               Block @{handle}
             </MenuItem>
           )}
-          <MenuItem
-            icon={<FlagIcon />}
-            danger
-            onClick={() => reportDialog.openWithPayload(person)}
-          >
+          <MenuItem icon={<FlagIcon />} danger onClick={() => reportDialog.openWithPayload(person)}>
             Report @{handle}
           </MenuItem>
         </>

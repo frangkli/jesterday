@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { notFound, useParams } from "@tanstack/react-router";
+import { useLayoutEffect, useRef } from "react";
 
 import { load } from "#/lib/load.ts";
 import { personFeedQuery, type ProfileTab } from "#/lib/queries.ts";
@@ -12,6 +13,9 @@ interface LoaderArgs {
   params: { handle: string };
 }
 
+/** The bar with the name and the one with the tabs, which stay at the top. */
+const BARS = 104;
+
 /** Every tab of a profile is the same page with other posts. */
 export const profileTab = (tab: ProfileTab) => ({
   loader: async ({ context: { queryClient, me }, params: { handle } }: LoaderArgs) => {
@@ -21,6 +25,17 @@ export const profileTab = (tab: ProfileTab) => ({
   },
   component: function Tab() {
     const { handle } = useParams({ from: "/_app/$handle/_profile" });
-    return <ProfileFeed handle={handle} tab={tab} />;
+    const box = useRef<HTMLDivElement>(null);
+    // Another tab starts at its first post. When the tabs are still in sight, nothing moves.
+    useLayoutEffect(() => {
+      const top = (box.current?.getBoundingClientRect().top ?? 0) - BARS;
+      if (top < 0) scrollBy({ top, behavior: "instant" });
+    }, []);
+    return (
+      // Always tall enough for the tabs to stay at the top, however little is in it.
+      <div ref={box} className="min-h-[calc(100dvh-104px)]">
+        <ProfileFeed handle={handle} tab={tab} />
+      </div>
+    );
   },
 });

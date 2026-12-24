@@ -24,7 +24,7 @@ export function Lists() {
     ...order.flatMap((id) => lists.find((list) => list.id === id) ?? []),
     ...lists.filter(({ mine }) => !mine.pinned),
   ];
-  useGliding(box, inOrder.map(({ id }) => id).join());
+  useGliding(box);
 
   const create = () => listForm.openWithPayload({});
   return (
@@ -75,7 +75,9 @@ function ListRow({ list, grip }: ListRowProps) {
   const { person: me } = useMe();
   const { pin } = useListChanges();
   const { id, name, description, members, mine, owner } = list;
-  const about = [owner.id !== me?.id && `By ${owner.name}`, description].filter(Boolean).join(" · ");
+  const about = [owner.id !== me?.id && `By ${owner.name}`, description]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <div className="group/list relative -mx-2 flex items-center gap-1 rounded-lg bg-page pr-1 hover:bg-[color-mix(in_srgb,var(--page),var(--ink)_4%)] in-data-held:shadow-floating max-tablet:mx-0">
       <Link

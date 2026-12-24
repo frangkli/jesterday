@@ -36,7 +36,7 @@ function glideHome(element: HTMLElement, from: number) {
  * When the children of a box change places, each glides there from where it was, also when it was
  * still on its way. They need a `data-key`. One with `data-held` follows a finger and is left alone.
  */
-export function useGliding(box: Box, order: string) {
+export function useGliding(box: Box) {
   const places = useRef(new Map<string, number>());
   useLayoutEffect(() => {
     const now = new Map<string, number>();
@@ -49,7 +49,7 @@ export function useGliding(box: Box, order: string) {
         glideHome(row, before + offsetOf(row) - row.offsetTop);
     }
     places.current = now;
-  }, [box, order]);
+  });
 }
 
 interface Hold {
@@ -124,7 +124,7 @@ export function useSorting(box: Box, ids: string[], onSort: (ids: string[]) => v
     const row = rowsOf(box).find(({ dataset }) => dataset.key === refocus.current);
     row?.querySelector<HTMLElement>("[data-grip]")?.focus();
     refocus.current = null;
-  }, [box, order]);
+  });
 
   useEffect(() => {
     if (!heldId) return;

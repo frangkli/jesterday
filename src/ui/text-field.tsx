@@ -48,7 +48,9 @@ export function TextField({
       <span className="mb-1.5 flex justify-between gap-4">
         {label}
         {count && (
-          <span className={cn("tabular-nums", value.length >= maxLength ? "text-ink" : "text-ink-3")}>
+          <span
+            className={cn("tabular-nums", value.length >= maxLength ? "text-ink" : "text-ink-3")}
+          >
             {value.length} / {maxLength}
           </span>
         )}

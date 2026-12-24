@@ -107,9 +107,7 @@ function OwnMembers({ list }: { list: List }) {
     });
   };
   return (
-    <MembersContext
-      value={{ list, isIn: ({ id }) => changed.get(id) ?? members.has(id), set }}
-    >
+    <MembersContext value={{ list, isIn: ({ id }) => changed.get(id) ?? members.has(id), set }}>
       <div className="py-3 max-tablet:px-4">
         <SearchInput
           value={typed}

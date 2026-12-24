@@ -7,33 +7,29 @@ import { useVisibleArea } from "#/lib/use-visible-area.ts";
 import { useLayer } from "#/state/layers.ts";
 
 import { IconButton } from "./button.tsx";
+import type { DialogHandle } from "./dialog-handle.ts";
 import { backdropClass, Confirm, dialogClass } from "./dialog.tsx";
 import { CloseIcon } from "./icons.tsx";
 import { DialogSurface } from "./surface.tsx";
 
-/** Like `createMenu`: buttons anywhere open one dialog, with what they give it. */
-export const createDialog = Dialog.createHandle;
-
 interface SharedDialogProps<Payload> {
-  handle: Dialog.Handle<Payload>;
+  handle: DialogHandle<Payload>;
   title: string | ((payload: Payload) => string);
   /** Called with what it was opened with, and how to close it. */
   children: (payload: Payload, close: () => void) => ReactNode;
   className?: string;
 }
 
-/** Asked before closing. A ref, because the answer changes with every letter someone types. */
-const Unsaved = createContext<{ current: boolean }>({ current: false });
+/** Tells the dialog around it whether something would be lost. */
+const Unsaved = createContext<(isUnsaved: boolean) => void>(() => {});
 
 /** For what is in a dialog: true while closing it would lose something. */
 export function useUnsaved(isUnsaved: boolean) {
-  const unsaved = use(Unsaved);
+  const tell = use(Unsaved);
   useEffect(() => {
-    unsaved.current = isUnsaved;
-    return () => {
-      unsaved.current = false;
-    };
-  }, [unsaved, isUnsaved]);
+    tell(isUnsaved);
+    return () => tell(false);
+  }, [tell, isUnsaved]);
 }
 
 /** A title, a way out and what it is about. On a phone it comes up from the bottom. */
@@ -48,23 +44,28 @@ export function SharedDialog<Payload>({
   const [isOpen, setOpen] = useState(false);
   const [isAsking, setAsking] = useState(false);
   const popup = useRef<HTMLDivElement>(null);
-  const unsaved = useRef(false);
+  const [isUnsaved, setUnsaved] = useState(false);
 
+  // Closing it from here is never a question, so it goes around `onOpenChange`.
+  const isSure = useRef(false);
   const close = () => {
-    unsaved.current = false;
+    isSure.current = true;
     handle.close();
   };
   // While it asks, the question is the layer that Back closes, and then this one is again.
-  useLayer(isOpen && !isAsking, () => (unsaved.current ? setAsking(true) : close()));
+  useLayer(isOpen && !isAsking, () => (isUnsaved ? setAsking(true) : close()));
 
   return (
     <Dialog.Root
       handle={handle}
       onOpenChange={(next, details) => {
-        if (!next && unsaved.current) {
+        if (!next && isUnsaved && !isSure.current) {
           details.cancel();
           setAsking(true);
-        } else setOpen(next);
+          return;
+        }
+        isSure.current = false;
+        setOpen(next);
       }}
     >
       {({ payload }) => (
@@ -98,7 +99,7 @@ export function SharedDialog<Payload>({
                   }
                 />
               </div>
-              <Unsaved value={unsaved}>
+              <Unsaved value={setUnsaved}>
                 <DialogSurface>
                   {payload !== undefined && children(payload, close)}
                   <Confirm
@@ -120,7 +121,13 @@ export function SharedDialog<Payload>({
 }
 
 /** What it is about. Scrolls between the title and the buttons when there isn't room for all of it. */
-export const DialogBody = ({ children, className }: { children: ReactNode; className?: string }) => (
+export const DialogBody = ({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) => (
   <div
     className={cn(
       "min-h-0 grow overflow-y-auto overscroll-contain px-5 pb-5 max-tablet:px-4",

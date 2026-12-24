@@ -2,7 +2,10 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { SmallCloseIcon, SmallSearchIcon } from "./icons.tsx";
 
-interface SearchInputProps extends Omit<ComponentProps<"input">, "value" | "onChange" | "className"> {
+interface SearchInputProps extends Omit<
+  ComponentProps<"input">,
+  "value" | "onChange" | "className"
+> {
   value?: string;
   onChange?: (value: string) => void;
   /** At the end while there is nothing to clear. */

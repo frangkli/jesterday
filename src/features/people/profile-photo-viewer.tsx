@@ -17,21 +17,25 @@ function widthOf(ratio: number) {
   return innerWidth < 720 ? innerWidth : Math.min(WIDE, innerWidth - 176);
 }
 
+interface Home extends CSSProperties {
+  "--home"?: string;
+  "--home-scale"?: number;
+}
+
 /** From the middle of the screen back to its place on the page. Without a place it only fades. */
-function wayHome(place: Element | undefined): CSSProperties {
+function wayHome(place: Element | undefined): Home {
   if (!place || matchMedia("(prefers-reduced-motion: reduce)").matches) return {};
   const { left, top, width, height } = place.getBoundingClientRect();
-  const way = {
+  return {
     "--home": `${left + width / 2 - innerWidth / 2}px ${top + height / 2 - innerHeight / 2}px`,
     "--home-scale": width / widthOf(Math.round(width / height)),
   };
-  return way;
 }
 
 /** Someone's photo or banner over the whole page. It comes from its place there and goes back to it. */
 export function ProfilePhotoViewer() {
   const [isOpen, setOpen] = useState(false);
-  const [home, setHome] = useState<CSSProperties>({});
+  const [home, setHome] = useState<Home>({});
   useLayer(isOpen, () => profilePhoto.close());
   return (
     <Dialog.Root
@@ -68,7 +72,7 @@ function Photo({ src, label, shape }: ProfilePhotoProps) {
         style={{ width: widthOf(ratio), aspectRatio: ratio }}
         className={cn(
           "photo-edge pointer-events-none relative block bg-share transition-[translate,scale] duration-380 ease-out",
-          "group-data-ending-style/viewer:[scale:var(--home-scale)] group-data-ending-style/viewer:[translate:var(--home)] group-data-starting-style/viewer:[scale:var(--home-scale)] group-data-starting-style/viewer:[translate:var(--home)]",
+          "group-data-ending-style/viewer:[translate:var(--home)] group-data-ending-style/viewer:[scale:var(--home-scale)] group-data-starting-style/viewer:[translate:var(--home)] group-data-starting-style/viewer:[scale:var(--home-scale)]",
           shape === "round" ? "rounded-full" : "rounded-xl max-tablet:rounded-none",
         )}
       >
