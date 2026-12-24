@@ -11,31 +11,63 @@ import type { StoredPart } from "./parts.ts";
 
 export const BATCH = 100;
 
+/** Posts that could not go out, and when that was. */
+const failed = new Map<string, number>();
+const TRY_AGAIN = 60_000;
+
+/** Posts that are due, without the ones that just failed: those must not hold up the others. */
+export function selectDue(db: Database) {
+  for (const [id, at] of failed) if (Date.now() - at > TRY_AGAIN) failed.delete(id);
+  return db
+    .selectFrom("posts")
+    .where("publishedAt", "is", null)
+    .where("dueAt", "<=", sql<Date>`now()`)
+    .where(sql<boolean>`id <> ALL(${[...failed.keys()]})`)
+    .orderBy("dueAt")
+    .orderBy("id");
+}
+type DuePosts = ReturnType<typeof selectDue>;
+
 /**
  * Publishes due posts and returns how many. Safe to run in any number of processes: SKIP LOCKED
  * means two of them never hold the same post, and everything a post sets off commits with it.
  */
 export async function publishDue(db: Database, limit = BATCH) {
-  const { count, links } = await transact(db, (tx) => publishBatch(tx, limit));
+  const { count, links } = await transact(db, (tx) =>
+    publishBatch(tx, selectDue(tx).limit(limit)),
+  ).catch((error: unknown) => {
+    console.error("[publisher] trying one by one, because together they failed:", error);
+    return publishOneByOne(db, limit);
+  });
   await transact(db, (tx) => announceEndedPolls(tx, limit));
   // A page may have changed since the post was written.
   for (const link of links) refreshLink(db, link);
   return count;
 }
 
-async function publishBatch(tx: Database, limit: number) {
-  const due = await tx
-    .selectFrom("posts")
+async function publishOneByOne(db: Database, limit: number) {
+  const due = await selectDue(db).select("id").limit(limit).execute();
+  const links = new Set<string>();
+  for (const { id } of due)
+    try {
+      const batch = await transact(db, (tx) =>
+        publishBatch(tx, selectDue(tx).where("id", "=", id)),
+      );
+      for (const link of batch.links) links.add(link);
+    } catch (error) {
+      failed.set(id, Date.now());
+      console.error(`[publisher] ${id} can’t go out:`, error);
+    }
+  return { count: due.length, links };
+}
+
+async function publishBatch(tx: Database, posts: DuePosts) {
+  const due = await posts
     .select(["id", "authorId", "parts", "quoteId", "repostOfId", "deletedAt"])
-    .where("publishedAt", "is", null)
-    .where("dueAt", "<=", sql<Date>`now()`)
-    .orderBy("dueAt")
-    .orderBy("id")
-    .limit(limit)
     .forUpdate()
     .skipLocked()
     .execute();
-  if (due.length === 0) return { count: 0, links: [] };
+  if (due.length === 0) return { count: 0, links: new Set<string>() };
 
   const targets = await lockTargets(
     tx,
@@ -170,6 +202,12 @@ async function noticesFor(tx: Database, out: Due[], targets: Targets) {
 }
 
 /**
+ * How many letters search looks at. Only a thread full of very long links has more. Postgres fails
+ * on far more than this, and then the post could never go out.
+ */
+const MAX_SEARCHED = 50_000;
+
+/**
  * Sets the moment, starts the poll, and lets search and hashtags find the post. Comes last and
  * takes the time of now, not of the start: a feed that is read meanwhile must not think it has
  * everything up to a moment that this post is still going to have.
@@ -199,7 +237,7 @@ async function markPublished(tx: Database, due: Due[], out: Set<string>) {
       UPDATE posts SET
         published_at = moment.at,
         poll_closes_at = moment.at + make_interval(mins => due.minutes),
-        search = to_tsvector('simple', nullif(due.text, ''))
+        search = to_tsvector('simple', nullif(left(due.text, ${MAX_SEARCHED}), ''))
       FROM due, moment WHERE posts.id = due.id
     )
     INSERT INTO hashtags (tag, post_id, author_id, shown_as, published_at)

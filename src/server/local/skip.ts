@@ -1,7 +1,7 @@
 import { sql } from "kysely";
 
 import { type Database, transact } from "../db.ts";
-import { publishDue } from "../posts/publish.ts";
+import { publishDue, selectDue } from "../posts/publish.ts";
 
 /** Makes everything in the database older, as if we had waited, and publishes what is due by then. */
 export async function skipDays(db: Database, days: number) {
@@ -27,18 +27,9 @@ export async function skipDays(db: Database, days: number) {
   });
   // The publisher may be holding some of them, so ask until none is left.
   do await publishDue(db);
-  while (await isAnythingDue(db));
+  while (await selectDue(db).select("id").limit(1).executeTakeFirst());
   await transact(db, (tx) => spreadOut(tx, start));
 }
-
-const isAnythingDue = (db: Database) =>
-  db
-    .selectFrom("posts")
-    .select("id")
-    .where("publishedAt", "is", null)
-    .where("dueAt", "<=", sql<Date>`now()`)
-    .limit(1)
-    .executeTakeFirst();
 
 /** What went out since `start` gets the moment it was due, or a whole month would be minutes old. */
 async function spreadOut(tx: Database, start: Date) {

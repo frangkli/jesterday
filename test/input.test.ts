@@ -1,3 +1,5 @@
+import { readdir } from "node:fs/promises";
+
 import { ORPCError } from "@orpc/server";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vite-plus/test";
 
@@ -110,4 +112,77 @@ test("nothing a client sends makes the server fail", { timeout: 120_000 }, async
     }
   expect(Object.fromEntries(failures)).toEqual({});
   await world.expectRightCounts();
+});
+
+const publishAll = async (posts: { id: string; parts: { text: string }[] }[]) => {
+  for (const post of posts) await world.as(ann).posts.schedule({ ...post, dueAt: inDays(30) });
+  while ((await world.publish()) > 0);
+};
+
+test("text comes back as it was written, whatever is in it", async () => {
+  const texts = [
+    "'; DROP TABLE users; --",
+    "$1 ${ann} %s {{x}}",
+    "<script>alert(1)</script> <img src=x onerror=alert(1)>",
+    '\\ \\n \\u0000 \\" "quoted"',
+    "Zalgo t\u0337e\u0338x\u0336t, \u202Eright to left\u202C, and \u{1F469}\u200D\u{1F680}",
+    "null, undefined, NaN, true, [object Object]",
+    "* & | ! ( ) : <-> '",
+  ];
+  const posts = texts.map((text) => ({ id: newId(), parts: [{ text }] }));
+  await publishAll(posts);
+  const { rows } = await world.as(bob).people.feed({ handle: "ann", tab: "posts" });
+  const seen = rows.flatMap((row) => (row.kind === "post" ? row.post.parts[0]!.text : []));
+  expect(seen.toSorted()).toEqual(texts.toSorted());
+});
+
+test("no text stops the publisher", { timeout: 60_000 }, async () => {
+  // Links count as 23, so a post can be far longer than 280. Each word of these is kept twice.
+  let count = 0;
+  const word = () => {
+    count++;
+    return Array.from({ length: 4 }, (_, place) =>
+      String.fromCodePoint(0x1ea1 + 2 * ((count >> (5 * place)) & 31)),
+    ).join("");
+  };
+  const link = () => {
+    const words = () => Array.from({ length: 87 }, word).join("-");
+    return `a.co/${words()}/${words()}`;
+  };
+  const longest = Array.from({ length: 25 }, () => ({
+    text: Array.from({ length: 11 }, link).join(" "),
+  }));
+  const letters = [0x20, 0x2d, 0x23, 0x40, 0x2e, 0x200d, 0x300, 0x61, 0x416, 0x5d0, 0x915, 0x4e00];
+  const odd = Array.from({ length: 200 }, () => ({
+    text: `x${String.fromCodePoint(
+      ...Array.from({ length: 60 }, () => {
+        const start = letters[Math.floor(Math.random() * letters.length)]!;
+        return Math.random() < 0.5 ? start : start + Math.floor(Math.random() * 60);
+      }),
+    )}`,
+  }));
+  const posts = [longest, ...odd.map((part) => [part])].map((parts) => ({ id: newId(), parts }));
+  await publishAll(posts);
+  const { posts: published } = await world.as(bob).people.get({ handle: "ann" });
+  expect(published).toBe(posts.length);
+});
+
+test("the biggest post there is: 25 parts with 20 photos", { timeout: 60_000 }, async () => {
+  const files = async () => (await readdir(process.env.MEDIA_DIR!)).length;
+  const before = await files();
+  const parts = [];
+  for (let index = 0; index < 25; index++) {
+    const photos = await Promise.all(Array.from({ length: 20 }, () => world.upload(ann)));
+    const media = photos.map(({ id }) => ({ id, alt: "What it shows. ".repeat(66) }));
+    parts.push({ text: "x".repeat(280), media });
+  }
+  const id = newId();
+  await publishAll([{ id, parts }]);
+  const { rows } = await world.as(bob).feeds.list({ name: "for-you" });
+  expect(rows).toMatchObject([{ post: { id } }]);
+  const { post } = await world.as(bob).posts.get({ id });
+  expect(post.parts.flatMap((part) => part.media)).toHaveLength(500);
+  expect(await files()).toBe(before + 500);
+  await world.as(ann).posts.remove({ id });
+  expect(await files()).toBe(before);
 });

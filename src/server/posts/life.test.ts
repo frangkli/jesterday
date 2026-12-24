@@ -154,6 +154,30 @@ describe("the life of a scheduled post", () => {
   });
 });
 
+test("a post that can’t go out does not hold up the others, and is tried again", async () => {
+  const [bad, good] = [write(), write()];
+  for (const post of [bad, good]) await world.as(ann).posts.schedule(post);
+  await sql`
+    CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      RAISE EXCEPTION 'broken';
+    END $$`.execute(world.db);
+  await sql`
+    CREATE TRIGGER refuse BEFORE UPDATE OF published_at ON posts
+    FOR EACH ROW WHEN (NEW.id = ${sql.lit(bad.id)}) EXECUTE FUNCTION refuse()`.execute(world.db);
+  const complaints = vi.spyOn(console, "error").mockReturnValue();
+  await world.publish();
+  await sql`DROP FUNCTION refuse CASCADE`.execute(world.db);
+  expect(await world.told()).toEqual(["ann: published"]);
+  expect(complaints).toHaveBeenLastCalledWith(expect.stringContaining(bad.id), expect.any(Error));
+  complaints.mockRestore();
+
+  expect(await publishDue(world.db)).toBe(0);
+  vi.spyOn(Date, "now").mockReturnValueOnce(Date.now() + 61_000);
+  expect(await publishDue(world.db)).toBe(1);
+  expect(await world.told()).toEqual(["ann: published", "ann: published"]);
+  await world.expectRightCounts();
+});
+
 describe("a poll", () => {
   test("ends once, for its author and everyone who voted", async () => {
     const { id } = await world
