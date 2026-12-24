@@ -1,7 +1,5 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import http from "node:http";
-import { tmpdir } from "node:os";
-import path from "node:path";
 
 import { sql } from "kysely";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vite-plus/test";
@@ -62,11 +60,9 @@ const server = http.createServer((request, response) => {
 /** Every name leads to the small server above, except the one that leads inside. */
 let via: Internet;
 let world: World;
-let folder: string;
 let ann: string;
 beforeAll(async () => {
-  folder = await mkdtemp(path.join(tmpdir(), "media-"));
-  Object.assign(process.env, { MEDIA_DIR: folder, APP_URL: "https://our.example.org" });
+  process.env.APP_URL = "https://our.example.org";
   world = await createWorld();
   ann = await world.person("ann");
   await new Promise<void>((resolve) => {
@@ -89,7 +85,6 @@ afterAll(async () => {
   server.closeAllConnections();
   server.close();
   await world.end();
-  await rm(folder, { recursive: true });
 });
 
 const preview = (address: string) => previewLink(world.db, ann, address, via);

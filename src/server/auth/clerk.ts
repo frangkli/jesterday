@@ -58,7 +58,7 @@ async function ask<Answer>(question: Promise<Answer>): Promise<Answer> {
     return await Promise.race([question, late()]);
   } catch (error) {
     if (isMissing(error)) throw error;
-    console.error("[auth]", error);
+    console.error("[auth] Clerk failed:", error instanceof Error ? error.message : error);
     throw unavailable("Accounts can’t be reached right now. Try again in a few minutes.");
   }
 }
