@@ -14,7 +14,13 @@ import { uploadAvatar } from "./avatar-upload.ts";
 import { StepTitle } from "./frame.tsx";
 
 /** A photo that was just chosen, shown while it is on its way. Null takes the photo away. */
-type Chosen = { url: string; file: File } | null;
+type Chosen = { url: string; file: File; id: Promise<string> } | null;
+
+/** A photo that can't be read, or that didn't get through. */
+const explainUpload = (error: Error) =>
+  error instanceof DOMException
+    ? "That photo can’t be used. Try another one."
+    : explain(error, "The photo didn’t get through. Check your connection.");
 
 /** The name and photo people see. Both may already be there, from X. */
 export function ProfileStep({ person, onDone }: { person: PersonCard; onDone: () => void }) {
@@ -24,10 +30,15 @@ export function ProfileStep({ person, onDone }: { person: PersonCard; onDone: ()
   const [name, setName] = useState(person.name === person.handle ? "" : person.name);
   const [chosen, setChosen] = useState<Chosen>();
   const upload = useMutation({ mutationFn: uploadAvatar });
+  const send = (file: File) => {
+    const id = upload.mutateAsync(file);
+    // It is asked for later, and said below until then.
+    id.catch(() => {});
+    return id;
+  };
   const save = useMutation({
     mutationFn: async () => {
-      const avatarId =
-        chosen && (upload.isSuccess ? upload.data : await upload.mutateAsync(chosen.file));
+      const avatarId = chosen && (await (upload.isError ? send(chosen.file) : chosen.id));
       await api.me.update({ name: name.trim() || person.name, avatarId });
       await client.fetchQuery({ ...meQuery, staleTime: 0 });
     },
@@ -44,15 +55,14 @@ export function ProfileStep({ person, onDone }: { person: PersonCard; onDone: ()
   };
   const choose = (file: File | undefined) => {
     if (!file) return;
-    setChosen({ url: URL.createObjectURL(file), file });
     save.reset();
     // It starts at once, so there is less to wait for at the end.
-    upload.mutate(file);
+    setChosen({ url: URL.createObjectURL(file), file, id: send(file) });
   };
   const avatar = chosen === undefined ? person.avatar : (chosen?.url ?? null);
-  const problem = save.error
-    ? explain(save.error, "That didn’t get saved. Check your connection.")
-    : upload.error && explain(upload.error, "That photo can’t be used. Try another one.");
+  const problem =
+    (upload.error && explainUpload(upload.error)) ??
+    (save.error && explain(save.error, "That didn’t get saved. Check your connection."));
   return (
     <form onSubmit={submit}>
       <StepTitle title="Your name and photo">So people know it’s you.</StepTitle>

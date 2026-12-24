@@ -37,7 +37,7 @@ function KeptLine({ words }: { words: string }) {
     <p className="mb-8 flex items-baseline justify-between gap-6 border-y border-line py-4 text-16">
       <span
         dir="auto"
-        className="line-clamp-4 min-w-0 wrap-anywhere"
+        className="line-clamp-4 min-w-0 text-pretty wrap-anywhere"
         style={{ viewTransitionName: "line" }}
       >
         {words}

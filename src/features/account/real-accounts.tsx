@@ -4,7 +4,7 @@ import { type FormEvent, type ReactNode, useEffect, useEffectEvent, useId, useSt
 
 import { cn } from "#/lib/cn.ts";
 import { startOver } from "#/lib/session.ts";
-import { Button } from "#/ui/button.tsx";
+import { Button, TextButton } from "#/ui/button.tsx";
 import { Steps } from "#/ui/steps.tsx";
 
 import { explainApiError } from "./clerk-errors.ts";
@@ -172,16 +172,6 @@ function SendAgain({ onPress }: { onPress: () => void }) {
     </TextButton>
   );
 }
-
-const TextButton = ({ onClick, children }: { onClick: () => void; children: ReactNode }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className="hit rounded-[3px] font-medium text-ink-2 transition-colors duration-140 hover:text-ink"
-  >
-    {children}
-  </button>
-);
 
 /** What went wrong, right below the thing it is about. Its line is always there, so nothing jumps. */
 function Note({

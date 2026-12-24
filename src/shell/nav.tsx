@@ -22,6 +22,7 @@ import { Mark, Wordmark } from "#/ui/logo.tsx";
 import { Tooltip } from "#/ui/tooltip.tsx";
 
 import { AccountButton } from "./account-button.tsx";
+import { SignInLink } from "./sign-in-link.tsx";
 
 type Icon = ComponentType<SVGProps<SVGSVGElement> & { filled?: boolean }>;
 
@@ -174,12 +175,12 @@ export function Nav() {
           </AccountButton>
         </>
       ) : (
-        <Link
-          to="/sign-in"
-          className="press hit mt-5 flex h-9 items-center justify-center rounded-lg bg-solid text-14 font-medium text-on-solid shadow-solid select-none hover:bg-solid-hover max-wide:hidden"
-        >
-          Sign in
-        </Link>
+        <Tooltip label="Sign in" side="right" className="wide:hidden">
+          <SignInLink className="press hit mt-5 flex h-9 items-center justify-center rounded-lg bg-solid text-14 font-medium text-on-solid shadow-solid select-none hover:bg-solid-hover max-wide:size-10">
+            <PersonIcon className="wide:hidden" />
+            <span className="max-wide:sr-only">Sign in</span>
+          </SignInLink>
+        </Tooltip>
       )}
     </nav>
   );
