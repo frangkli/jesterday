@@ -11,7 +11,7 @@ import { loadPeople } from "./read.ts";
 const PAGE = 20;
 const MOST_FACES = 8;
 /** Notices read at a time, and then on to the end of that day. */
-const BATCH = 300;
+const BATCH = 100;
 /** The number on the bell looks at this many. */
 const MOST_UNREAD = 1000;
 
