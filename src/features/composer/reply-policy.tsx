@@ -32,6 +32,6 @@ export const ReplyPolicyMenu = ({ value, onChange }: ReplyPolicyMenuProps) => (
       </button>
     }
   >
-    <MenuChoice closes value={value} onChange={onChange} options={CHOICES} />
+    <MenuChoice closeOnClick value={value} onChange={onChange} options={CHOICES} />
   </Menu>
 );

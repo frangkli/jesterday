@@ -1,18 +1,26 @@
-import { useEffect, useRef, useState } from "react";
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
+import { type ReactNode, useRef, useState } from "react";
 
 import { cn } from "#/lib/cn.ts";
+import { scrollBehavior } from "#/lib/motion.ts";
 import type { Media, PlainPost } from "#/shared/contract.ts";
 import { Button } from "#/ui/button.tsx";
-import { PlayIcon, SmallCloseIcon } from "#/ui/icons.tsx";
+import { ChevronLeftIcon, ChevronRightIcon, SmallCloseIcon } from "#/ui/icons.tsx";
 
+import { AltButton, fillClass } from "./alt.tsx";
+import { Gif, Video } from "./clip.tsx";
 import { useLightbox } from "./lightbox.tsx";
 
-/** More than this many are counted on the last one. */
-const SHOWN = 4;
+/** More than this many go in a strip that you swipe. */
+const IN_GRID = 4;
+/** One photo never fills the screen by itself. */
+const TALLEST = 510;
 
 interface MediaGridProps {
+  /** Up to twenty photos, or one GIF, or one video. */
   media: Media[];
-  /** The post they belong to, which is named under a photo when it is open. */
+  /** The post they belong to, which is beside a photo when it is open. */
   post?: PlainPost;
   className?: string;
   /** Hides them until someone asks, because the writer said they may be upsetting. */
@@ -28,184 +36,233 @@ const layouts: Record<number, string> = {
   4: "grid-cols-2 grid-rows-2 aspect-[3/2]",
 };
 
-/** One outer corner radius around the whole set, tighter corners where photos meet. */
-export function MediaGrid({ media, post, className, isCovered, onRemove }: MediaGridProps) {
-  const [covered, setCovered] = useState(isCovered ?? false);
-  const shown = onRemove ? media : media.slice(0, SHOWN);
-  const only = shown.length === 1 ? shown[0] : undefined;
-  const writing = onRemove !== undefined;
-  const hidden = media.length - shown.length;
+/** What someone asked to see stays open when the post comes by again. */
+const uncovered = new Set<string>();
+
+/** The photos of a post, or its GIF or video. */
+export function MediaGrid({ media, post, className, isCovered = false, onRemove }: MediaGridProps) {
+  const name = media.map(({ id }) => id).join();
+  const [covered, setCovered] = useState(isCovered && !uncovered.has(name));
+  const isWriting = onRemove !== undefined;
+  const contents = (item: Media) => !covered && <Item item={item} post={post} />;
   return (
     <div className={cn("relative", className)}>
-      <div
-        inert={covered}
-        className={cn(
-          "grid gap-[3px] select-none",
-          layouts[Math.min(shown.length, SHOWN)],
-          writing && !only && "aspect-[2/1]!",
-          covered && "invisible",
-        )}
-      >
-        {shown.map((item, index) => (
-          <div
-            key={item.id}
-            className={cn(
-              "relative min-h-0 min-w-0",
-              corners(shown.length, index),
-              shown.length === 3 && index === 0 && "row-span-2",
-            )}
-            style={{
-              backgroundColor: item.color ?? undefined,
-              ...(only && (writing ? whileWriting(only) : { aspectRatio: feedRatio(only) })),
-            }}
-          >
-            {item.kind === "image" ? (
-              <Photo photo={item} post={writing ? undefined : post} />
-            ) : (
-              <Clip clip={item} />
-            )}
-            {hidden > 0 && index === SHOWN - 1 && (
-              <span className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-[inherit] bg-black/50 text-22 font-medium text-white tabular-nums">
-                +{hidden}
-              </span>
-            )}
-            {onRemove && (
-              <button
-                type="button"
-                aria-label={`Remove ${item.alt || "this photo"}`}
-                onClick={() => onRemove(item.id)}
-                className="press hit absolute! top-2 right-2 flex size-7 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-md hover:bg-black/75"
-              >
-                <SmallCloseIcon />
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
-      {covered && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-xl bg-track px-4 text-center">
-          <p className="text-14 text-pretty text-ink-2">
-            The author says this may be upsetting to see.
-          </p>
-          <Button size={32} onClick={() => setCovered(false)}>
-            Show
-          </Button>
-        </div>
+      {media.length > IN_GRID && !isWriting ? (
+        <Strip photos={media}>{contents}</Strip>
+      ) : (
+        <Grid media={media} onRemove={onRemove}>
+          {contents}
+        </Grid>
       )}
+      <AnimatePresence initial={false}>
+        {covered && (
+          <m.div
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="absolute inset-0 z-1 flex flex-col items-center justify-center gap-3 rounded-xl bg-track px-4 text-center"
+          >
+            <p className="text-14 text-pretty text-ink-2">
+              The author says this may be upsetting to see.
+            </p>
+            <Button
+              size={32}
+              onClick={() => {
+                uncovered.add(name);
+                setCovered(false);
+              }}
+            >
+              Show
+            </Button>
+          </m.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
-const fillClass = "size-full rounded-[inherit] object-cover dark:brightness-92";
+function Item({ item, post }: { item: Media; post: PlainPost | undefined }) {
+  switch (item.kind) {
+    case "image":
+      return <Photo photo={item} post={post} />;
+    case "gif":
+      return <Gif gif={item} />;
+    case "video":
+      return <Video clip={item} />;
+  }
+}
+
+interface GridProps {
+  media: Media[];
+  onRemove: ((id: string) => void) | undefined;
+  children: (item: Media) => ReactNode;
+}
+
+/** One outer corner radius around the whole set, tighter corners where photos meet. */
+function Grid({ media, onRemove, children }: GridProps) {
+  const only = media.length === 1 ? media[0] : undefined;
+  const isWriting = onRemove !== undefined;
+  return (
+    <div
+      className={cn(
+        "grid gap-[3px] select-none",
+        layouts[Math.min(media.length, IN_GRID)],
+        isWriting && !only && "aspect-[2/1]!",
+      )}
+    >
+      {media.map((item, index) => (
+        <div
+          key={item.id}
+          className={cn(
+            "relative min-h-0 min-w-0",
+            corners(media.length, index),
+            media.length === 3 && index === 0 && "row-span-2",
+          )}
+          style={{
+            backgroundColor: item.color ?? undefined,
+            ...(only && (isWriting ? whileWriting(only) : inFeed(only))),
+          }}
+        >
+          {children(item)}
+          {onRemove && (
+            <button
+              type="button"
+              aria-label={`Remove ${item.alt || "this photo"}`}
+              onClick={() => onRemove(item.id)}
+              className="press hit absolute! top-2 right-2 flex size-7 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-md hover:bg-black/75"
+            >
+              <SmallCloseIcon />
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Whichever way a photo was held, it takes up about as much of the strip as the others. */
+const inStrip = ({ width, height }: Media) => Math.min(Math.max(width / height, 0.7), 1.4);
+
+/**
+ * Starts where the text starts, and from there photos slide away to both edges of the row, under
+ * the author's photo. The row says how far that is.
+ */
+function Strip({ photos, children }: { photos: Media[]; children: (item: Media) => ReactNode }) {
+  const strip = useRef<HTMLDivElement>(null);
+  const [ends, setEnds] = useState({ atStart: true, atEnd: false });
+  const move = (by: 1 | -1) => {
+    if (!strip.current) return;
+    const { left } = strip.current.getBoundingClientRect();
+    const textStart = left + Number.parseFloat(getComputedStyle(strip.current).paddingLeft);
+    const away = [...strip.current.children].map(
+      (cell) => cell.getBoundingClientRect().left - textStart,
+    );
+    strip.current.scrollBy({
+      left: by > 0 ? away.find((far) => far > 1) : away.findLast((far) => far < -1),
+      behavior: scrollBehavior(),
+    });
+  };
+  return (
+    <div className="group/strip relative select-none">
+      <div className="-mr-(--bleed-right,0px) -ml-(--bleed-left,0px)">
+        <div
+          ref={strip}
+          onScroll={({ currentTarget: { scrollLeft, scrollWidth, clientWidth } }) =>
+            setEnds({
+              atStart: scrollLeft < 1,
+              atEnd: scrollLeft > scrollWidth - clientWidth - 1,
+            })
+          }
+          className="flex h-75 snap-x snap-mandatory scroll-pl-(--bleed-left,0px) [scrollbar-width:none] gap-1.5 overflow-x-auto overflow-y-hidden overscroll-x-contain pr-(--bleed-right,0px) pl-(--bleed-left,0px) max-tablet:h-62"
+        >
+          {photos.map((photo) => (
+            <div
+              key={photo.id}
+              className="relative h-full shrink-0 snap-start rounded-xl"
+              style={{ aspectRatio: inStrip(photo), backgroundColor: photo.color ?? undefined }}
+            >
+              {children(photo)}
+            </div>
+          ))}
+        </div>
+      </div>
+      <StripButton label="Earlier photos" isHidden={ends.atStart} onClick={() => move(-1)}>
+        <ChevronLeftIcon />
+      </StripButton>
+      <StripButton label="More photos" isHidden={ends.atEnd} onClick={() => move(1)}>
+        <ChevronRightIcon />
+      </StripButton>
+    </div>
+  );
+}
+
+interface StripButtonProps {
+  label: string;
+  isHidden: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}
+
+/** For a mouse. Fingers swipe, and the keyboard goes from photo to photo. */
+const StripButton = ({ label, isHidden, onClick, children }: StripButtonProps) => (
+  <button
+    type="button"
+    tabIndex={-1}
+    aria-label={label}
+    disabled={isHidden}
+    onClick={onClick}
+    className="press absolute top-1/2 z-1 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur-md transition-opacity duration-140 first-of-type:left-2 last-of-type:right-2 enabled:group-hover/strip:opacity-100 enabled:hover:bg-black/70 disabled:pointer-events-none"
+  >
+    {children}
+  </button>
+);
 
 function Photo({ photo, post }: { photo: Media; post: PlainPost | undefined }) {
   const lightbox = useLightbox();
   return (
-    <button
-      type="button"
-      disabled={!post}
-      aria-label={photo.alt ? `Open photo: ${photo.alt}` : "Open photo"}
-      onPointerEnter={lightbox.prepare}
-      onFocus={lightbox.prepare}
-      onClick={(event) =>
-        post &&
-        lightbox.open({
-          post,
-          photo: photo.id,
-          thumbnail: event.currentTarget,
-          // A click without a count came from the keyboard.
-          byKeyboard: event.detail === 0,
-        })
-      }
-      data-photo={photo.id}
-      // Invisible but still there, so a click can call the photo back on its way home.
-      style={{ opacity: lightbox.away === photo.id ? 0 : undefined }}
-      className="photo-edge absolute inset-0 cursor-zoom-in rounded-[inherit] focus-visible:outline-offset-3 disabled:cursor-default"
-    >
-      <img
-        src={photo.small}
-        alt={photo.alt}
-        draggable={false}
-        loading="lazy"
-        className={fillClass}
-      />
-    </button>
-  );
-}
-
-/** "0:07" */
-const clock = (seconds: number) =>
-  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
-
-/** A GIF runs by itself while it is on screen. A video waits to be asked. */
-function Clip({ clip }: { clip: Media }) {
-  const video = useRef<HTMLVideoElement>(null);
-  const [started, setStarted] = useState(false);
-  const isGif = clip.kind === "gif";
-
-  useEffect(() => {
-    const element = video.current;
-    if (!element) return;
-    const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const observer = new IntersectionObserver((entries) => {
-      if (!entries.at(-1)?.isIntersecting) element.pause();
-      // Browsers may refuse, to save power. Then the still picture stays.
-      else if (isGif && !isStill) element.play().catch(() => {});
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [isGif]);
-
-  return (
-    <span className="photo-edge absolute inset-0 rounded-[inherit]">
-      {/* Captions would have to come from whoever posted it, and there is no way to add them. */}
-      {/* oxlint-disable-next-line jsx-a11y/media-has-caption */}
-      <video
-        ref={video}
-        src={clip.url}
-        poster={clip.poster ?? undefined}
-        aria-label={clip.alt || undefined}
-        muted={isGif}
-        loop={isGif}
-        playsInline
-        controls={started}
-        preload={clip.poster ? "none" : "metadata"}
-        className={cn(fillClass, started && "bg-black object-contain!")}
-      />
-      {isGif ? (
-        <Badge>GIF</Badge>
-      ) : (
-        !started && (
-          <button
-            type="button"
-            aria-label={clip.alt ? `Play video: ${clip.alt}` : "Play video"}
-            onClick={() => {
-              setStarted(true);
-              void video.current?.play();
-            }}
-            className="group/play absolute inset-0 flex items-center justify-center rounded-[inherit]"
-          >
-            <span className="flex size-13 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition-colors duration-140 group-hover/play:bg-black/70">
-              <PlayIcon className="size-6" />
-            </span>
-            {clip.seconds !== null && <Badge>{clock(clip.seconds)}</Badge>}
-          </button>
-        )
+    <>
+      <button
+        type="button"
+        disabled={!post}
+        aria-label={photo.alt ? `Open photo: ${photo.alt}` : "Open photo"}
+        onPointerEnter={lightbox.prepare}
+        onFocus={lightbox.prepare}
+        onClick={(event) =>
+          post &&
+          lightbox.open({
+            post,
+            photo: photo.id,
+            thumbnail: event.currentTarget,
+            // A click without a count came from the keyboard.
+            byKeyboard: event.detail === 0,
+          })
+        }
+        data-photo={photo.id}
+        // Invisible but still there, so a click can call the photo back on its way home.
+        style={{ opacity: lightbox.away === photo.id ? 0 : undefined }}
+        className="photo-edge absolute inset-0 cursor-zoom-in rounded-[inherit] focus-visible:-outline-offset-2 disabled:cursor-default"
+      >
+        <img
+          src={photo.small}
+          alt={photo.alt}
+          draggable={false}
+          loading="lazy"
+          className={fillClass}
+        />
+      </button>
+      {post && (
+        <span className="absolute bottom-2 left-2 z-1 flex">
+          <AltButton>{photo.alt}</AltButton>
+        </span>
       )}
-    </span>
+    </>
   );
 }
 
-const Badge = ({ children }: { children: string }) => (
-  <span className="pointer-events-none absolute bottom-2 left-2 rounded-[5px] bg-black/60 px-1.5 text-11 leading-5 font-medium text-white tabular-nums">
-    {children}
-  </span>
-);
-
-/** Wide photos are cropped a little so one post doesn't fill the screen. They open whole. */
-function feedRatio({ width, height }: Media) {
-  const ratio = width / height;
-  return ratio > 1 ? Math.min(Math.max(ratio, 1.65), 2) : Math.max(ratio, 0.8);
+/** Keeps its shape, except for a photo that would be a pole or a ribbon. They open whole. */
+function inFeed({ kind, width, height }: Media) {
+  const narrowest = kind === "video" ? 9 / 16 : 3 / 4;
+  const ratio = Math.min(Math.max(width / height, narrowest), 5 / 2);
+  return { aspectRatio: ratio, width: `min(100%, ${Math.round(TALLEST * ratio)}px)` };
 }
 
 /** Whole, but never so tall that the button to post it leaves the screen. */

@@ -5,9 +5,11 @@ import { cn } from "#/lib/cn.ts";
 import { useIsPhone } from "#/lib/use-media.ts";
 import { useLayer } from "#/state/layers.ts";
 
-import { CheckIcon } from "./icons.tsx";
+import { CheckIcon, ChevronRightIcon } from "./icons.tsx";
 import { createMenu, type MenuHandle, MenuTrigger } from "./menu-trigger.tsx";
 import { useFloating } from "./surface.tsx";
+
+const popupClass = "max-h-(--available-height) min-w-52 overflow-y-auto overscroll-contain p-1";
 
 interface PopupProps {
   align?: "start" | "center" | "end";
@@ -53,7 +55,7 @@ export function SharedMenu<Payload>({
   const isPhone = useIsPhone();
   const [isOpen, setOpen] = useState(false);
   useLayer(isOpen && isPhone, () => handle.close());
-  const popup = useFloating(cn("min-w-52 p-1", className));
+  const popup = useFloating(cn(popupClass, className));
   return (
     <Base.Root handle={handle} modal={isPhone} onOpenChange={setOpen}>
       {({ payload }) => (
@@ -104,22 +106,60 @@ export function MenuItem({ icon, detail, danger, className, children, ...props }
   );
 }
 
+interface SubMenuProps {
+  icon: ReactNode;
+  label: string;
+  /** What holds now, on the right. */
+  detail: string;
+  children: ReactNode;
+}
+
+/** A row that opens a menu of its own: beside this one, or on a phone over it. */
+export function SubMenu({ icon, label, detail, children }: SubMenuProps) {
+  const isPhone = useIsPhone();
+  const popup = useFloating(popupClass);
+  return (
+    <Base.SubmenuRoot>
+      <Base.SubmenuTrigger
+        className={cn(menuRow, "outline-none data-highlighted:bg-fill data-popup-open:bg-fill")}
+      >
+        {icon}
+        <span className="grow">{label}</span>
+        <span className="pl-3 text-ink-3">{detail}</span>
+        <ChevronRightIcon className="-mr-1 -ml-1.5 text-ink-3!" />
+      </Base.SubmenuTrigger>
+      <Base.Portal>
+        <Base.Positioner
+          side={isPhone ? "bottom" : "inline-end"}
+          align={isPhone ? "end" : "start"}
+          sideOffset={isPhone ? -44 : 2}
+          alignOffset={isPhone ? 0 : -4}
+          collisionPadding={12}
+          className="z-40"
+        >
+          <Base.Popup className={popup}>{children}</Base.Popup>
+        </Base.Positioner>
+      </Base.Portal>
+    </Base.SubmenuRoot>
+  );
+}
+
 export const MenuSeparator = () => <Base.Separator className="-mx-1 my-1 h-px bg-line" />;
 
 interface MenuChoiceProps<Value extends string> {
-  /** Goes away once one is chosen. Leave out to stay and see what each of them does. */
-  closes?: boolean;
   value: Value;
   onChange: (value: Value) => void;
   options: readonly { value: Value; label: string; icon?: ReactNode }[];
+  /** For a menu that is only about this. Otherwise it stays open, to see what the choice does. */
+  closeOnClick?: boolean;
 }
 
 /** One of a few, with a check at the one that holds. */
 export function MenuChoice<Value extends string>({
-  closes = false,
   value,
   onChange,
   options,
+  closeOnClick = false,
 }: MenuChoiceProps<Value>) {
   return (
     <Base.RadioGroup value={value} onValueChange={(next: Value) => onChange(next)}>
@@ -127,7 +167,7 @@ export function MenuChoice<Value extends string>({
         <Base.RadioItem
           key={option.value}
           value={option.value}
-          closeOnClick={closes}
+          closeOnClick={closeOnClick}
           className={cn(menuRow, "outline-none data-highlighted:bg-fill")}
         >
           {option.icon}

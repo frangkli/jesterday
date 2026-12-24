@@ -106,7 +106,7 @@ export function PollFields({ poll, onChange }: PollFieldsProps) {
           }
         >
           <MenuChoice
-            closes
+            closeOnClick
             value={String(minutes)}
             onChange={(value) => onChange({ ...poll, minutes: Number(value) })}
             options={LENGTHS}

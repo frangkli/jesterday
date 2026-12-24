@@ -97,7 +97,7 @@ test("rows that closed can be opened again", () => {
     feed(theirs, row(post("two"))),
   ];
   client.setQueryData(["feed"], before);
-  closeRows(client, isTheirs, ["feed"]);
+  closeRows(client, isTheirs, [["feed"]]);
   expect(rowsOf(client).map(({ kind }) => kind)).toEqual(["closed", "post"]);
   reopenRows(client, isTheirs);
   expect(rowsOf(client)).toEqual(before.pages[0]!.rows);

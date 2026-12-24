@@ -18,8 +18,9 @@ export const Route = createFileRoute("/_app/$handle/post/$postId")({
     const query = postQuery(postId);
     const known = import.meta.env.SSR ? undefined : findPost(queryClient, postId);
     // The list you came from had it, so it is on screen at once. What it leads to follows. A reply
-    // waits, because the conversation above it would push it down.
-    if (known?.kind === "post")
+    // waits, because the conversation above it would push it down, and so does a long thread, of
+    // which lists only have the start.
+    if (known?.kind === "post" && known.parts.length === known.partCount)
       queryClient.setQueryData(query.queryKey, (cached) => cached ?? { post: known, above: [] }, {
         updatedAt: queryClient.getQueryState(query.queryKey)?.dataUpdatedAt ?? 0,
       });

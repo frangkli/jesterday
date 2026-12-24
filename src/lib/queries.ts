@@ -82,6 +82,18 @@ export const searchPeopleQuery = (q: string) =>
     input: (cursor: string | undefined) => ({ q, cursor }),
   });
 
+/**
+ * Lists that leave out what the reader hid and whom they muted, as the server does. What they put
+ * away while reading one of these goes from it at once.
+ */
+export const selectiveKeys = [
+  orpc.feeds.list.key(),
+  orpc.search.posts.key(),
+  orpc.posts.quotes.key(),
+] as const;
+export const isSelective = ([path]: readonly unknown[]) =>
+  selectiveKeys.some(([other]) => Array.isArray(path) && path.join() === other.join());
+
 export const trendsQuery = orpc.search.trends.queryOptions({ staleTime: 10 * 60_000 });
 
 export const notificationsQuery = (tab: "all" | "mentions") =>
