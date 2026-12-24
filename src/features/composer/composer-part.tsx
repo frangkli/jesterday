@@ -1,12 +1,15 @@
+import { AnimatePresence } from "motion/react";
 import { type KeyboardEvent, useEffect, useRef } from "react";
 
 import { cn } from "#/lib/cn.ts";
+import { focusAtEnd } from "#/lib/focus-at-end.ts";
 import { type DraftPart, isEmptyPart, lastLink } from "#/state/draft.ts";
 import { SmallCloseIcon } from "#/ui/icons.tsx";
 
 import { Attachments } from "./attachments.tsx";
 import { LinkPreview } from "./link-preview.tsx";
 import { PollFields } from "./poll-fields.tsx";
+import { Unfold } from "./unfold.tsx";
 import { WritingField } from "./writing-field.tsx";
 
 interface ComposerPartProps {
@@ -15,8 +18,8 @@ interface ComposerPartProps {
   index: number;
   count: number;
   placeholder: string;
-  /** How tall it is at least, as a class. */
-  room: string;
+  /** How tall the text is at least, in pixels. */
+  room: number;
   autoFocus: boolean;
   readOnly: boolean;
   onChange: (changes: Partial<DraftPart>) => void;
@@ -44,10 +47,7 @@ export function ComposerPart({
   const link = media.length === 0 ? lastLink(text) : null;
 
   useEffect(() => {
-    if (!autoFocus) return;
-    const element = field.current;
-    element?.focus();
-    element?.setSelectionRange(element.value.length, element.value.length);
+    if (autoFocus) focusAtEnd(field.current);
   }, [autoFocus]);
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -67,11 +67,8 @@ export function ComposerPart({
         readOnly={readOnly}
         placeholder={placeholder}
         label={index === 0 ? "Write a post" : `Part ${index + 1}`}
-        className={cn(
-          "text-16 transition-[min-height] duration-320 ease-out",
-          room,
-          count > 1 && "pr-8",
-        )}
+        room={room}
+        className={cn("text-16", count > 1 && "pr-8")}
       />
       {count > 1 && (
         <button
@@ -83,14 +80,22 @@ export function ComposerPart({
           <SmallCloseIcon />
         </button>
       )}
-      {media.length > 0 && (
-        <Attachments
-          media={media}
-          onChange={(next) => onChange({ media: next })}
-          onDescribe={onDescribe}
-        />
-      )}
-      {poll && <PollFields poll={poll} onChange={(next) => onChange({ poll: next })} />}
+      <AnimatePresence initial={false}>
+        {media.length > 0 && (
+          <Unfold key="media">
+            <Attachments
+              media={media}
+              onChange={(next) => onChange({ media: next })}
+              onDescribe={onDescribe}
+            />
+          </Unfold>
+        )}
+        {poll && (
+          <Unfold key="poll">
+            <PollFields poll={poll} onChange={(next) => onChange({ poll: next })} />
+          </Unfold>
+        )}
+      </AnimatePresence>
       {link && link !== closedLink && (
         <LinkPreview url={link} onClose={() => onChange({ closedLink: link })} />
       )}

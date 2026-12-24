@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, use, useRef, useState } from "react";
 
+import { focusAtEnd } from "#/lib/focus-at-end.ts";
 import { useMe } from "#/lib/me.ts";
 import type { PlainPost } from "#/shared/contract.ts";
 
@@ -34,8 +35,7 @@ function focusInlineComposer() {
   if (!composer || !field) return false;
   const { top, bottom } = composer.getBoundingClientRect();
   if (top < 52 || bottom > innerHeight) return false;
-  field.focus({ preventScroll: true });
-  field.setSelectionRange(field.value.length, field.value.length);
+  focusAtEnd(field);
   return true;
 }
 

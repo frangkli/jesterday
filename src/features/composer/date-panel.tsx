@@ -116,17 +116,12 @@ export function DatePanel({
   const [highlight, setHighlight] = useState(Math.max(0, chosenRow));
   const [lastView, setLastView] = useState(view);
 
-  // Back from the calendar, the list starts on what was picked there.
   if (view !== lastView) {
     setLastView(view);
+    setSliding(true);
+    // Back from the calendar, the list starts on what was picked there.
     if (view === "list" && !query) setHighlight(Math.max(0, chosenRow));
   }
-
-  const show = (next: DateView) => {
-    if (next === view) return;
-    setSliding(true);
-    onViewChange(next);
-  };
 
   const type = (text: string) => {
     setHeldRows((held) => Math.max(held, rows.length));
@@ -142,7 +137,7 @@ export function DatePanel({
     // Text that isn't a date, or none at all, goes back to the date from before.
     onChange((isTyped && next[best]?.date) || from);
     setOrigin(isTyped ? from : null);
-    show("list");
+    onViewChange("list");
   };
 
   const openCalendar = () => {
@@ -151,7 +146,7 @@ export function DatePanel({
     setQuery("");
     setHeldRows(0);
     setTime(value);
-    show("calendar");
+    onViewChange("calendar");
   };
 
   const choose = (index: number) => {
@@ -203,7 +198,7 @@ export function DatePanel({
       return;
     }
     if (view === "calendar") {
-      if (key === "Backspace" && !typesHere) show("list");
+      if (key === "Backspace" && !typesHere) onViewChange("list");
       if (key === "Enter" && target === fieldRef.current) {
         event.preventDefault();
         finish();
@@ -253,7 +248,7 @@ export function DatePanel({
       className="flex min-h-0 flex-col outline-none"
     >
       <div className="flex h-11 shrink-0 items-center border-b border-line max-tablet:h-13">
-        <LeadingSlot view={view} onBack={() => show("list")} />
+        <LeadingSlot view={view} onBack={() => onViewChange("list")} />
         <input
           ref={fieldRef}
           value={query}
@@ -290,7 +285,7 @@ export function DatePanel({
           sliding && "pointer-events-none",
         )}
       >
-        <AutoHeight className="relative" instant={!sliding}>
+        <AutoHeight className="relative">
           <AnimatePresence initial={false} mode="popLayout" custom={forward}>
             {view === "list" ? (
               <Panel key="list" direction={forward}>

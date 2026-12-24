@@ -7,6 +7,7 @@ import { cn } from "#/lib/cn.ts";
 import { formatDayShort, formatTime } from "#/lib/dates.ts";
 import { isSameDay } from "#/lib/days.ts";
 import { hasAllFiles, uploadsOf } from "#/lib/drafts.ts";
+import { focusAtEnd } from "#/lib/focus-at-end.ts";
 import { withMod } from "#/lib/keys.ts";
 import { useMe } from "#/lib/me.ts";
 import { quick, settle } from "#/lib/motion.ts";
@@ -47,11 +48,14 @@ import { ReplyPolicyMenu } from "./reply-policy.tsx";
 import { ScheduleControl } from "./schedule-control.tsx";
 import { Rail, Remaining, TagsAndWarning } from "./small.tsx";
 import { TagDialog } from "./tag-dialog.tsx";
+import { Unfold } from "./unfold.tsx";
 import { useFiles } from "./use-files.ts";
 import { usePost } from "./use-post.ts";
 
 /** Until the box in the feed has closed and settled after posting. */
 const CLOSE_MS = 480;
+/** Of what is being written, in pixels. */
+const LINE = 24;
 /** The number of letters left shows from here on. */
 const NEARLY_FULL = 40;
 
@@ -109,9 +113,9 @@ export function Composer({
   const due = dueOf(draft, clock);
   const remaining = remainingIn(part.text);
   const hasMedia = parts.some(({ media }) => media.length > 0);
-  /** Nothing but words so far. */
-  const isAlone = parts.length === 1 && !quote && !hasMedia && !part.poll;
   const hasPoll = parts.some(({ poll }) => poll !== null);
+  const isOnlyWords = parts.length === 1 && !quote && !hasMedia && !hasPoll;
+  const room = expanded && isOnlyWords ? (isInline ? 2 : 2.5) * LINE : LINE;
 
   const fieldOf = (key = part.key) =>
     root.current?.querySelector<HTMLTextAreaElement>(`[data-part="${key}"] textarea`) ?? null;
@@ -196,9 +200,7 @@ export function Composer({
     if (!removed || !next) return;
     updateDraft({ parts: parts.toSpliced(index, 1) });
     setActiveKey(next.key);
-    const field = fieldOf(next.key);
-    field?.focus();
-    field?.setSelectionRange(field.value.length, field.value.length);
+    focusAtEnd(fieldOf(next.key));
     if (isEmptyPart(removed)) return;
     toast("Part removed", {
       label: "Undo",
@@ -255,13 +257,8 @@ export function Composer({
         {/* Another draft is another set of parts. They only move within one. */}
         <AnimatePresence key={draft.id} initial={false}>
           {parts.map((one, index) => (
-            <m.div
+            <Unfold
               key={one.key}
-              initial={{ height: 0, opacity: 0, overflowY: "clip" }}
-              // A photo in someone's hand may leave its part.
-              animate={{ height: "auto", opacity: 1, transitionEnd: { overflowY: "visible" } }}
-              exit={{ height: 0, opacity: 0, overflowY: "clip" }}
-              transition={settle}
               onUpdate={() => keepInSight(fieldOf(one.key))}
               className="relative"
             >
@@ -274,7 +271,7 @@ export function Composer({
                   index={index}
                   count={parts.length}
                   placeholder={placeholderOf(index)}
-                  room={isAlone && expanded ? (isInline ? "min-h-12" : "min-h-15") : "min-h-6"}
+                  room={room}
                   autoFocus={focusKey === one.key}
                   readOnly={isWaiting}
                   onChange={(changes) => updatePart(one.key, changes)}
@@ -286,7 +283,7 @@ export function Composer({
                   onDescribe={(key) => describer.openWithPayload({ key })}
                 />
               </div>
-            </m.div>
+            </Unfold>
           ))}
         </AnimatePresence>
       </div>
@@ -295,14 +292,18 @@ export function Composer({
           <Quote quote={quote} />
         </div>
       )}
-      {hasMedia && (
-        <TagsAndWarning
-          tagged={tagged}
-          onTag={() => tagger.openWithPayload(true)}
-          sensitive={sensitive}
-          onSensitive={() => updateDraft({ sensitive: !sensitive })}
-        />
-      )}
+      <AnimatePresence initial={false}>
+        {hasMedia && (
+          <Unfold>
+            <TagsAndWarning
+              tagged={tagged}
+              onTag={() => tagger.openWithPayload(true)}
+              sensitive={sensitive}
+              onSensitive={() => updateDraft({ sensitive: !sensitive })}
+            />
+          </Unfold>
+        )}
+      </AnimatePresence>
       {place !== "screen" && (
         <AnimatePresence initial={false}>
           {expanded && (
@@ -394,10 +395,10 @@ export function Composer({
     "data-composer": place,
     tabIndex: -1,
     onKeyDown,
-    // Anywhere in the box that isn't a button puts you in the text.
+    // Anywhere in the box that isn't a button puts you at the end of the text.
     onClick: ({ target, currentTarget }: MouseEvent) => {
       if (!(target instanceof Element) || !currentTarget.contains(target)) return;
-      if (!target.closest("button, input, textarea, li")) fieldOf()?.focus();
+      if (!target.closest("button, input, textarea, li")) focusAtEnd(fieldOf());
     },
     ...handlers,
   };

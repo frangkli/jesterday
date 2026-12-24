@@ -1,4 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
+import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
@@ -10,6 +11,7 @@ import { DropHint } from "#/features/composer/drop-hint.tsx";
 import { GifDialog } from "#/features/composer/gif-dialog.tsx";
 import { LinkPreview } from "#/features/composer/link-preview.tsx";
 import { Remaining } from "#/features/composer/small.tsx";
+import { Unfold } from "#/features/composer/unfold.tsx";
 import { useFiles } from "#/features/composer/use-files.ts";
 import { WritingField } from "#/features/composer/writing-field.tsx";
 import { PostText } from "#/features/feed/post-text.tsx";
@@ -145,18 +147,20 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
         readOnly={isWaiting}
         placeholder={`Reply to ${first}`}
         label="Your reply"
-        className={cn(
-          isOnPage ? "text-15 max-tablet:text-16" : "text-16",
-          !isOnPage && media.length === 0 && "min-h-15",
-        )}
+        room={isOnPage || media.length > 0 ? undefined : 60}
+        className={isOnPage ? "text-15 max-tablet:text-16" : "text-16"}
       />
-      {media.length > 0 && (
-        <Attachments
-          media={media}
-          onChange={(next) => update({ media: next })}
-          onDescribe={(key) => describer.openWithPayload({ key })}
-        />
-      )}
+      <AnimatePresence initial={false}>
+        {media.length > 0 && (
+          <Unfold>
+            <Attachments
+              media={media}
+              onChange={(next) => update({ media: next })}
+              onDescribe={(key) => describer.openWithPayload({ key })}
+            />
+          </Unfold>
+        )}
+      </AnimatePresence>
       {link && link !== closedLink && (
         <LinkPreview url={link} onClose={() => update({ closedLink: link })} />
       )}
