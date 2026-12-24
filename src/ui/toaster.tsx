@@ -31,8 +31,9 @@ function Toasts() {
       swipeDirection={["down", "left", "right"]}
       className={cn(
         "pointer-events-auto absolute bottom-0 flex h-12 w-max max-w-[calc(100vw-24px)] items-center gap-2.5 rounded-[14px] bg-floating pl-4 shadow-floating outline-none select-none",
-        "translate-x-(--toast-swipe-movement-x) translate-y-(--toast-swipe-movement-y)",
-        "transition-[translate,opacity,scale] duration-360 ease-out data-swiping:duration-0",
+        // While it follows a finger, Base UI writes the transform itself.
+        "transform-[translate(var(--toast-swipe-movement-x),var(--toast-swipe-movement-y))]",
+        "transition-[transform,translate,opacity,scale] duration-360 ease-out data-swiping:duration-0",
         "data-starting-style:translate-y-4 data-starting-style:scale-95 data-starting-style:opacity-0",
         "data-ending-style:translate-y-2 data-ending-style:scale-97 data-ending-style:opacity-0 data-ending-style:duration-180",
         shown.actionProps ? "pr-1.5" : "pr-4",
