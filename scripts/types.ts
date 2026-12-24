@@ -16,6 +16,7 @@ const TYPES: Record<string, [read: string, write?: string]> = {
   float8: ["number"],
   int8: ["string", "bigint | number | string"], // pg returns int8 as text.
   timestamptz: ["Date", "Date | string"],
+  timestamp: ["Date", "Date | string"],
   jsonb: ["unknown", "string"],
   tsvector: ["string"],
 };

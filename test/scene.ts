@@ -32,6 +32,12 @@ export const addPeople = (db: Database, ...handles: string[]) =>
     .values(handles.map((handle) => ({ id: handle, handle, name: handle })))
     .execute();
 
+export const follow = (db: Database, followerId: string, ...followed: string[]) =>
+  db
+    .insertInto("follows")
+    .values(followed.map((followedId) => ({ followerId, followedId })))
+    .execute();
+
 const HOUR = 3_600_000;
 export const hoursAgo = (hours: number) => new Date(Date.now() - hours * HOUR);
 
