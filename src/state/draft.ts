@@ -174,7 +174,7 @@ const locks = new Map<string, () => void>();
 /** False when another tab has it, and still does after `patience`. */
 function lock(name: string, patience?: number) {
   // Only secure pages have locks. Without them every tab is on its own.
-  if (locks.has(name) || !("locks" in navigator)) return Promise.resolve(true);
+  if (locks.has(name) || !isSecureContext) return Promise.resolve(true);
   const options = patience ? { signal: AbortSignal.timeout(patience) } : { ifAvailable: true };
   return new Promise<boolean>((resolve) => {
     navigator.locks
@@ -349,7 +349,7 @@ export async function restoreDrafts(personId: string) {
 
 /** Left on this device and not open anywhere: for the list of drafts. */
 export async function leftBehind() {
-  const held = "locks" in navigator ? ((await navigator.locks.query()).held ?? []) : [];
+  const held = isSecureContext ? ((await navigator.locks.query()).held ?? []) : [];
   const elsewhere = new Set(held.map(({ name }) => name).filter((name) => !locks.has(name ?? "")));
   const busy = new Set([current(), ...leaving].map(({ id }) => id));
   return readKept().filter(({ draft: { id } }) => !busy.has(id) && !elsewhere.has(nameOf(id)));
