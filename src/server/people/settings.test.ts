@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 
-import { addPeople, useDatabase } from "../../../test/world.ts";
+import { addPeople, useDatabase } from "../../../test/scene.ts";
 import { blockedPeople, mutedPeople, mutedWords, setMutedWord } from "./settings.ts";
 
 const world = useDatabase();
