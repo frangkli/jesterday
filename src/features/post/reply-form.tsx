@@ -1,20 +1,16 @@
 import { useNavigate } from "@tanstack/react-router";
 import * as m from "motion/react-m";
-import {
-  type ClipboardEvent,
-  type DragEvent,
-  type KeyboardEvent,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
+import { AddButtons } from "#/features/composer/add-buttons.tsx";
 import { addFiles } from "#/features/composer/add-files.ts";
 import { Attachments } from "#/features/composer/attachments.tsx";
 import { DescribeDialog, type Describing } from "#/features/composer/describe-dialog.tsx";
+import { DropHint } from "#/features/composer/drop-hint.tsx";
 import { GifDialog } from "#/features/composer/gif-dialog.tsx";
 import { LinkPreview } from "#/features/composer/link-preview.tsx";
 import { Remaining } from "#/features/composer/small.tsx";
+import { useFiles } from "#/features/composer/use-files.ts";
 import { WritingField } from "#/features/composer/writing-field.tsx";
 import { PostText } from "#/features/feed/post-text.tsx";
 import { MediaWords, PostHeader } from "#/features/feed/post.tsx";
@@ -22,24 +18,21 @@ import { postLink } from "#/features/feed/row.tsx";
 import { cn } from "#/lib/cn.ts";
 import { withMod } from "#/lib/keys.ts";
 import { useMe } from "#/lib/me.ts";
-import { ACCEPTED, settled } from "#/lib/media/uploads.ts";
+import { settled } from "#/lib/media/uploads.ts";
 import { quick } from "#/lib/motion.ts";
 import { useReply } from "#/lib/posts.ts";
 import { explain } from "#/lib/query-client.ts";
 import type { PlainPost } from "#/shared/contract.ts";
 import { newId } from "#/shared/id.ts";
-import { LIMITS } from "#/shared/limits.ts";
 import { isBlank } from "#/shared/text.ts";
 import { useCompose } from "#/state/compose.tsx";
 import { lastLink, remainingIn, withAttachment } from "#/state/draft.ts";
 import { EMPTY_REPLY, readReply, updateReply, useReplyDraft } from "#/state/reply-drafts.ts";
 import { AutoHeight } from "#/ui/auto-height.tsx";
 import { Avatar } from "#/ui/avatar.tsx";
-import { Button, IconButton } from "#/ui/button.tsx";
+import { Button } from "#/ui/button.tsx";
 import { createDialog } from "#/ui/dialog-handle.ts";
-import { GifIcon, PhotoIcon } from "#/ui/icons.tsx";
 import { toast } from "#/ui/toast.ts";
-import { Tooltip } from "#/ui/tooltip.tsx";
 
 /** The number of letters left shows from here on. */
 const NEARLY_FULL = 40;
@@ -53,7 +46,7 @@ interface ReplyFormProps {
 
 /** Replies are the one thing here that isn't scheduled, so the button says so. */
 export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
-  const { person: me, features } = useMe();
+  const { person: me } = useMe();
   const { setAnswering } = useCompose();
   const navigate = useNavigate();
   const reply = useReply();
@@ -63,7 +56,6 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
   const [describer] = useState(() => createDialog<Describing>());
   const [gifs] = useState(() => createDialog<true>());
   const field = useRef<HTMLTextAreaElement>(null);
-  const picker = useRef<HTMLInputElement>(null);
   const isOnPage = place === "page";
 
   const { text, media, closedLink } = draft;
@@ -77,6 +69,19 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
   useEffect(() => {
     if (!isOnPage) field.current?.focus();
   }, [isOnPage]);
+
+  const add = (chosen: File[]) =>
+    void addFiles(
+      chosen,
+      media,
+      (added) => {
+        updateReply(post.id, (now) => ({ media: [...now.media, ...added] }));
+        field.current?.focus();
+      },
+      (key, saved) =>
+        updateReply(post.id, (now) => ({ media: withAttachment(now.media, key, { saved }) })),
+    );
+  const { isOver, handlers } = useFiles(add);
 
   if (!me) return null;
 
@@ -96,7 +101,8 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
       toast("Something didn’t upload. Try it again or remove it.", undefined, "note");
       return;
     }
-    const answer = { id: newId(), text: text.trim(), media: files, noLink: link === closedLink };
+    const noLink = link !== null && link === closedLink;
+    const answer = { id: newId(), text: text.trim(), media: files, noLink };
     reply(post, answer, (error) => {
       // What was written comes back, unless there is something new by then.
       updateReply(post.id, (now) => (now.text || now.media.length > 0 ? {} : written));
@@ -117,20 +123,6 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
     onSent?.();
   };
 
-  const add = (chosen: File[]) => {
-    void addFiles(
-      chosen,
-      media,
-      (added) => {
-        updateReply(post.id, (now) => ({ media: [...now.media, ...added] }));
-        field.current?.focus();
-      },
-      (key, saved) =>
-        updateReply(post.id, (now) => ({ media: withAttachment(now.media, key, { saved }) })),
-    );
-    if (picker.current) picker.current.value = "";
-  };
-
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === "Enter" && withMod(event)) {
       event.preventDefault();
@@ -138,26 +130,6 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
     } else if (event.key === "Escape" && isOnPage) field.current?.blur();
   };
 
-  const onPaste = (event: ClipboardEvent) => {
-    const pasted = [...event.clipboardData.files];
-    if (pasted.length === 0) return;
-    event.preventDefault();
-    add(pasted);
-  };
-
-  const drop = {
-    onDragOver: (event: DragEvent) => {
-      if (event.dataTransfer.types.includes("Files")) event.preventDefault();
-    },
-    onDrop: (event: DragEvent) => {
-      if (event.dataTransfer.files.length === 0) return;
-      event.preventDefault();
-      add([...event.dataTransfer.files]);
-    },
-  };
-
-  const canAdd =
-    media.length < LIMITS.mediaPerPart && media.every(({ shown }) => shown.kind === "image");
   const first = post.author.id === me.id ? "yourself" : post.author.name.split(" ")[0];
 
   const words = (
@@ -170,7 +142,6 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         onKeyDown={onKeyDown}
-        onPaste={onPaste}
         readOnly={isWaiting}
         placeholder={`Reply to ${first}`}
         label="Your reply"
@@ -194,35 +165,14 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
 
   const tools = (
     <>
-      <input
-        ref={picker}
-        type="file"
-        accept={ACCEPTED}
-        multiple
-        hidden
-        onChange={(event) => add([...(event.target.files ?? [])])}
-      />
-      <Tooltip label="Photo or video">
-        <IconButton
-          label="Add a photo or video"
-          disabled={!canAdd || isWaiting}
-          onClick={() => picker.current?.click()}
-          className={cn(isOnPage && "max-tablet:-ml-2")}
-        >
-          <PhotoIcon />
-        </IconButton>
-      </Tooltip>
-      {features.klipyKey && (
-        <Tooltip label="GIF">
-          <IconButton
-            label="Add a GIF"
-            disabled={media.length > 0 || isWaiting}
-            onClick={() => gifs.openWithPayload(true)}
-          >
-            <GifIcon />
-          </IconButton>
-        </Tooltip>
-      )}
+      <div className={cn(isOnPage && "max-tablet:-ml-2")}>
+        <AddButtons
+          media={media}
+          disabled={isWaiting}
+          onFiles={add}
+          onGif={() => gifs.openWithPayload(true)}
+        />
+      </div>
       <span className="ml-auto flex items-center gap-3">
         {remaining <= NEARLY_FULL && <Remaining value={remaining} />}
         <Button
@@ -243,7 +193,7 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
       event.preventDefault();
       void send();
     },
-    ...drop,
+    ...handlers,
   };
   const dialogs = (
     <>
@@ -267,7 +217,7 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
       </>
     );
     return (
-      <form {...form} className="flex min-h-0 grow flex-col">
+      <form {...form} className="relative flex min-h-0 grow flex-col">
         {place === "screen" ? (
           <div className="min-h-0 grow overflow-y-auto overscroll-contain">{body}</div>
         ) : (
@@ -276,12 +226,13 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
         <div className="flex items-center p-1.5 max-tablet:border-t max-tablet:border-line max-tablet:py-2 max-tablet:pr-4 max-tablet:pb-[max(8px,env(safe-area-inset-bottom))]">
           {tools}
         </div>
+        <DropHint show={isOver} />
         {dialogs}
       </form>
     );
   }
   return (
-    <form {...form} className="border-y border-line max-tablet:mx-4">
+    <form {...form} className="relative border-y border-line max-tablet:mx-4">
       <AutoHeight>
         <div className="flex gap-x-3 gap-y-2 py-3 max-tablet:flex-wrap">
           <Avatar person={me} size={40} />
@@ -302,6 +253,7 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
           </m.div>
         </div>
       </AutoHeight>
+      <DropHint show={isOver} />
       {dialogs}
     </form>
   );
