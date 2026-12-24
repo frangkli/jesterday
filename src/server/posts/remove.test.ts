@@ -3,11 +3,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vit
 import { newId } from "#/shared/id.ts";
 
 import { createWorld, inDays, type World } from "../../../test/world.ts";
-import { removeFiles } from "../media/storage.ts";
+import { removeFiles, storage } from "../media/storage.ts";
 
-vi.mock("../media/storage.ts", () => ({
-  removeFiles: vi.fn<() => Promise<void>>(() => Promise.resolve()),
-}));
+vi.mock("../media/storage.ts", { spy: true });
 
 let world: World;
 let ann: string;
@@ -33,15 +31,15 @@ const rowOf = (id: string) =>
   world.db.selectFrom("posts").selectAll().where("id", "=", id).executeTakeFirst();
 
 async function schedulePhoto(quoteId?: string) {
-  const media = await world.upload(ann);
+  const photo = await world.upload(ann);
   const { id } = await world.as(ann).posts.schedule({
     id: newId(),
-    parts: [{ text: "Hi @bob, a #secret at https://a.com", media: [{ id: media }] }],
+    parts: [{ text: "Hi @bob, a #secret at https://a.com", media: [{ id: photo.id }] }],
     dueAt: inDays(30),
     tagged: [cat],
     quoteId,
   });
-  return { id, key: `${media}.webp` };
+  return { id, key: photo.key };
 }
 
 async function traces(id: string) {
@@ -72,6 +70,7 @@ describe("deleted while it waits", () => {
     expect(await traces(id)).toBe(0);
     expect(await world.db.selectFrom("media").select("id").execute()).toEqual([]);
     expect(removeFiles).toHaveBeenCalledExactlyOnceWith([key]);
+    expect(await storage().has(key)).toBe(false);
     expect(await world.heard()).toEqual([{ kind: "scheduled", to: ann }]);
     expect(await world.as(ann).scheduled.list()).toEqual([]);
     await expect(world.as(ann).posts.get({ id })).rejects.toMatchObject({ code: "NOT_FOUND" });
