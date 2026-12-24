@@ -1,5 +1,4 @@
 import {
-  type InfiniteData,
   type QueryClient,
   useInfiniteQuery,
   useQuery,
@@ -11,11 +10,13 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { api, orpc } from "#/lib/api.ts";
 import { scrollBehavior, settle } from "#/lib/motion.ts";
-import { feedQuery } from "#/lib/queries.ts";
-import type { FeedPage, Person } from "#/shared/contract.ts";
+import { feedQuery, startAgain } from "#/lib/queries.ts";
+import type { Person } from "#/shared/contract.ts";
 import { AvatarStack } from "#/ui/avatar.tsx";
 import { Glide } from "#/ui/glide.tsx";
 import { toast } from "#/ui/toast.ts";
+
+import { drawTop } from "./rows.tsx";
 
 /** Further down than this, going to the top is a jump and not a ride. */
 const RIDE = 2;
@@ -34,6 +35,7 @@ export function goToTop() {
   style.setProperty("overflow-anchor", "none");
   addEventListener("scrollend", () => style.removeProperty("overflow-anchor"), { once: true });
   const isFar = scrollY > innerHeight * RIDE;
+  drawTop();
   scrollTo({ top: 0, behavior: isFar ? "instant" : scrollBehavior() });
 }
 
@@ -41,10 +43,7 @@ async function refresh(client: QueryClient, name: string) {
   try {
     const first = await api.feeds.list({ name });
     goToTop();
-    client.setQueryData<InfiniteData<FeedPage, string | undefined>>(feedQuery(name).queryKey, {
-      pages: [first],
-      pageParams: [undefined],
-    });
+    await startAgain(client, feedQuery(name), first);
   } catch {
     toast("The feed didn’t load. Check your connection.", undefined, "note");
   }

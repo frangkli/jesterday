@@ -1,4 +1,10 @@
-import { type InfiniteData, replaceEqualDeep } from "@tanstack/react-query";
+import {
+  type DataTag,
+  type InfiniteData,
+  type QueryClient,
+  type QueryKey,
+  replaceEqualDeep,
+} from "@tanstack/react-query";
 
 import { orpc } from "./api.ts";
 
@@ -24,6 +30,17 @@ export const pages = {
   getNextPageParam: ({ next }: { next: string | null }) => next ?? undefined,
   structuralSharing: keepChanges,
 };
+
+/** Starts a list that comes in pages again, with what is its first page by now. */
+export async function startAgain<Page>(
+  client: QueryClient,
+  { queryKey }: { queryKey: DataTag<QueryKey, InfiniteData<Page, string | undefined>, Error> },
+  first: Page,
+) {
+  // A page that is still on its way would bring the old ones back.
+  await client.cancelQueries({ queryKey });
+  client.setQueryData(queryKey, { pages: [first], pageParams: [undefined] });
+}
 
 /**
  * `for-you`, `following`, or `list:` and an id. Never fetched again by itself, because that would

@@ -118,6 +118,7 @@ interface MoreProps {
   query: {
     data: { pages: unknown[] };
     hasNextPage: boolean;
+    isFetchingNextPage: boolean;
     isFetchNextPageError: boolean;
     fetchNextPage: (options?: { cancelRefetch?: boolean }) => Promise<unknown>;
   };
@@ -128,7 +129,7 @@ interface MoreProps {
 
 /** The end of a list, which fetches more as it comes near the screen. */
 export function More({ query, skeleton, children }: MoreProps) {
-  const { data, hasNextPage, isFetchNextPageError, fetchNextPage } = query;
+  const { data, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
   if (!hasNextPage) return children;
   if (isFetchNextPageError)
     return (
@@ -141,9 +142,9 @@ export function More({ query, skeleton, children }: MoreProps) {
     );
   return (
     <>
-      {/* A new one for every page, so a short page that doesn't fill the screen asks again. */}
+      {/* A new one after every page, so a short page that doesn't fill the screen asks again. */}
       <Marker
-        key={data.pages.length}
+        key={`${data.pages.length} ${isFetchingNextPage}`}
         onReach={() => void fetchNextPage({ cancelRefetch: false })}
       />
       {skeleton}

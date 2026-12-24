@@ -8,9 +8,10 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { pageKey } from "#/state/layers.ts";
-import { glide } from "#/ui/glide.tsx";
+import { Gliding } from "#/ui/gliding.tsx";
 
 /**
  * Only the rows near the screen are drawn. The others leave a hole of their own height, so a list
@@ -21,19 +22,36 @@ const NEAR = 1200;
 /** How tall each row was when it was last drawn. */
 const heights = new Map<string, number>();
 
-const watched = new WeakMap<Element, (entry: IntersectionObserverEntry) => void>();
+/** A height leaves a hole that tall. Without one, the row is drawn. */
+type SetHole = (height: number | undefined) => void;
+const watched = new WeakMap<Element, SetHole>();
 let observer: IntersectionObserver | undefined;
 
-function watch(box: Element, onChange: (entry: IntersectionObserverEntry) => void) {
+function watch(box: Element, setHole: SetHole) {
   observer ??= new IntersectionObserver(
     (entries) => {
-      for (const entry of entries) watched.get(entry.target)?.(entry);
+      for (const { target, isIntersecting, boundingClientRect } of entries) {
+        // Whatever has the keyboard stays, or it would have nowhere to go on from.
+        if (!isIntersecting && target.contains(document.activeElement)) continue;
+        // There is time for it, so it gives way to whatever someone does meanwhile.
+        startTransition(() =>
+          watched.get(target)?.(isIntersecting ? undefined : boundingClientRect.height),
+        );
+      }
     },
     { rootMargin: `${NEAR}px 0px` },
   );
-  watched.set(box, onChange);
+  watched.set(box, setHole);
   observer.observe(box);
   return () => observer?.unobserve(box);
+}
+
+/** Draws the first rows right now, for whoever is on the way there. The observer would be too late. */
+export function drawTop() {
+  flushSync(() => {
+    for (const box of document.querySelectorAll("[data-key]"))
+      if (box.getBoundingClientRect().top + scrollY < innerHeight) watched.get(box)?.(undefined);
+  });
 }
 
 interface RowsProps<Item extends object> {
@@ -50,11 +68,7 @@ export function Rows<Item extends object>({ name, items, keyOf, row }: RowsProps
   const keys = items.map(keyOf);
   // Coming back, the page is about to scroll to where it was. What is there has to be drawn now.
   const saved = useElementScrollRestoration({ getElement: () => window, getKey: pageKey });
-  const [{ known, holes }] = useState(() => ({
-    known: new Set(keys),
-    holes: findHoles(name, keys, saved?.scrollY ?? 0),
-  }));
-  const lastKnown = known.size === 0 ? keys.length : keys.findLastIndex((key) => known.has(key));
+  const [holes] = useState(() => findHoles(name, keys, saved?.scrollY ?? 0));
 
   // Measured all at once as the list goes away. One by one, each would lay out the page again.
   const list = useRef<HTMLDivElement>(null);
@@ -69,25 +83,25 @@ export function Rows<Item extends object>({ name, items, keyOf, row }: RowsProps
   }, [name]);
 
   return (
-    <div ref={list}>
-      {items.map((item, index) => {
-        const key = keyOf(item);
-        return (
-          <Place
-            key={key}
-            name={key}
-            // Taken once. Later the row measures itself.
-            hole={holes.get(key)}
-            item={item}
-            // Memo has no generics, but `item` and `row` belong together by the types above.
-            // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-            row={row as ComponentType<{ item: object }>}
-            // What arrives above the others opens up. More of them at the end are simply there.
-            arrives={!known.has(key) && index < lastKnown}
-          />
-        );
-      })}
-    </div>
+    <Gliding box={list} letsIn>
+      <div ref={list}>
+        {items.map((item) => {
+          const key = keyOf(item);
+          return (
+            <Place
+              key={key}
+              name={key}
+              // Taken once. Later the row measures itself.
+              hole={holes.get(key)}
+              item={item}
+              // Memo has no generics, but `item` and `row` belong together by the types above.
+              // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+              row={row as ComponentType<{ item: object }>}
+            />
+          );
+        })}
+      </div>
+    </Gliding>
   );
 }
 
@@ -110,27 +124,16 @@ interface PlaceProps {
   item: object;
   row: ComponentType<{ item: object }>;
   hole: number | undefined;
-  arrives: boolean;
 }
 
-const Place = memo(function Place({ name, item, row: Row, hole: firstHole, arrives }: PlaceProps) {
+const Place = memo(function Place({ name, item, row: Row, hole: firstHole }: PlaceProps) {
   const box = useRef<HTMLDivElement>(null);
   const [hole, setHole] = useState(firstHole);
-  const [opens] = useState(arrives);
 
   useEffect(() => {
     if (!box.current) return;
-    return watch(box.current, ({ isIntersecting, boundingClientRect: { height }, target }) => {
-      // Whatever has the keyboard stays, or it would have nowhere to go on from.
-      if (!isIntersecting && target.contains(document.activeElement)) return;
-      // There is time for it, so it gives way to whatever someone does meanwhile.
-      startTransition(() => setHole(isIntersecting ? undefined : height));
-    });
+    return watch(box.current, setHole);
   }, []);
-
-  useLayoutEffect(() => {
-    if (opens && box.current) void glide(box.current, 0);
-  }, [opens]);
 
   return (
     <div ref={box} data-key={name} style={{ height: hole }}>

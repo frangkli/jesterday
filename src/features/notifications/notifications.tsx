@@ -1,24 +1,22 @@
 import {
-  type InfiniteData,
   useInfiniteQuery,
   useQuery,
   useQueryClient,
   useSuspenseInfiniteQuery,
 } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useEffectEvent } from "react";
 
 import { FeedSkeleton, More, Pages } from "#/features/feed/feed.tsx";
 import { goToTop, NewButton } from "#/features/feed/new-posts.tsx";
 import { Rows } from "#/features/feed/rows.tsx";
 import { api, orpc } from "#/lib/api.ts";
 import { refreshMe, useMe } from "#/lib/me.ts";
-import { notificationsQuery } from "#/lib/queries.ts";
+import { notificationsQuery, startAgain } from "#/lib/queries.ts";
 import { useIsAtTop } from "#/lib/use-is-at-top.ts";
 import type { Notification } from "#/shared/contract.ts";
 import { PageHeader } from "#/shell/page-header.tsx";
 import { Empty } from "#/ui/empty.tsx";
-import { Gliding } from "#/ui/gliding.tsx";
 import { Tabs } from "#/ui/tabs.tsx";
 
 import { NoticeRow } from "./notice.tsx";
@@ -99,10 +97,7 @@ function NewNotices({ tab }: { tab: Tab }) {
     // When it fails they stay counted, and the next one that comes tries again.
     const first = await api.notifications.list({ tab }).catch(() => null);
     if (!first) return;
-    client.setQueryData<InfiniteData<typeof first, string | undefined>>(query.queryKey, {
-      pages: [first],
-      pageParams: [undefined],
-    });
+    await startAgain(client, query, first);
   });
   const isAtTop = useIsAtTop();
   const comesIn = isAtTop && data.count > 0;
@@ -121,7 +116,6 @@ function NewNotices({ tab }: { tab: Tab }) {
 
 function Notices({ tab }: { tab: Tab }) {
   const list = useSuspenseInfiniteQuery(notificationsQuery(tab));
-  const box = useRef<Element>(null);
   const notices: Notification[] = list.data.pages.flatMap(({ items }) => items);
   if (notices.length === 0)
     return (
@@ -133,21 +127,12 @@ function Notices({ tab }: { tab: Tab }) {
     );
   return (
     <>
-      {/* One more like moves its row to the top, where new ones open as well. */}
-      <Gliding box={box}>
-        <div
-          ref={(element) => {
-            box.current = element?.firstElementChild ?? null;
-          }}
-        >
-          <Rows
-            name={`notifications ${tab}`}
-            items={notices}
-            keyOf={({ key }) => key}
-            row={NoticeRow}
-          />
-        </div>
-      </Gliding>
+      <Rows
+        name={`notifications ${tab}`}
+        items={notices}
+        keyOf={({ key }) => key}
+        row={NoticeRow}
+      />
       <More query={list} skeleton={<FeedSkeleton count={2} />} />
     </>
   );

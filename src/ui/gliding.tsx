@@ -15,7 +15,9 @@ import {
 
 import { settle } from "#/lib/motion.ts";
 
-type Box = RefObject<Element | null>;
+import { glide } from "./glide.tsx";
+
+type Box = RefObject<HTMLElement | null>;
 
 const rowsOf = (box: Box) =>
   [...(box.current?.children ?? [])].filter((child) => child instanceof HTMLElement);
@@ -26,6 +28,13 @@ const offsetOf = (element: Element) =>
     ? new DOMMatrixReadOnly(getComputedStyle(element).transform).m42
     : 0;
 
+const isStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const isInSight = (element: HTMLElement) => {
+  const { top, bottom } = element.getBoundingClientRect();
+  return bottom > 0 && top < innerHeight;
+};
+
 const moving = new WeakMap<HTMLElement, unknown>();
 const OVER = { position: "relative", zIndex: "1", background: "var(--page)" };
 
@@ -34,16 +43,17 @@ const OVER = { position: "relative", zIndex: "1", background: "var(--page)" };
  * what makes way for it, and so does what a finger just let go of.
  */
 async function glideHome(element: HTMLElement, from: number, isOver = from > 0) {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (isStill()) {
     element.style.removeProperty("transform");
     return;
   }
+  // What comes from far away enters at the edge of the screen, and what goes far away leaves there.
+  const near = Math.min(Math.max(from, -innerHeight), innerHeight);
+  const [start, end] = isInSight(element) ? [near, 0] : [from, from - near];
   if (isOver) Object.assign(element.style, OVER);
-  // Something that comes from far away enters at the edge of the screen.
-  const start = Math.min(Math.max(from, -innerHeight), innerHeight);
   const movement = animate(
     element,
-    { transform: [`translateY(${start}px)`, "translateY(0px)"] },
+    { transform: [`translateY(${start}px)`, `translateY(${end}px)`] },
     { ...settle, type: spring },
   );
   moving.set(element, movement);
@@ -53,13 +63,51 @@ async function glideHome(element: HTMLElement, from: number, isOver = from > 0) 
     element.style.removeProperty(property);
 }
 
+type Places = Map<string | undefined, { row: HTMLElement; top: number; by: number }>;
+
+/** How much of a screen can open at once and still be followed. */
+const OPENS = 0.5;
+
+/**
+ * Lets in what is new above the others. A few rows open. Many are there from the start, under the old
+ * ones, which leave through the bottom of the screen. Then it says true.
+ */
+function letIn(box: HTMLElement, rows: HTMLElement[], places: Places) {
+  const isOld = (row: HTMLElement) => places.has(row.dataset.key);
+  const last = rows.findLastIndex(isOld);
+  // More of them at the end are simply there.
+  const arrived = rows.slice(0, last < 0 ? rows.length : last).filter((row) => !isOld(row));
+  const height = arrived.reduce((sum, { offsetHeight }) => sum + offsetHeight, 0);
+  if (isStill() || height < innerHeight * OPENS) {
+    for (const row of arrived) void glide(row, 0);
+    return false;
+  }
+  for (const { row, top } of places.values()) if (!row.isConnected) void leave(box, row, top);
+  return true;
+}
+
+/** For a row that isn't in the list any more. */
+async function leave(box: HTMLElement, row: HTMLElement, top: number) {
+  const [left, width] = [`${box.offsetLeft}px`, `${box.offsetWidth}px`];
+  Object.assign(row.style, OVER, { position: "absolute", top: `${top}px`, left, width });
+  row.inert = true;
+  box.after(row);
+  if (isInSight(row))
+    await animate(
+      row,
+      { transform: ["translateY(0px)", `translateY(${innerHeight}px)`] },
+      { ...settle, type: spring },
+    );
+  row.remove();
+}
+
 interface GlidingProps {
   /** What holds the rows. Each has a `data-key`. One with `data-held` follows a finger. */
   box: Box;
+  /** Whether rows that are new above the others make room for themselves. */
+  letsIn?: boolean;
   children: ReactNode;
 }
-
-type Places = Map<string | undefined, { top: number; by: number }>;
 
 /**
  * When rows change places, each glides there from where it was, also when it was still on its way. A
@@ -70,16 +118,20 @@ export class Gliding extends Component<GlidingProps> {
     return new Map(
       rowsOf(this.props.box).map((row) => [
         row.dataset.key,
-        { top: row.offsetTop, by: offsetOf(row) },
+        { row, top: row.offsetTop, by: offsetOf(row) },
       ]),
     );
   }
 
   override componentDidUpdate(_props: GlidingProps, _state: unknown, places: Places) {
-    for (const row of rowsOf(this.props.box)) {
+    const { box, letsIn } = this.props;
+    const rows = rowsOf(box);
+    const areLeaving = letsIn && box.current !== null && letIn(box.current, rows, places);
+    for (const row of rows) {
       const before = places.get(row.dataset.key);
       if (!before || before.top === row.offsetTop || row.dataset.held !== undefined) continue;
-      void glideHome(row, before.top + before.by - row.offsetTop);
+      const from = before.top + before.by - row.offsetTop;
+      void glideHome(row, from, areLeaving || from > 0);
     }
   }
 
