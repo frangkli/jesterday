@@ -11,7 +11,7 @@ import {
   useTransform,
 } from "motion/react";
 import * as m from "motion/react-m";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { PostBesidePhoto } from "#/features/post/post-page.tsx";
 import { isGone } from "#/lib/cache.ts";
@@ -145,13 +145,11 @@ function Stage({ showing, returnTo, onStep, onClose, onReturnFocus }: StageProps
     else void animate(row, rest, settle);
     lastWidth.current = width;
   }, [row, rest, width, isStill]);
-  // Back to where it came from, wherever it was pulled to.
-  const goHome = () => camera.goHome(isStill ? { duration: 0 } : spring);
-  const wasPresent = useRef(true);
+  const onLeave = useEffectEvent(() => camera.goHome(isStill ? { duration: 0 } : spring));
   useEffect(() => {
-    if (wasPresent.current && !isPresent) goHome();
-    wasPresent.current = isPresent;
-  });
+    // The photo flies back from wherever it was pulled to.
+    if (!isPresent) onLeave();
+  }, [isPresent]);
 
   if (!photo) return null;
   const position = `${index + 1} of ${photos.length}`;
@@ -313,7 +311,7 @@ function Slide(props: SlideProps) {
       ? { ...open, opacity: 0, scale: isStill ? 1 : 0.97 }
       : { ...open, ...opensFrom, borderRadius: 12 };
   return (
-    <div className="absolute inset-y-0" style={{ left }}>
+    <div aria-hidden={!isCurrent} className="absolute inset-y-0" style={{ left }}>
       <m.div
         className="absolute overflow-hidden"
         custom={returnTo}

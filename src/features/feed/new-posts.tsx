@@ -25,11 +25,20 @@ export function useRefreshFeed() {
   return (name: string) => refresh(client, name);
 }
 
+function goToTop() {
+  if (scrollY === 0) return;
+  // New posts open on the way. The browser would keep what was being read in its place, and stop short.
+  const { style } = document.documentElement;
+  style.setProperty("overflow-anchor", "none");
+  addEventListener("scrollend", () => style.removeProperty("overflow-anchor"), { once: true });
+  const isFar = scrollY > innerHeight * RIDE;
+  scrollTo({ top: 0, behavior: isFar ? "instant" : scrollBehavior() });
+}
+
 async function refresh(client: QueryClient, name: string) {
   try {
     const first = await api.feeds.list({ name });
-    const far = scrollY > innerHeight * RIDE;
-    scrollTo({ top: 0, behavior: far ? "instant" : scrollBehavior() });
+    goToTop();
     client.setQueryData<InfiniteData<FeedPage, string | undefined>>(feedQuery(name).queryKey, {
       pages: [first],
       pageParams: [undefined],
