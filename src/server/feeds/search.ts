@@ -5,6 +5,7 @@ import { parseEntities } from "#/shared/text.ts";
 
 import { type Database, exact, readCursor, writeCursor } from "../db.ts";
 import { notBlocked, type Viewer } from "../people/read.ts";
+import { oneLine } from "../text.ts";
 import { type Line, lineColumns, lineTables, toRows } from "./lines.ts";
 
 const PAGE = 20;
@@ -28,7 +29,7 @@ interface Query {
 export function parseQuery(typed: string): Query {
   const query: Query = { from: [], tags: [], words: "" };
   const words: string[] = [];
-  for (const token of typed.replaceAll("\0", " ").match(/-?"[^"]*"?|[^\s"]+/g) ?? []) {
+  for (const token of oneLine(typed).match(/-?"[^"]*"?|[^\s"]+/g) ?? []) {
     const without = token.startsWith("-");
     const handle = /^-?from:@?(\w+)$/i.exec(token)?.[1];
     const tag = /^-?#/.test(token) && parseEntities(token.replace("-", ""))[0];

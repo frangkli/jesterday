@@ -303,6 +303,26 @@ test("pages neither repeat nor skip rows that share a time", async () => {
   }
 });
 
+test("finds quiet people behind thousands of posts by others", async () => {
+  const { db } = world;
+  await addPeople(db, "me", "ann", "bob", "eve");
+  await follow(db, "me", "ann", "bob");
+  await addPosts(
+    db,
+    ...Array.from({ length: 2100 }, (_, index) => ({ id: `e${index}`, by: "eve", ago: index / 9 })),
+  );
+  const quiet = Array.from({ length: 50 }, (_, index) => `p${index}`);
+  await addPosts(
+    db,
+    { id: "a1", by: "ann", ago: 0 },
+    ...quiet.map((id, index) => ({ id, by: index % 3 ? "ann" : "bob", ago: 300 + index })),
+    { id: "r1", by: "bob", ago: 299, reposts: "p7" },
+  );
+  const pages = await readAll("me", "following");
+  expect(pages.map((page) => page.length)).toEqual([20, 20, 11]);
+  expect(pages.flat()).toEqual(["a1", "p7", ...quiet.filter((id) => id !== "p7")]);
+});
+
 test("what goes out while you read waits above, and is counted", async () => {
   const { db } = world;
   await addPeople(db, "me", "ann", "bob");
@@ -332,4 +352,110 @@ test("what goes out while you read waits above, and is counted", async () => {
       people: [{ id: "bob" }, { id: "ann" }],
     });
   }
+});
+
+test("pages agree with the rules spelled out, for many posts, reposts and notes", async () => {
+  const { db } = world;
+  const others = ["p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7"];
+  await addPeople(db, "me", ...others);
+  await follow(db, "me", "p0", "p1", "p2", "p3");
+  await db.insertInto("mutes").values({ muterId: "me", mutedId: "p3" }).execute();
+  await db.insertInto("blocks").values({ blockerId: "p4", blockedId: "me" }).execute();
+
+  // The same numbers every time. Few different hours, so that many places are shared.
+  let state = 7;
+  const pick = (below: number) => {
+    state = (state * 48_271) % 2_147_483_647;
+    return state % below;
+  };
+  const events = Array.from({ length: 300 }, (_, index) => {
+    const of = `e${String(pick(index)).padStart(3, "0")}`;
+    return {
+      id: `e${String(index).padStart(3, "0")}`,
+      by: ["me", ...others][pick(9)]!,
+      at: hoursAgo(0).getTime() - 60_000 - pick(200) * 3_600_000,
+      likes: pick(3) ? 0 : pick(40),
+      deleted: pick(8) ? undefined : pick(2) ? ("live" as const) : ("waiting" as const),
+      of: index > 20 && !pick(3) ? of : undefined,
+    };
+  });
+  const byId = new Map(events.map((event) => [event.id, event]));
+  // Only posts can be reposted, by each person once.
+  const known = new Set<string>();
+  for (const event of events) {
+    const repeats = event.of && (byId.get(event.of)!.of || known.has(event.by + event.of));
+    if (repeats) event.of = undefined;
+    if (event.of) known.add(event.by + event.of);
+    if (event.of || event.deleted) event.likes = 0;
+    if (event.of) event.at = Math.max(event.at, byId.get(event.of)!.at + 3_600_000 * (1 + pick(9)));
+  }
+  const now = Date.now();
+  await addPosts(
+    db,
+    ...events.map(({ of, at, ...event }) => ({
+      ...event,
+      ago: (now - at) / 3_600_000,
+      ...(of ? { reposts: of } : {}),
+    })),
+  );
+  for (const { id, at } of events)
+    await db
+      .updateTable("posts")
+      .set({ dueAt: new Date(at), publishedAt: new Date(at) })
+      .where("id", "=", id)
+      .execute();
+
+  type Event = (typeof events)[number];
+  const close = new Set(["me", "p0", "p1", "p2", "p3"]);
+  const avoided = new Set(["p3", "p4"]);
+  const expected = (inFeed: (by: string) => boolean, rank: (event: Event) => number) => {
+    const best = new Map<string, Event>();
+    for (const event of events) {
+      const post = byId.get(event.of ?? event.id)!;
+      if (avoided.has(event.by) || !inFeed(event.by)) continue;
+      if (!event.deleted && (post.deleted || avoided.has(post.by))) continue;
+      const day = new Date(event.at).toISOString().slice(0, 10);
+      const place = event.deleted
+        ? ["note", event.by, event.of ? "repost" : "post", event.deleted, day].join()
+        : post.id;
+      const rival = best.get(place);
+      const wins =
+        !rival || [rank(event) - rank(rival), event.id > rival.id ? 1 : -1].find(Boolean)! > 0;
+      if (wins) best.set(place, event);
+    }
+    return [...best.values()]
+      .toSorted((a, b) => rank(b) - rank(a) || (a.id < b.id ? 1 : -1))
+      .map((event) =>
+        event.deleted ? `- ${event.by} ${event.of ? "repost" : "post"}` : (event.of ?? event.id),
+      );
+  };
+  const readOn = async (name: string) => {
+    const rows: FeedRow[] = [];
+    let cursor: string | null = null;
+    do {
+      const page: Awaited<ReturnType<typeof homeFeed>> = await homeFeed(
+        db,
+        "me",
+        name,
+        cursor ?? undefined,
+      );
+      rows.push(...page.rows);
+      cursor = page.next;
+    } while (cursor);
+    return rows.map((row) =>
+      row.kind === "deleted" ? `- ${row.author.id} ${row.what}` : row.post.id,
+    );
+  };
+  expect(await readOn("following")).toEqual(
+    expected(
+      (by) => close.has(by),
+      (event) => event.at,
+    ),
+  );
+  const heat = (event: Event) =>
+    event.at +
+    3_600_000 * (6 * Math.floor(Math.log2(1 + event.likes)) + (close.has(event.by) ? 12 : 0));
+  const forYou = await readOn("for-you");
+  expect(forYou).toEqual(expected(() => true, heat));
+  expect(forYou.length).toBeGreaterThan(100);
 });

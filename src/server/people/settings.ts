@@ -2,6 +2,7 @@ import { sql } from "kysely";
 
 import type { Database } from "../db.ts";
 import { invalid } from "../errors.ts";
+import { oneLine } from "../text.ts";
 import { pageOfPeople } from "./page.ts";
 
 /** Every post in a feed is checked against all of them. */
@@ -42,7 +43,7 @@ export async function setMutedWord(
   word: string,
   on: boolean,
 ): Promise<string[]> {
-  const plain = word.normalize("NFC").replaceAll("\0", "").trim().toLowerCase();
+  const plain = oneLine(word).normalize("NFC").toLowerCase();
   if (on && plain) {
     const words = await mutedWords(db, viewer);
     if (words.includes(plain)) return words;
