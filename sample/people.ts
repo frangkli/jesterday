@@ -16,7 +16,8 @@ export interface SamplePerson {
 export const ME = "frangkli";
 
 /** Who the first person follows. */
-export const FOLLOWED_BY_ME = `martaruiz danoye tomhale inesfalk kofimensah priyavenn lenapark samwhitlock
+export const FOLLOWED_BY_ME =
+  `martaruiz danoye tomhale inesfalk kofimensah priyavenn lenapark samwhitlock
   yukitan aoifeb laylamansour hughpem elkevdb oksanah ginnymarsh winstonclarke thutrang bo_ aegirth
   ruthabara ravisubra alexkw kensato`.split(/\s+/);
 
