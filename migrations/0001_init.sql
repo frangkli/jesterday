@@ -74,7 +74,7 @@ CREATE TABLE posts (
 );
 CREATE INDEX posts_due ON posts (due_at, id) WHERE published_at IS NULL;
 CREATE INDEX posts_waiting ON posts (author_id, due_at, id) WHERE published_at IS NULL AND deleted_at IS NULL;
-CREATE INDEX posts_feed ON posts (published_at DESC, id DESC) WHERE published_at IS NOT NULL AND kind <> 'reply';
+CREATE INDEX posts_feed ON posts (published_at DESC, id DESC) INCLUDE (kind, author_id) WHERE published_at IS NOT NULL AND kind <> 'reply';
 CREATE INDEX posts_hot ON posts (hot DESC, id DESC) WHERE published_at IS NOT NULL AND kind <> 'reply';
 CREATE INDEX posts_author ON posts (author_id, kind, published_at DESC, id DESC) WHERE published_at IS NOT NULL;
 CREATE INDEX posts_author_feed ON posts (author_id, published_at DESC, id DESC) WHERE published_at IS NOT NULL AND kind <> 'reply';
@@ -104,6 +104,7 @@ CREATE TABLE hashtags (
   published_at timestamptz NOT NULL,
   PRIMARY KEY (tag, post_id)
 );
+CREATE INDEX hashtags_tag ON hashtags (tag, published_at DESC, post_id DESC);
 CREATE INDEX hashtags_recent ON hashtags (published_at DESC);
 CREATE INDEX hashtags_post ON hashtags (post_id);
 

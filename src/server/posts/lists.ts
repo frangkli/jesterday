@@ -1,4 +1,4 @@
-import { expressionBuilder, type RawBuilder, sql } from "kysely";
+import { type RawBuilder, sql } from "kysely";
 
 import type { FeedPage } from "#/shared/contract.ts";
 
@@ -6,7 +6,6 @@ import { type Database, exact, readCursor, writeCursor } from "../db.ts";
 import { forbidden } from "../errors.ts";
 import { isWanted, isWelcome, loadReader } from "../feeds/rules.ts";
 import { loadCards, notBlocked, type Viewer } from "../people/read.ts";
-import type { DB } from "../schema.gen.ts";
 import { findPost, isGone, loadPosts } from "./read.ts";
 
 const PAGE = 30;
@@ -81,7 +80,7 @@ export const listSaved = (db: Database, viewer: string, cursor: string | undefin
   pageOfPosts(db, viewer, cursor, {
     from: sql`saves JOIN posts ON posts.id = saves.post_id`,
     where: sql`saves.user_id = ${viewer}
-      AND ${notBlocked(viewer, "posts.authorId")(expressionBuilder<DB>())}`,
+      AND ${notBlocked(viewer, "posts.authorId")}`,
     id: "saves.postId",
     at: "saves.createdAt",
   });

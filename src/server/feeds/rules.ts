@@ -1,8 +1,7 @@
-import { expressionBuilder, sql } from "kysely";
+import { sql } from "kysely";
 
 import type { Database } from "../db.ts";
 import { notBlocked, type Viewer } from "../people/read.ts";
-import type { DB } from "../schema.gen.ts";
 
 /** Who reads, and the words they never want to see as one pattern for Postgres. */
 export interface Reader {
@@ -37,10 +36,9 @@ function wordPattern(word: string) {
 }
 
 /** Leaves out people the reader muted, and those where either blocked the other. */
-export const isWelcome = ({ viewer }: Reader, column: string) => sql<boolean>`(
-  ${notBlocked(viewer, column)(expressionBuilder<DB>())} AND NOT EXISTS (
-    SELECT FROM mutes WHERE muter_id = ${viewer ?? ""} AND muted_id = ${sql.ref(column)}
-  )
+export const isWelcome = ({ viewer }: Pick<Reader, "viewer">, column: string) => sql<boolean>`(
+  ${notBlocked(viewer, column)}
+  AND NOT EXISTS (SELECT FROM mutes WHERE muter_id = ${viewer} AND muted_id = ${sql.ref(column)})
 )`;
 
 /** Without muted words, in the post itself or in the one it quotes. Your own always pass. */
