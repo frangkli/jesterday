@@ -98,9 +98,10 @@ function ReplyRow({ post: cached, isJoined, isApart }: ReplyRowProps) {
     <Row
       post={post}
       label={`${author.name}: ${parts[0]?.text ?? ""}`}
-      className={cn("pt-3.5 pb-3.5", isJoined && "after:hidden")}
+      className={cn("pb-3.5", isJoined && "after:hidden")}
     >
-      {isJoined && <ConversationLine className="top-10 -bottom-3.5" />}
+      {/* Up to the next photo, or a little way towards the answers that aren't shown. */}
+      {isJoined && <ConversationLine className="top-10 -bottom-4" />}
       <PersonAvatar person={author} size={40} className="relative self-start" />
       <div className="min-w-0 grow">
         <header className="flex items-center gap-1.5 text-15">
@@ -204,10 +205,9 @@ function MoreAnswers({ chain, count }: MoreAnswersProps) {
 const moreClass =
   "flex h-10 w-full items-center rounded-xl pl-16 text-14 text-ink-2 select-none hover:bg-fill hover:text-ink max-tablet:h-11 max-tablet:rounded-none max-tablet:pl-17";
 
-/** The end of the line, with a way to go on. */
+/** Where the line ends, with a way to go on. */
 const MoreRow = ({ children }: { children: React.ReactNode }) => (
   <div className="relative -mx-3 after:absolute after:right-3 after:bottom-0 after:left-16 after:h-px after:bg-line max-tablet:mx-0 max-tablet:after:right-4 max-tablet:after:left-17">
-    <ConversationLine className="top-0 h-3.5" />
     {children}
   </div>
 );
