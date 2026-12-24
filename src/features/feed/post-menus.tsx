@@ -3,7 +3,10 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { DateMenu } from "#/features/composer/date-menu.tsx";
-import { REPLY_POLICIES } from "#/features/post/reply-policy.ts";
+import { REPLY_POLICIES } from "#/features/composer/reply-policy.tsx";
+import { listPicker } from "#/features/lists/open-dialogs.ts";
+import { ReportForm } from "#/features/people/report-form.tsx";
+import { copyLink } from "#/lib/copy-link.ts";
 import { formatWeekday } from "#/lib/dates.ts";
 import { useMe } from "#/lib/me.ts";
 import { useBlock, useFollow, useMute, usePendingPerson } from "#/lib/people.ts";
@@ -13,7 +16,9 @@ import {
   usePending,
   usePin,
   useReplyPolicy,
+  useReportPost,
   useRepost,
+  useUntag,
 } from "#/lib/posts.ts";
 import { profileQuery } from "#/lib/queries.ts";
 import type { Person, PlainPost, Profile } from "#/shared/contract.ts";
@@ -21,23 +26,29 @@ import { defaultDue } from "#/shared/schedule.ts";
 import { useClock } from "#/state/clock.ts";
 import { useCompose } from "#/state/compose.tsx";
 import { ask } from "#/ui/ask.ts";
+import { createDialog } from "#/ui/dialog-handle.ts";
 import {
   BellOffIcon,
+  BlockIcon,
   EyeOffIcon,
+  FlagIcon,
   FollowIcon,
   LinkIcon,
+  ListsIcon,
   MuteIcon,
   PinIcon,
   QuoteIcon,
   ShareIcon,
   SmallCalendarIcon,
   SmallCloseIcon,
+  SmallPersonIcon,
   SmallReplyIcon,
   SmallRepostIcon,
   SmallSaveIcon,
   SmallTrashIcon,
 } from "#/ui/icons.tsx";
 import { MenuChoice, MenuItem, MenuSeparator, SharedMenu, SubMenu } from "#/ui/menu.tsx";
+import { SharedDialog } from "#/ui/shared-dialog.tsx";
 import { toast } from "#/ui/toast.ts";
 
 import { useAskToDelete, useAskToUnrepost } from "./deletion.tsx";
@@ -51,8 +62,11 @@ import {
 } from "./post-actions.tsx";
 import { postLink } from "./row.tsx";
 
+const reporting = createDialog<PlainPost>();
+
 /** The menus under every post, once for the whole page. */
 export function PostMenus() {
+  const report = useReportPost();
   const [choosing, setChoosing] = useState<RepostOptions | null>(null);
   const [isChoosing, setIsChoosing] = useState(false);
   return (
@@ -81,6 +95,17 @@ export function PostMenus() {
           onOpenChange={setIsChoosing}
         />
       )}
+      <SharedDialog handle={reporting} title="Report">
+        {({ id, kind, author }, close) => (
+          <ReportForm
+            about={`this ${kind} by ${author.name}`}
+            onReport={(reason) => {
+              report(id, reason, () => toast("Thanks for telling us"));
+              close();
+            }}
+          />
+        )}
+      </SharedDialog>
     </>
   );
 }
@@ -186,27 +211,20 @@ function MoreItems({ post: opened, canSave, folds }: MoreOptions) {
   const router = useRouter();
   const toggleSaved = useToggleSaved();
   const isMine = post.author.id === me?.id;
-  const url = () => new URL(router.buildLocation(postLink(post)).href, location.origin).href;
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url());
-      toast("Link copied");
-    } catch {
-      toast("The link didn’t get copied", undefined, "note");
-    }
-  };
+  const { href } = router.buildLocation(postLink(post));
 
   return (
     <>
-      <MenuItem icon={<LinkIcon />} onClick={() => void copy()}>
+      <MenuItem icon={<LinkIcon />} onClick={() => void copyLink(href)}>
         Copy link
       </MenuItem>
       {"share" in navigator && (
         <MenuItem
           icon={<ShareIcon />}
           // Closing what the device shows is not a failure.
-          onClick={() => void navigator.share({ url: url() }).catch(() => {})}
+          onClick={() =>
+            void navigator.share({ url: new URL(href, location.origin).href }).catch(() => {})
+          }
         >
           Share
         </MenuItem>
@@ -290,6 +308,8 @@ function OthersItems({ post, folds }: { post: PlainPost; folds: boolean }) {
   const hide = useHidePost();
   const mute = useMute();
   const block = useBlock();
+  const untag = useUntag();
+  const { person: me } = useMe();
   const isMuted = profile?.relation?.muting ?? false;
 
   /** Says what happened where the post was, or in a toast when it is still there. */
@@ -321,9 +341,20 @@ function OthersItems({ post, folds }: { post: PlainPost; folds: boolean }) {
         {isMuted ? "Unmute" : "Mute"} @{author.handle}
       </MenuItem>
       <MuteConversation post={post} />
+      <MenuItem icon={<ListsIcon />} onClick={() => listPicker.openWithPayload(author)}>
+        Add @{author.handle} to lists
+      </MenuItem>
+      {post.tagged.some(({ id }) => id === me?.id) && (
+        <MenuItem
+          icon={<SmallPersonIcon />}
+          onClick={() => untag(post, () => toast("You’re no longer tagged"))}
+        >
+          Remove your tag
+        </MenuItem>
+      )}
       <MenuSeparator />
       <MenuItem
-        icon={<SmallCloseIcon />}
+        icon={<BlockIcon />}
         danger
         onClick={() =>
           ask({
@@ -338,6 +369,9 @@ function OthersItems({ post, folds }: { post: PlainPost; folds: boolean }) {
         }
       >
         Block @{author.handle}
+      </MenuItem>
+      <MenuItem icon={<FlagIcon />} danger onClick={() => reporting.openWithPayload(post)}>
+        Report
       </MenuItem>
     </>
   );

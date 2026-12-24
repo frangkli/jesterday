@@ -1,24 +1,20 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 
 import { InlineComposer } from "#/features/composer/inline-composer.tsx";
 import { Feed } from "#/features/feed/feed.tsx";
-import { NewPosts, useRefreshFeed } from "#/features/feed/new-posts.tsx";
+import { NewPostsButton, NewPostsRow, useRefreshFeed } from "#/features/feed/new-posts.tsx";
 import { feedQuery, listsQuery } from "#/lib/queries.ts";
 import { PageHeader } from "#/shell/page-header.tsx";
-import { Empty } from "#/ui/empty.tsx";
 import { Mark } from "#/ui/logo.tsx";
 import { Tabs } from "#/ui/tabs.tsx";
 
-const EMPTY = {
-  "for-you": "When posts go out, the ones people like most show up here.",
-  following: "Follow a few people and their posts will show up here as they go out.",
-  list: "Posts by the people in this list will show up here as they go out.",
-};
+import { NothingYet } from "./nothing-yet.tsx";
 
 export function Home({ feed }: { feed: string }) {
-  const kind = feed === "for-you" || feed === "following" ? feed : "list";
+  // Whether the row that new posts wait in is out of sight.
+  const [isAway, setAway] = useState(false);
   return (
     <>
       <PageHeader>
@@ -27,14 +23,15 @@ export function Home({ feed }: { feed: string }) {
         <Suspense>
           <FeedTabs feed={feed} />
         </Suspense>
-        <NewPosts key={feed} feed={feed} />
+        <NewPostsButton key={feed} feed={feed} isAway={isAway} />
       </PageHeader>
       {/* A phone writes on a whole page of its own. */}
       <InlineComposer className="mt-4 mb-1 max-tablet:hidden" />
+      <NewPostsRow key={feed} feed={feed} onAway={setAway} />
       <Feed
         name={feed}
         query={feedQuery(feed)}
-        empty={<Empty title="Nothing here yet">{EMPTY[kind]}</Empty>}
+        empty={<NothingYet feed={feed} />}
         end="You’re up to date."
       />
     </>

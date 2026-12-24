@@ -117,7 +117,8 @@ interface SubMenuProps {
 /** A row that opens a menu of its own: beside this one, or on a phone over it. */
 export function SubMenu({ icon, label, detail, children }: SubMenuProps) {
   const isPhone = useIsPhone();
-  const popup = useFloating(popupClass);
+  // Over the other menu it is one layer higher.
+  const popup = useFloating(cn(popupClass, isPhone && "stacked"));
   return (
     <Base.SubmenuRoot>
       <Base.SubmenuTrigger

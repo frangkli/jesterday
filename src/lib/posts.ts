@@ -332,6 +332,26 @@ export function useReplyPolicy() {
     );
 }
 
+/** Takes your name off a post that someone tagged you in. */
+export function useUntag() {
+  const send = useSend();
+  return (post: PlainPost, onDone: () => void) =>
+    send((change, client) => {
+      const me = readMe(client)?.person;
+      change(undefined, {
+        mutationFn: () => api.posts.untag({ id: post.id }),
+        onSuccess: () => {
+          changePost(client, post.id, (cached) => ({
+            ...cached,
+            tagged: cached.tagged.filter(({ id }) => id !== me?.id),
+          }));
+          onDone();
+        },
+        meta: { failed: "You’re still tagged." },
+      });
+    });
+}
+
 export function useReportPost() {
   const send = useSend();
   return (postId: string, reason: ReportReason, onDone: () => void) =>
