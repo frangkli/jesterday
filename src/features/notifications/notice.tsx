@@ -101,17 +101,21 @@ function Frame({ notice, label, children, className }: FrameProps) {
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
   const isNew = useIsNew(box, notice);
-  const { post, people } = notice;
+  const { person: me } = useMe();
+  const { post, people, total } = notice;
   const [first] = people;
 
   // The row opens its post by itself. This is for followers, who bring none.
   const onClick = ({ target }: MouseEvent) => {
-    if (post || !first || !(target instanceof Element) || target.closest("a, button")) return;
+    if (post || !first || !me || !(target instanceof Element) || target.closest("a, button"))
+      return;
     if (getSelection()?.toString()) return;
-    if (notice.total > 1) void router.navigate({ to: "/$handle/followers", params: { handle } });
-    else void router.navigate({ to: "/$handle", params: { handle: first.handle } });
+    void router.navigate(
+      total > 1
+        ? { to: "/$handle/followers", params: { handle: me.handle } }
+        : { to: "/$handle", params: { handle: first.handle } },
+    );
   };
-  const handle = useMe().person?.handle ?? "";
   return (
     <div ref={box} onClick={onClick}>
       <Row post={post ?? undefined} label={label} className={className}>

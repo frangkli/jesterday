@@ -2,7 +2,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-q
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 
 import { Pages } from "#/features/feed/feed.tsx";
 import { api } from "#/lib/api.ts";
@@ -60,6 +60,13 @@ interface Cropping {
   url: string;
 }
 
+/** The browser holds on to a picture until it is told that nobody shows it any more. */
+function useLetGo(url: string | undefined) {
+  useEffect(() => {
+    if (url) return () => URL.revokeObjectURL(url);
+  }, [url]);
+}
+
 const send = async (photo: PhotoChange) =>
   photo ? (await uploadPhoto(photo.file, photo.size)).id : photo;
 
@@ -73,6 +80,9 @@ function Editor({ handle, onDone }: { handle: string; onDone: () => void }) {
   const [cropping, setCropping] = useState<Cropping | null>(null);
   const change = (next: Partial<typeof fields>) => setFields((now) => ({ ...now, ...next }));
   const save = useSaveProfile(before, onDone);
+  useLetGo(avatar?.url);
+  useLetGo(banner?.url);
+  useLetGo(cropping?.url);
   const { problem } = useHandleCheck(fields.handle, before.handle);
 
   const isChanged =
