@@ -32,7 +32,7 @@ export interface Line {
  * The day is in UTC, because the server does not know where the reader is.
  */
 const sameNote = (until: string) => sql<boolean>`(
-  note.author_id = event.author_id AND note.kind = event.kind
+  note.author_id = event.author_id AND note.kind = event.kind AND note.kind <> 'reply'
   AND note.published_at <= ${until}::timestamptz AND note.deleted_at IS NOT NULL
   AND note.due_at >= date_trunc('day', event.due_at, 'UTC')
   AND note.due_at < date_trunc('day', event.due_at, 'UTC') + interval '24 hours'

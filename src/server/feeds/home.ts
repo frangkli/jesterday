@@ -50,7 +50,14 @@ const peopleFollowed = (viewer: string) => sql`
   SELECT followed_id AS id FROM follows WHERE follower_id = ${viewer}
   UNION ALL SELECT ${viewer}`;
 
-/** For a feed of chosen people: what each of them did last, merged, the newest first. */
+/** How many of the latest posts to look through before asking for those of each person. */
+const NEAR = 2000;
+
+/**
+ * For a feed of chosen people, the newest first. Usually enough of it is among the latest posts of
+ * everyone, which is one quick read. Further back it merges what each person did last, so that
+ * someone who follows few people, or quiet ones, does not wait for a search through everything.
+ */
 const byTime =
   (people: RawBuilder<unknown>, since = "-infinity"): Source =>
   async (db, reader, { asOf, after }, limit) => {
@@ -61,14 +68,27 @@ const byTime =
       const { rows } = await sql<Line & { kept: boolean }>`
         WITH author AS MATERIALIZED (
           SELECT id FROM (${people}) person WHERE ${isWelcome(reader.viewer, "person.id")}
-        ), latest AS MATERIALIZED (
+        ), everyone AS MATERIALIZED (
+          SELECT id, published_at, author_id FROM posts
+          WHERE published_at <= ${asOf} AND published_at > ${since} AND kind <> 'reply'
+            AND ${place ? sql`(published_at, id) < (${place.rank}, ${place.id})` : sql`true`}
+          ORDER BY published_at DESC, id DESC LIMIT ${NEAR}
+        ), near AS MATERIALIZED (
+          SELECT id, published_at FROM everyone WHERE author_id IN (SELECT id FROM author)
+          ORDER BY published_at DESC, id DESC LIMIT ${batch}
+        ), far AS MATERIALIZED (
           SELECT one.* FROM author CROSS JOIN LATERAL (
             SELECT id, published_at FROM posts
-            WHERE author_id = author.id AND kind <> 'reply'
-              AND published_at <= ${asOf} AND published_at > ${since}
-              AND ${place ? sql`(published_at, id) < (${place.rank}, ${place.id})` : sql`true`}
+            WHERE author_id = author.id AND published_at > ${since} AND kind <> 'reply'
+              AND (published_at, id) < (
+                SELECT published_at, id FROM everyone ORDER BY published_at, id LIMIT 1
+              )
             ORDER BY published_at DESC, id DESC LIMIT ${batch}
           ) one
+          WHERE (SELECT count(*) FROM near) < ${batch}
+            AND (SELECT count(*) FROM everyone) = ${NEAR}
+        ), latest AS MATERIALIZED (
+          SELECT * FROM (TABLE near UNION ALL TABLE far) one
           ORDER BY published_at DESC, id DESC LIMIT ${batch}
         )
         SELECT ${lineColumns(asOf)}, ${exact("event.publishedAt")} AS rank,

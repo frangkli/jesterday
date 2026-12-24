@@ -9,7 +9,7 @@ import { type Line, lineColumns, lineTables, toRows } from "./lines.ts";
 
 const PAGE = 20;
 /** "Top" looks at this many, the latest that match. A common word matches far more. */
-const POOL = 2000;
+const POOL = 1000;
 const TRENDS = 10;
 
 interface Term {
@@ -80,25 +80,33 @@ export async function searchPosts(
     return { rows: [], next: null, asOf };
 
   const after = readCursor(cursor);
+  // A tag keeps its posts in the order of time, so a popular one is as quick as a rare one.
+  const tag = query.tags.find((term) => !term.without);
+  query.tags = query.tags.filter((term) => term !== tag);
+  const time = sql.ref(tag ? "tagged.publishedAt" : "event.publishedAt");
   const place =
     sort === "top"
       ? // `hot` is six hours later for each doubling, and a month has 120 times that.
-        sql`event.published_at + 120 * (event.hot - event.published_at AT TIME ZONE 'UTC')`
-      : sql`event.published_at`;
+        sql`${time} + 120 * (event.hot - event.published_at AT TIME ZONE 'UTC')`
+      : time;
   const { rows: lines } = await sql<Line>`
     WITH matching AS MATERIALIZED (
-      SELECT event.id, ${place} AS place FROM posts event
-      WHERE ${matches(query, viewer)}
+      SELECT event.id, ${place} AS place
+      FROM ${tag ? sql`hashtags tagged JOIN posts event ON event.id = tagged.post_id` : sql`posts event`}
+      WHERE ${tag ? sql`tagged.tag = ${tag.value}` : sql`true`} AND ${matches(query, viewer)}
         AND ${sort === "media" ? sql`event.has_media` : sql`true`}
-        AND ${after && sort !== "top" ? sql`(event.published_at, event.id) < (${after.at}, ${after.id})` : sql`true`}
-      ORDER BY event.published_at DESC, event.id DESC
+        AND ${after && sort !== "top" ? sql`(${time}, event.id) < (${after.at}, ${after.id})` : sql`true`}
+      ORDER BY ${time} DESC, event.id DESC
       LIMIT ${sort === "top" ? POOL : PAGE + 1}
+    ), page AS MATERIALIZED (
+      SELECT * FROM matching
+      WHERE ${after ? sql`(place, id) < (${after.at}, ${after.id})` : sql`true`}
+      ORDER BY place DESC, id DESC
+      LIMIT ${PAGE + 1}
     )
     SELECT ${lineColumns("infinity")}, ${exact("place")} AS rank
-    FROM matching JOIN (${lineTables}) ON event.id = matching.id
-    WHERE ${after ? sql`(place, event.id) < (${after.at}, ${after.id})` : sql`true`}
+    FROM page JOIN (${lineTables}) ON event.id = page.id
     ORDER BY place DESC, event.id DESC
-    LIMIT ${PAGE + 1}
   `.execute(db);
   const shown = lines.slice(0, PAGE);
   const last = shown.at(-1);
