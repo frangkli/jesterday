@@ -72,11 +72,11 @@ async function act(request: Request): Promise<Response> {
         .where(sql`lower(handle)`, "=", wish.handle.toLowerCase())
         .executeTakeFirst();
       return person
-        ? answer([...signOut, signInAs(person.id)])
+        ? answer([signInAs(person.id)])
         : refuse(404, "There is no sample person with that handle.");
     }
     case "newcomer":
-      return answer([...signOut, signInAsNewcomer()]);
+      return answer(signInAsNewcomer());
     case "sign-out":
       return answer(signOut);
     case "skip":
