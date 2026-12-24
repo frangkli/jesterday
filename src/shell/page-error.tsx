@@ -1,5 +1,5 @@
 import type { ErrorComponentProps, NotFoundRouteProps } from "@tanstack/react-router";
-import { useRouter } from "@tanstack/react-router";
+import { useParams, useRouter } from "@tanstack/react-router";
 
 import { FeedSkeleton } from "#/features/feed/feed.tsx";
 import type { Missing } from "#/lib/load.ts";
@@ -28,6 +28,19 @@ export function MissingPage({ why }: { why: Missing }) {
     <>
       <TitleHeader title={why === "missing" ? "Not found" : "Post"} back />
       <Empty title={title}>{words}</Empty>
+    </>
+  );
+}
+
+/** For the address of someone who isn't here, or goes by another name now. */
+export function MissingPerson() {
+  const { handle } = useParams({ strict: false });
+  return (
+    <>
+      <TitleHeader title="Not found" back />
+      <Empty title={`Nobody is called @${handle}`}>
+        They may have left or changed their handle, or the link may have a mistake in it.
+      </Empty>
     </>
   );
 }

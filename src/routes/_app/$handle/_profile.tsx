@@ -3,6 +3,7 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { ProfileHeader } from "#/features/people/profile-header.tsx";
 import { orNotFound, title } from "#/lib/load.ts";
 import { profileQuery } from "#/lib/queries.ts";
+import { MissingPerson } from "#/shell/page-error.tsx";
 
 /** What stays the same on every tab of someone's profile. */
 export const Route = createFileRoute("/_app/$handle/_profile")({
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/_app/$handle/_profile")({
     meta: [title(loaderData ? `${loaderData.name} (@${handle})` : "Not found")],
   }),
   component: Page,
+  notFoundComponent: MissingPerson,
 });
 
 function Page() {
