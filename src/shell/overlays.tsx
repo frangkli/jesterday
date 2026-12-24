@@ -1,5 +1,7 @@
+import { AltCard } from "#/features/feed/alt-card.tsx";
 import { PostMenus } from "#/features/feed/post-menus.tsx";
 import { HoverCardHost } from "#/features/people/hover-card.tsx";
+import { AskHost } from "#/ui/dialog.tsx";
 import { Toaster } from "#/ui/toaster.tsx";
 import { TooltipHost } from "#/ui/tooltip-host.tsx";
 
@@ -14,6 +16,8 @@ export default function Overlays() {
   return (
     <>
       <PostMenus />
+      <AltCard />
+      <AskHost />
       <AccountMenu />
       <HoverCardHost />
       <TooltipHost />

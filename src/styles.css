@@ -431,6 +431,14 @@
   }
 
   /*
+   * A reply opened by its address starts at itself, with the conversation above it out of sight. The
+   * browser does this before it draws anything. One that can't starts at the top.
+   */
+  .start-here {
+    scroll-initial-target: nearest;
+  }
+
+  /*
    * A post in a list, picked out by the keyboard. It is filled instead of framed, and the lines
    * above and below it step back, so it reads as one row and not as a box around one.
    */
@@ -467,6 +475,33 @@
     border-radius: inherit;
     box-shadow: inset 0 0 0 1px var(--photo-edge);
     pointer-events: none;
+  }
+
+  /* Where a video is. The line fills up, and the knob comes when someone reaches for it. */
+  .progress {
+    appearance: none;
+    height: 20px;
+    background: linear-gradient(
+        to right,
+        #ffffff var(--done, 0%),
+        rgb(255 255 255 / 0.35) var(--done, 0%)
+      )
+      center / 100% 3px no-repeat;
+    border-radius: 3px;
+  }
+  .progress::-webkit-slider-thumb {
+    appearance: none;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #ffffff;
+  }
+  .progress::-moz-range-thumb {
+    width: 11px;
+    height: 11px;
+    border: 0;
+    border-radius: 50%;
+    background: #ffffff;
   }
 
   .skeleton {
