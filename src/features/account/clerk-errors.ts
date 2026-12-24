@@ -34,8 +34,11 @@ export function explainClerk(error: Error): string {
   return first ? explainApiError(first) : "That didn’t go through. Check your connection.";
 }
 
+const hasCode = (error: Error | null, ...codes: string[]) =>
+  error !== null && isClerkAPIResponseError(error) && codes.includes(error.errors[0]?.code ?? "");
+
 /** The address was right, and nobody has an account with it yet. */
-export const isNewPerson = (error: Error | null) =>
-  error !== null &&
-  isClerkAPIResponseError(error) &&
-  error.errors[0]?.code === "sign_up_if_missing_transfer";
+export const isNewPerson = (error: Error | null) => hasCode(error, "sign_up_if_missing_transfer");
+/** In another tab, for example. */
+export const isAlreadyIn = (error: Error | null) =>
+  hasCode(error, "session_exists", "identifier_already_signed_in");

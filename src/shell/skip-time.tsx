@@ -65,6 +65,7 @@ function Skipping({ days }: { days: number }) {
       return skipped;
     },
   });
+  // Once. While developing, React does everything twice to find mistakes.
   const started = useRef(false);
   const start = (element: HTMLElement | null) => {
     if (!element || started.current) return;

@@ -53,7 +53,7 @@ export function Welcome({ arrivals }: { arrivals: Arrival[] }) {
         <Wordmark className="h-[26px] w-auto" />
         <Link
           to="/sign-in"
-          className="press hit flex h-9 items-center rounded-lg bg-solid px-3.5 text-14 font-medium text-on-solid shadow-solid select-none hover:bg-solid-hover"
+          className="press hit flex h-9 items-center rounded-lg bg-solid px-3.5 text-14 font-medium text-on-solid shadow-solid select-none hover:bg-solid-hover max-tablet:h-10"
         >
           Sign in
         </Link>
@@ -65,7 +65,7 @@ export function Welcome({ arrivals }: { arrivals: Arrival[] }) {
         <span>Written</span>
         <span className="col-start-3 text-right max-tablet:col-start-2">Read</span>
       </div>
-      <ul className="pb-16">
+      <ul>
         <li>
           <YourLine />
         </li>
@@ -75,6 +75,12 @@ export function Welcome({ arrivals }: { arrivals: Arrival[] }) {
           </li>
         ))}
       </ul>
+      <Link
+        to="/about"
+        className="hit my-10 self-start rounded-[3px] text-14 text-ink-3 transition-colors duration-140 hover:text-ink"
+      >
+        How it works
+      </Link>
     </main>
   );
 }
@@ -181,7 +187,7 @@ function YourLine() {
             className="col-start-1 row-start-1 w-full min-w-0 resize-none overflow-hidden bg-transparent wrap-anywhere outline-none"
           />
         </div>
-        <div className="mt-1 flex h-9 items-center gap-4 text-14/4.5 text-ink-3">
+        <div className="mt-1 flex h-9 items-center gap-4 text-14/4.5 text-ink-3 max-tablet:mt-1.5 max-tablet:h-11">
           <p id="your-line" className="text-pretty">
             {hasWords
               ? "Nobody can see it until then, and you can’t change it."
@@ -193,7 +199,7 @@ function YourLine() {
             transition={quick}
             className={cn("ml-auto", !hasWords && "invisible")}
           >
-            <Button type="submit" variant="solid">
+            <Button type="submit" variant="solid" className="max-tablet:h-11">
               Post
             </Button>
           </m.span>

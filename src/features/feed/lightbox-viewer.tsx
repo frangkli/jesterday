@@ -78,7 +78,14 @@ export interface ViewerProps extends Omit<StageProps, "showing"> {
 export function Viewer({ showing, onGone, ...stage }: ViewerProps) {
   return (
     <LazyMotion features={domMax} strict>
-      <Dialog.Root open={showing !== null} onOpenChange={(isOpen) => !isOpen && stage.onClose()}>
+      <Dialog.Root
+        open={showing !== null}
+        onOpenChange={(_, { reason, event }) => {
+          // Escape in the reply box only leaves the box.
+          const isInBox = event.target instanceof HTMLTextAreaElement;
+          if (reason !== "escape-key" || !isInBox) stage.onClose();
+        }}
+      >
         <AnimatePresence custom={stage.returnTo} onExitComplete={onGone}>
           {showing && (
             <Dialog.Portal keepMounted key="viewer">
@@ -268,6 +275,7 @@ function Stage({ showing, returnTo, onStep, onClose, onReturnFocus }: StageProps
         {isWide && (
           <m.aside
             aria-label="The post"
+            data-narrow
             initial={isStill ? { opacity: 0 } : { opacity: 0, x: 32 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, transition: { duration: 0.12 } }}

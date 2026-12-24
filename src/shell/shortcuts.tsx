@@ -13,7 +13,7 @@ import { useCompose } from "#/state/compose.tsx";
 const OPEN = "[role=dialog]:not([data-toast]), [role=alertdialog], [role=menu]";
 /** How long G waits for the key after it. */
 const CHORD_MS = 1_200;
-/** Not 0, which is when the page was opened. */
+/** Time starts at 0 when the page does, and the first second is no chord either. */
 const NEVER = Number.NEGATIVE_INFINITY;
 
 function isTyping(target: EventTarget | null) {

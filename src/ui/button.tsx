@@ -58,3 +58,12 @@ export function IconButton({ label, className, ...props }: IconButtonProps) {
     />
   );
 }
+
+/** A few words that do something, in a line of text or below a form. */
+export const TextButton = (props: Omit<ComponentProps<"button">, "type" | "className">) => (
+  <button
+    {...props}
+    type="button"
+    className="hit rounded-[3px] font-medium text-ink-2 transition-colors duration-140 hover:text-ink"
+  />
+);
