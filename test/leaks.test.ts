@@ -119,6 +119,7 @@ const reads = (api: Api, ids: string[]): Record<string, (() => Promise<unknown>)
     ),
     "search.people": ["ann", "quokka"].map((q) => () => api.search.people({ q })),
     "search.trends": [() => api.search.trends()],
+    "search.tags": ["qu", "quokkaday"].map((q) => () => api.search.tags({ q })),
     "notifications.list": (["all", "mentions"] as const).map(
       (tab) => () => api.notifications.list({ tab }),
     ),
@@ -307,6 +308,7 @@ test(
       "people.feed",
       "search.posts",
       "search.trends",
+      "search.tags",
     ];
     expect(out).toEqual({
       eve: everywhere,

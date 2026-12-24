@@ -46,6 +46,10 @@ export const savedQuery = orpc.posts.saved.infiniteOptions({
 });
 
 export const scheduledQuery = orpc.scheduled.list.queryOptions();
+export const draftsQuery = orpc.drafts.list.queryOptions();
+/** The preview of a page, while someone writes. */
+export const linkQuery = (url: string) =>
+  orpc.media.link.queryOptions({ input: { url }, staleTime: Number.POSITIVE_INFINITY });
 
 export const profileQuery = (handle: string) => orpc.people.get.queryOptions({ input: { handle } });
 

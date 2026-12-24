@@ -14,6 +14,7 @@ const PAGE = 20;
 /** "Top" looks at this many, the latest that match. A common word matches far more. */
 const POOL = 1000;
 const TRENDS = 10;
+const FOUND = 8;
 
 interface Term {
   value: string;
@@ -157,6 +158,22 @@ export async function searchPosts(
     next: lines.length > PAGE && last ? writeCursor({ at: last.rank, id: last.id }) : null,
     asOf,
   };
+}
+
+/** For `#` while writing. */
+export async function findTags(db: Database, viewer: Viewer, typed: string): Promise<Trend[]> {
+  const start = oneLine(typed).replace(/^#/, "").toLowerCase();
+  if (!start) return [];
+  const { rows } = await sql<Trend>`
+    SELECT mode() WITHIN GROUP (ORDER BY shown_as) AS tag, count(*)::int AS posts
+    FROM hashtags
+    WHERE tag LIKE ${`${start.replaceAll(/[\\%_]/g, "\\$&")}%`}
+      AND ${notBlocked(viewer, "hashtags.authorId")}
+    GROUP BY hashtags.tag
+    ORDER BY count(*) DESC, max(published_at) DESC, hashtags.tag
+    LIMIT ${FOUND}
+  `.execute(db);
+  return rows;
 }
 
 /** The tags used by the most different people this week. */

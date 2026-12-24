@@ -1,3 +1,6 @@
+import { ComposerDialog } from "#/features/composer/composer-dialog.tsx";
+import { DraftsDialog } from "#/features/composer/drafts-dialog.tsx";
+import { draftsAlone } from "#/features/composer/open-drafts.ts";
 import { AltCard } from "#/features/feed/alt-card.tsx";
 import { PostMenus } from "#/features/feed/post-menus.tsx";
 import { ListDialogs } from "#/features/lists/list-dialogs.tsx";
@@ -30,6 +33,8 @@ export default function Overlays() {
       <HoverCardHost />
       <TooltipHost />
       <ShortcutsDialog />
+      <ComposerDialog />
+      <DraftsDialog handle={draftsAlone} />
       <Toaster />
     </>
   );

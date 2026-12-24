@@ -164,7 +164,7 @@ export function useVote() {
     );
 }
 
-const refreshScheduled = (client: QueryClient) =>
+export const refreshScheduled = (client: QueryClient) =>
   Promise.all([refreshMe(client), client.invalidateQueries({ queryKey: scheduledQuery.queryKey })]);
 
 /** Schedules a repost. `onDone` runs once it is certain, for the words that say so. */

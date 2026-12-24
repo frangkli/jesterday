@@ -654,6 +654,10 @@ export const contract = {
       .input(z.object({ q: z.string().check(z.maxLength(200)), cursor: Cursor }))
       .output(page(PersonCard)),
     trends: get("/trends").output(z.array(Trend)),
+    /** For `#` while writing: tags that start like that, the most used first, at most eight. */
+    tags: get("/find-tags")
+      .input(z.object({ q: z.string().check(z.maxLength(50)) }))
+      .output(z.array(Trend)),
   },
 
   notifications: {

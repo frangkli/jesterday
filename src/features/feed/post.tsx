@@ -270,7 +270,7 @@ export function MediaWords({ part }: { part: Part | undefined }) {
   return { image: "Photo", gif: "GIF", video: "Video" }[first.kind];
 }
 
-function LinkCard({ link }: { link: Card }) {
+export function LinkCard({ link }: { link: Card }) {
   const { url, site, title, description, image } = link;
   return (
     <a
