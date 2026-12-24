@@ -5,7 +5,14 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
-import type { Counts, PlainPost, Post, ReplyPolicy, ReportReason } from "#/shared/contract.ts";
+import type {
+  Counts,
+  Media,
+  PlainPost,
+  Post,
+  ReplyPolicy,
+  ReportReason,
+} from "#/shared/contract.ts";
 import { newId } from "#/shared/id.ts";
 
 import { api, orpc } from "./api.ts";
@@ -93,6 +100,12 @@ export function usePendingRow(row: ShownRow, isSelective: boolean): ShownRow {
 
 export const useIsDeleting = (postId: string) =>
   usePendingChanges<Change>(keyOf(postId)).some(({ kind }) => kind === "delete");
+
+/** The same for a repost of yours that is being taken back. */
+export const useIsUnreposting = (postId: string) =>
+  usePendingChanges<Change>(keyOf(postId)).some(
+    (change) => change.kind === "repost" && change.repost === null,
+  );
 
 /** Likes a post, or takes it back. Quick taps reach the server in order. */
 export function useLike() {
@@ -349,7 +362,9 @@ export function useReportPost() {
 export interface PendingReply {
   id: string;
   text: string;
-  media: { id: string; alt: string }[];
+  media: Media[];
+  /** Its writer closed the preview of the link in it. */
+  noLink: boolean;
 }
 
 type Replies = InfiniteData<Awaited<ReturnType<typeof api.posts.replies>>>;
@@ -368,23 +383,23 @@ function addReply(client: QueryClient, parentId: string, post: Post) {
   });
 }
 
-/** `onError` gets the reply back, so nothing written is lost. */
+/** What was written is lost here, so `onError` has to bring it back. */
 export function useReply() {
   const send = useSend();
-  return (
-    post: PlainPost,
-    { text, media }: Pick<PendingReply, "text" | "media">,
-    onError: () => void,
-  ) =>
+  return (post: PlainPost, reply: PendingReply, onError: (error: Error) => void) =>
     send((change, client) => {
-      const reply = { id: newId(), text, media };
       const replies = post.counts.replies + 1;
       change(
         { kind: "reply", reply, replies },
         {
           mutationKey: keyOf(post.id),
           scope: { id: `reply ${post.id}` },
-          mutationFn: () => api.posts.reply({ postId: post.id, ...reply }),
+          mutationFn: () =>
+            api.posts.reply({
+              ...reply,
+              postId: post.id,
+              media: reply.media.map(({ id, alt }) => ({ id, alt })),
+            }),
           onSuccess: (saved) => {
             addReply(client, post.id, saved);
             // A live event may have counted it already.
@@ -394,7 +409,6 @@ export function useReply() {
             }));
           },
           onError,
-          meta: { failed: "Your reply didn’t go out." },
         },
       );
     });
@@ -421,7 +435,7 @@ export function usePendingReplies(post: PlainPost): Post[] {
         id: change.reply.id,
         author,
         kind: "reply",
-        parts: [{ text: change.reply.text, media: [], poll: null, link: null }],
+        parts: [{ text: change.reply.text, media: change.reply.media, poll: null, link: null }],
         partCount: 1,
         writtenAt: now,
         dueAt: now,

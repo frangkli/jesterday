@@ -49,18 +49,42 @@ function onTheWall(date: Date, timeZone: string) {
   return new Date(Date.UTC(year, month - 1, day, hour, minute));
 }
 
+/** The other way. What a clock there says at that moment in UTC tells how far apart the two are. */
+const fromTheWall = (wall: Date, timeZone: string) =>
+  new Date(2 * wall.getTime() - onTheWall(wall, timeZone).getTime());
+
 /**
- * A month from now where the reader is. `defaultDue` only knows the zone of the machine it runs on,
+ * Months from now where the reader is. `defaultDue` only knows the zone of the machine it runs on,
  * and while the first HTML is written that is the server's.
  */
-export function monthFromNow({ now, timeZone }: Clock) {
+export function monthsFromNow({ now, timeZone }: Clock, months: number) {
   const wall = onTheWall(now, timeZone);
-  const [year, month] = [wall.getUTCFullYear(), wall.getUTCMonth() + 1];
+  const [year, month, day] = [
+    wall.getUTCFullYear(),
+    wall.getUTCMonth() + months,
+    wall.getUTCDate(),
+  ];
   const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   wall.setUTCDate(1);
-  wall.setUTCMonth(month, Math.min(onTheWall(now, timeZone).getUTCDate(), lastDay));
-  // What a clock there says at that moment in UTC tells how far apart the two are.
-  return new Date(2 * wall.getTime() - onTheWall(wall, timeZone).getTime());
+  wall.setUTCMonth(month, Math.min(day, lastDay));
+  return fromTheWall(wall, timeZone);
+}
+export const monthFromNow = (clock: Clock) => monthsFromNow(clock, 1);
+
+/** When the next months start, where the reader is, and what they are called. */
+export function nextMonths({ now, timeZone }: Clock, count: number) {
+  const wall = onTheWall(now, timeZone);
+  return Array.from({ length: count }, (_, index) => {
+    const start = new Date(Date.UTC(wall.getUTCFullYear(), wall.getUTCMonth() + index + 1, 1));
+    const isJanuary = start.getUTCMonth() === 0;
+    const name = MONTHS[start.getUTCMonth()]?.slice(0, 3) ?? "";
+    return {
+      start: fromTheWall(start, timeZone),
+      name: isJanuary ? String(start.getUTCFullYear()) : name,
+      isJanuary,
+      startsQuarter: start.getUTCMonth() % 3 === 0,
+    };
+  });
 }
 
 /** Calendar days from now, where the reader is. */
