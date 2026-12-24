@@ -84,9 +84,10 @@ async function pageOfReplies(
   const reader = await loadReader(db, viewer);
   const from = readCursor(cursor);
   const [, rankBefore, idBefore] = /^(\d+):(.{16})$/.exec(from?.id ?? "") ?? [];
-  const likes = sql`(
-    SELECT count(*) FROM likes WHERE post_id = posts.id AND created_at <= clock.as_of
-  )`;
+  // Taking off the few that came after is much faster than counting all that came before.
+  const likes = sql`(posts.likes - (
+    SELECT count(*) FROM likes WHERE post_id = posts.id AND created_at > clock.as_of
+  ))`;
   const time = sql`extract(epoch FROM published_at)`;
   const rank = {
     // The author, people you follow and you come first. After that newer is better, and each time
@@ -94,7 +95,7 @@ async function pageOfReplies(
     relevant: sql`(
       CASE WHEN author_id IN (${authorId}, ${viewer ?? ""}) OR EXISTS (
         SELECT FROM follows WHERE follower_id = ${viewer ?? ""} AND followed_id = posts.author_id
-      ) THEN 1e10 ELSE 0 END + ${time} + 6 * 3600 * log(2, 1 + ${likes})
+      ) THEN 1e10 ELSE 0 END + ${time} + 6 * 3600 * ln((1 + ${likes})::float8) / ln(2::float8)
     )::bigint`,
     recent: sql`(${time} * 1e6)::bigint`,
     likes,
