@@ -11,16 +11,16 @@ export function complaintsOf(page: Page) {
   const complaints: string[] = [];
   page.on("pageerror", (error) => complaints.push(String(error)));
   page.on("console", (message) => {
-    if (message.type() === "error" || message.type() === "warning") complaints.push(message.text());
+    if (["error", "warning"].includes(message.type())) complaints.push(message.text());
   });
   return complaints;
 }
 
-/** The posts someone can see right now, from the top. */
-export const postsOf = (page: Page) => page.locator("main article[data-post]");
+/** Opens a page and waits until it answers to clicks, menus and dialogs included. */
+export async function open(page: Page, address: string) {
+  await page.goto(address);
+  // The toaster is the last thing to arrive.
+  await expect(page.getByRole("region", { name: "Notifications" })).toBeAttached();
+}
 
-/** Waits until React has taken over, so a click is not lost. */
-export const isAlive = (page: Page) =>
-  expect(
-    page.locator("[data-toast-viewport], [aria-label=Notifications][role=region]"),
-  ).toHaveCount(1);
+export const postsOf = (page: Page) => page.getByRole("main").locator("article[data-post]");

@@ -1,10 +1,12 @@
 import { type QueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Link, useLocation, useParams } from "@tanstack/react-router";
+import { Link, notFound, useLocation, useParams } from "@tanstack/react-router";
 
 import { PeopleList } from "#/features/people/people-list.tsx";
+import { isGone } from "#/lib/cache.ts";
 import { load } from "#/lib/load.ts";
 import { useMe } from "#/lib/me.ts";
 import { postPeopleQuery, postQuery } from "#/lib/queries.ts";
+import type { Me } from "#/shared/contract.ts";
 import { TitleHeader } from "#/shell/page-header.tsx";
 import { Empty } from "#/ui/empty.tsx";
 import { Tabs } from "#/ui/tabs.tsx";
@@ -21,7 +23,7 @@ export function ActivityHeader({ id }: { id: string }) {
   const { person: me } = useMe();
   const { pathname } = useLocation();
   const current = TABS.find(({ value }) => pathname.endsWith(`/${value}`)) ?? TABS[0];
-  const isMine = data.post.author.id === me?.id;
+  const isMine = !isGone(data.post) && data.post.author.id === me?.id;
   return (
     <>
       <TitleHeader title="Quotes and reposts" back />
@@ -48,14 +50,16 @@ const EMPTY = {
 } as const;
 
 interface LoaderArgs {
-  context: { queryClient: QueryClient };
-  params: { postId: string };
+  context: { queryClient: QueryClient; me: Me };
+  params: { handle: string; postId: string };
 }
 
 /** Who reposted or liked a post. */
 export const postPeople = (what: "reposts" | "likes") => ({
-  loader: ({ context: { queryClient }, params: { postId } }: LoaderArgs) =>
-    load(queryClient.ensureInfiniteQueryData(postPeopleQuery(postId, what))),
+  loader: async ({ context: { queryClient, me }, params: { handle, postId } }: LoaderArgs) => {
+    if (what === "likes" && me.person?.handle !== handle) throw notFound();
+    await load(queryClient.ensureInfiniteQueryData(postPeopleQuery(postId, what)));
+  },
   component: function PostPeople() {
     const { postId } = useParams({ from: "/_app/$handle/post/$postId" });
     const [title, words] = EMPTY[what];

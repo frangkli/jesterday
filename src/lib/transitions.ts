@@ -13,6 +13,10 @@ const postOf = ({ fromLocation, toLocation }: Move) =>
     .map((location) => /^\/[^/]+\/post\/([^/]+)$/.exec(location?.pathname ?? "")?.[1])
     .find(Boolean);
 
+/** Opening a dialog or a photo changes the address, but it is still the same page. */
+const isSamePage = ({ fromLocation, toLocation }: Move) =>
+  fromLocation !== undefined && pageKey(fromLocation) === pageKey(toLocation);
+
 const cards = () => document.querySelectorAll<HTMLElement>("[data-post]");
 
 const isOnScreen = (card: HTMLElement) => {
@@ -35,9 +39,8 @@ let swiped = false;
 /** For the router's defaultViewTransition. `false` means no animation. */
 export function transitionTypes(move: Move) {
   const postId = postOf(move);
-  const samePage = move.fromLocation && pageKey(move.fromLocation) === pageKey(move.toLocation);
   const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const skip = swiped || samePage || isStill || !postId;
+  const skip = swiped || isSamePage(move) || isStill || !postId;
   swiped = false;
   if (skip) return false;
   nameCard(postId);
@@ -50,6 +53,9 @@ export function watchTransitions(router: AnyRouter) {
     swiped = event.hasUAVisualTransition;
   };
   addEventListener("popstate", onPop, { capture: true });
-  // After the page has scrolled back to where it was, which another listener does first.
-  router.subscribe("onRendered", (move) => nameCard(postOf(move)));
+  // After the page has scrolled back to where it was, which another listener does first. Not on the
+  // first page: React may still be going over what the server wrote.
+  router.subscribe("onRendered", (move) => {
+    if (!isSamePage(move)) nameCard(postOf(move));
+  });
 }

@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import {
+  CatchBoundary,
   createRootRouteWithContext,
   HeadContent,
   Outlet,
@@ -78,6 +79,8 @@ function Document({ children }: { children: ReactNode }) {
   );
 }
 
+const Nothing = () => null;
+
 function Root() {
   const clock = Route.useLoaderData();
   const isAlive = useHydrated();
@@ -95,9 +98,12 @@ function Root() {
               </div>
               <TabTitle />
               {isAlive && (
-                <Suspense>
-                  <Overlays />
-                </Suspense>
+                // The page can be read without them, so they never take it down.
+                <CatchBoundary getResetKey={() => "overlays"} errorComponent={Nothing}>
+                  <Suspense>
+                    <Overlays />
+                  </Suspense>
+                </CatchBoundary>
               )}
             </LightboxProvider>
           </ComposeProvider>
