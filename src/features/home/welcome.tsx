@@ -6,6 +6,7 @@ import { postLink } from "#/features/feed/row.tsx";
 import { cn } from "#/lib/cn.ts";
 import { type Clock, formatDay, monthFromNow } from "#/lib/dates.ts";
 import { quick } from "#/lib/motion.ts";
+import { useTypedEarly } from "#/lib/typed-early.ts";
 import { isBlank, MAX_WEIGHT } from "#/shared/text.ts";
 import { useClock } from "#/state/clock.ts";
 import { Button } from "#/ui/button.tsx";
@@ -130,6 +131,7 @@ function YourLine() {
   const hasWords = !isBlank(words);
   const { days, first } = passing(clock.now, monthFromNow(clock), clock);
 
+  useTypedEarly(field, setTyped);
   useEffect(() => {
     // On a phone this would open the keyboard over everything else.
     if (matchMedia("(hover: hover)").matches) field.current?.focus({ preventScroll: true });

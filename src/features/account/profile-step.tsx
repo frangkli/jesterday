@@ -5,6 +5,7 @@ import { api } from "#/lib/api.ts";
 import { cn } from "#/lib/cn.ts";
 import { meQuery } from "#/lib/me.ts";
 import { explain } from "#/lib/query-client.ts";
+import { useTypedEarly } from "#/lib/typed-early.ts";
 import type { PersonCard } from "#/shared/contract.ts";
 import { LIMITS } from "#/shared/limits.ts";
 import { Avatar } from "#/ui/avatar.tsx";
@@ -28,6 +29,8 @@ export function ProfileStep({ person, onDone }: { person: PersonCard; onDone: ()
   const picker = useRef<HTMLInputElement>(null);
   // Without a name to go by, the profile was made with the handle.
   const [name, setName] = useState(person.name === person.handle ? "" : person.name);
+  const nameField = useRef<HTMLInputElement>(null);
+  useTypedEarly(nameField, setName);
   const [chosen, setChosen] = useState<Chosen>();
   const upload = useMutation({ mutationFn: uploadAvatar });
   const send = (file: File) => {
@@ -103,8 +106,8 @@ export function ProfileStep({ person, onDone }: { person: PersonCard; onDone: ()
       <label className="mt-6 block text-13 text-ink-2">
         Name
         <input
+          ref={nameField}
           value={name}
-          name="name"
           dir="auto"
           autoComplete="name"
           enterKeyHint="next"

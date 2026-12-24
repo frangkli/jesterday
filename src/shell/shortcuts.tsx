@@ -61,7 +61,7 @@ export function useShortcuts() {
   const replyTo = useReplyTo();
   const { person: me } = useMe();
   /** When G was pressed. The next key says where to go. */
-  const chordAt = useRef(0);
+  const chordAt = useRef(Number.NEGATIVE_INFINITY);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -110,7 +110,7 @@ export function useShortcuts() {
         }),
       };
       const isChord = event.timeStamp - chordAt.current < CHORD_MS;
-      chordAt.current = 0;
+      chordAt.current = Number.NEGATIVE_INFINITY;
       const action = (isChord ? places : actions)[event.key];
       if (!action) return;
       event.preventDefault();
