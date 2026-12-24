@@ -36,7 +36,8 @@ type Sort = "relevant" | "recent" | "likes";
 const texts = async (viewer: string | null, sort?: Sort) =>
   (await world.as(viewer).posts.replies({ id: root, sort })).items.map(
     ({ post, below, more }) =>
-      [post, ...below].map(({ parts }) => parts[0]!.text).join(" > ") + (more ? ` +${more}` : ""),
+      [post, ...below].map((one) => ("gone" in one ? one.gone : one.parts[0]!.text)).join(" > ") +
+      (more ? ` +${more}` : ""),
   );
 
 describe("above a reply", () => {

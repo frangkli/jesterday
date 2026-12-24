@@ -166,7 +166,7 @@ test("pages show each group once and whole, even on a very busy day", async () =
   const seen: Notification[] = [];
   let cursor: string | null | undefined;
   do {
-    const page = await listNotifications(db, "me", "all", cursor ?? undefined);
+    const page = await listNotifications(db, "me", "all", { cursor: cursor ?? undefined });
     seen.push(...page.items);
     cursor = page.next;
   } while (cursor);

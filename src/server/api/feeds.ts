@@ -4,7 +4,10 @@ import { open } from "./base.ts";
 
 export const feeds = {
   list: open.feeds.list.handler(({ context, input }) =>
-    loadHomeFeed(db(), context.viewer, input.name, input.cursor),
+    loadHomeFeed(db(), context.viewer, input.name, {
+      cursor: input.cursor,
+      timeZone: context.timeZone,
+    }),
   ),
   fresh: open.feeds.fresh.handler(({ context, input }) =>
     countFresh(db(), context.viewer, input.name, new Date(input.since)),

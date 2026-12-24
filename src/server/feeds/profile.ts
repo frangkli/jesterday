@@ -7,8 +7,9 @@ import { forbidden } from "../errors.ts";
 import { exact, readCursor, writeCursor } from "../page.ts";
 import { areApart } from "../people/profile.ts";
 import { notBlocked, type Viewer } from "../people/read.ts";
-import { isGone, loadPost } from "../posts/read.ts";
+import { isGone, loadPosts } from "../posts/read.ts";
 import { isNewestNote, type Line, lineColumns, lineTables, toRows } from "./lines.ts";
+import type { Reader } from "./rules.ts";
 
 const PAGE = 20;
 
@@ -21,9 +22,8 @@ interface Lines {
   time?: string;
 }
 
-const isNote = sql`event.deleted_at IS NOT NULL AND ${isNewestNote("infinity")}`;
-
-function linesOf(viewer: Viewer, id: string, tab: ProfileTab): Lines {
+function linesOf({ viewer, timeZone }: Reader, id: string, tab: ProfileTab): Lines {
+  const isNote = sql`event.deleted_at IS NOT NULL AND ${isNewestNote("infinity", timeZone)}`;
   const own = (kinds: string) =>
     sql`event.author_id = ${id} AND event.published_at IS NOT NULL AND event.kind ${sql.raw(kinds)}`;
   const isPinned = sql`event.id = (SELECT pinned_post_id FROM users WHERE id = ${id})`;
@@ -62,17 +62,18 @@ export async function loadProfileFeed(
   viewer: Viewer,
   id: string,
   tab: ProfileTab,
-  cursor?: string,
+  { cursor, timeZone = "UTC" }: { cursor?: string | undefined; timeZone?: string } = {},
 ): Promise<FeedPage> {
   if (tab === "likes" && viewer !== id) throw forbidden("Only they can see what they liked.");
   const asOf = new Date().toISOString();
   if (await areApart(db, viewer, id)) return { rows: [], next: null, asOf };
 
+  const reader: Reader = { viewer, mutedWords: null, timeZone };
   const after = readCursor(cursor);
-  const { from = lineTables, where, time = "event.published_at" } = linesOf(viewer, id, tab);
+  const { from = lineTables, where, time = "event.published_at" } = linesOf(reader, id, tab);
   const at = sql.ref(time);
   const { rows: lines } = await sql<Line>`
-    SELECT ${lineColumns("infinity")}, ${exact(time)} AS rank
+    SELECT ${lineColumns("infinity", timeZone)}, ${exact(time)} AS rank
     FROM ${from}
     WHERE ${where} AND ${after ? sql`(${at}, event.id) < (${after.at}, ${after.id})` : sql`true`}
     ORDER BY ${at} DESC, event.id DESC
@@ -80,10 +81,9 @@ export async function loadProfileFeed(
   `.execute(db);
   const shown = lines.slice(0, PAGE);
   const last = shown.at(-1);
-  const reader = { viewer, mutedWords: null };
   const [pinned, rows] = await Promise.all([
     tab === "posts" && !after ? loadPinned(db, viewer, id) : [],
-    toRows(db, reader, shown, { withParents: tab === "replies" }),
+    toRows(db, reader, shown, { withParents: tab === "replies", isWhole: tab === "media" }),
   ]);
   return {
     rows: [...pinned, ...rows],
@@ -99,7 +99,7 @@ async function loadPinned(db: Database, viewer: Viewer, id: string): Promise<Fee
     .where("id", "=", id)
     .executeTakeFirstOrThrow();
   if (!pinnedPostId) return [];
-  const post = await loadPost(db, viewer, pinnedPostId);
+  const post = (await loadPosts(db, viewer, [pinnedPostId])).get(pinnedPostId)!;
   if (isGone(post)) return [];
   return [
     { kind: "post", key: post.id, post, repostedBy: null, pinned: true, parent: null, reply: null },

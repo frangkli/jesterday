@@ -5,6 +5,7 @@ import type { FeedRow } from "#/shared/contract.ts";
 import type { Database } from "../db.ts";
 import { loadPeople } from "../people/read.ts";
 import { isGone, loadPosts } from "../posts/read.ts";
+import { endOfDay, startOfDay } from "../zone.ts";
 import { isWanted, type Reader } from "./rules.ts";
 
 /** One place in a feed, before anything is loaded for it. */
@@ -22,35 +23,36 @@ export interface Line {
   /** How many notes share this one. */
   notes: number;
   dueAt: Date;
+  /** The day it was due, where the reader is. */
+  day: string;
   publishedAt: Date;
   /** The time the feed is ordered by, from `exact`. */
   rank: string;
 }
 
-/**
- * Deletions by one person of the same kind and due the same day, which share the row of the newest.
- * The day is in UTC, because the server does not know where the reader is.
- */
-const sameNote = (until: string) => sql<boolean>`(
+const due = sql.ref("event.dueAt");
+
+/** Deletions by one person of the same kind and due the same day, which share the row of the newest. */
+const sameNote = (until: string, timeZone: string) => sql<boolean>`(
   note.author_id = event.author_id AND note.kind = event.kind AND note.kind <> 'reply'
   AND note.published_at <= ${until}::timestamptz AND note.deleted_at IS NOT NULL
-  AND note.due_at >= date_trunc('day', event.due_at, 'UTC')
-  AND note.due_at < date_trunc('day', event.due_at, 'UTC') + interval '24 hours'
+  AND note.due_at >= ${startOfDay(due, timeZone)} AND note.due_at < ${endOfDay(due, timeZone)}
   AND (note.deleted_at >= note.published_at) = (event.deleted_at >= event.published_at)
 )`;
 
-export const isNewestNote = (until: string) => sql<boolean>`NOT EXISTS (
-  SELECT FROM posts note WHERE ${sameNote(until)}
+export const isNewestNote = (until: string, timeZone: string) => sql<boolean>`NOT EXISTS (
+  SELECT FROM posts note WHERE ${sameNote(until, timeZone)}
     AND (note.published_at, note.id) > (event.published_at, event.id)
 )`;
 
 /** The columns of a `Line`. Needs `posts event`, and `posts post` for the original of a repost. */
-export const lineColumns = (until: string) => sql`
+export const lineColumns = (until: string, timeZone: string) => sql`
   event.id, event.author_id, event.kind, post.id AS post_id, event.parent_id, event.due_at, event.published_at,
+  to_char(event.due_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS day,
   event.deleted_at IS NOT NULL AS deleted,
   coalesce(event.deleted_at >= event.published_at, false) AS was_live,
   CASE WHEN event.deleted_at IS NULL THEN 0
-    ELSE (SELECT count(*)::int FROM posts note WHERE ${sameNote(until)}) END AS notes`;
+    ELSE (SELECT count(*)::int FROM posts note WHERE ${sameNote(until, timeZone)}) END AS notes`;
 
 export const lineTables = sql`
   posts event JOIN posts post ON post.id = coalesce(event.repost_of_id, event.id)`;
@@ -84,6 +86,8 @@ interface Extras {
   withReplies?: boolean;
   /** Puts what a reply answers above it. */
   withParents?: boolean;
+  /** Every part of a post, not only the first few. */
+  isWhole?: boolean;
 }
 
 /** Loads everything the rows show. A post that went away in the meantime is left out. */
@@ -91,13 +95,13 @@ export async function toRows(
   db: Database,
   reader: Reader,
   lines: readonly Line[],
-  { withReplies = false, withParents = false }: Extras = {},
+  { withReplies = false, withParents = false, isWhole = false }: Extras = {},
 ): Promise<FeedRow[]> {
   const shown = lines.filter((line) => !line.deleted).map((line) => line.postId);
   const replies = withReplies ? await pickReplies(db, reader, shown) : new Map<string, string>();
   const parents = withParents ? lines.flatMap((line) => line.parentId ?? []) : [];
   const [posts, people] = await Promise.all([
-    loadPosts(db, reader.viewer, [...shown, ...replies.values(), ...parents]),
+    loadPosts(db, reader.viewer, [...shown, ...replies.values(), ...parents], { isWhole }),
     loadPeople(
       db,
       lines.filter((line) => line.deleted || line.kind === "repost").map((line) => line.authorId),
@@ -108,11 +112,12 @@ export async function toRows(
     if (line.deleted) {
       if (!author) return [];
       const what = line.kind === "repost" ? "repost" : "post";
-      const day = line.dueAt.toISOString().slice(0, 10);
       return [
         {
           kind: "deleted",
-          key: ["deleted", what, line.wasLive ? "live" : "waiting", line.authorId, day].join(":"),
+          key: ["deleted", what, line.wasLive ? "live" : "waiting", line.authorId, line.day].join(
+            ":",
+          ),
           author,
           what,
           count: line.notes,

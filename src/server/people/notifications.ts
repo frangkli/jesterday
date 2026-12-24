@@ -1,27 +1,25 @@
 import { type RawBuilder, sql } from "kysely";
 
-import type { Notification } from "#/shared/contract.ts";
+import type { Notification, Person } from "#/shared/contract.ts";
 
 import { announce } from "../bus.ts";
 import { type Database, transact } from "../db.ts";
 import { isClean, isWelcome, loadReader, type Reader } from "../feeds/rules.ts";
 import { exact, readCursor, writeCursor } from "../page.ts";
 import { isGone, loadPosts } from "../posts/read.ts";
+import { endOfDay, startOfDay } from "../zone.ts";
 import { loadPeople } from "./read.ts";
 
 const PAGE = 20;
 const MOST_FACES = 8;
 /** Notices read at a time, and then on to the end of that day. */
 const BATCH = 100;
-/** The number on the bell looks at this many. */
+/** Counting looks at this many. */
 const MOST_UNREAD = 1000;
 
-/**
- * Likes of one post on one day are one notification, and so are reposts of one post and new
- * followers. The day is in UTC, because the server does not know where the reader is.
- */
-const groupKey = sql`CASE WHEN notice.kind IN ('like', 'repost', 'follow')
-  THEN concat_ws(':', notice.kind, notice.post_id, to_char(notice.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD'))
+/** Likes of one post on one day are one notification, and so are reposts of one post and new followers. */
+const groupKey = ({ timeZone }: Reader) => sql`CASE WHEN notice.kind IN ('like', 'repost', 'follow')
+  THEN concat_ws(':', notice.kind, notice.post_id, to_char(notice.created_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD'))
   ELSE notice.id END`;
 
 // Both are checked when someone is told and again here, because people block, mute and delete later.
@@ -30,6 +28,10 @@ const groupKey = sql`CASE WHEN notice.kind IN ('like', 'repost', 'follow')
 const isFromWelcome = (reader: Reader) => sql<boolean>`(
   notice.actor_id IS NULL OR ${isWelcome(reader, "notice.actorId")}
 )`;
+
+type Tab = "all" | "mentions";
+const isInTab = (tab: Tab) =>
+  tab === "all" ? sql`true` : sql`kind IN ('mention', 'reply', 'quote')`;
 
 const isAboutWanted = (reader: Reader) => sql<boolean>`(
   notice.kind = 'follow' OR (
@@ -56,13 +58,13 @@ interface Group {
 /** The start of the day that a batch of notices ends in, or null when they are the last ones. */
 async function dayOf(
   db: Database,
-  viewer: string,
-  isInTab: RawBuilder<unknown>,
+  { viewer, timeZone }: Reader,
+  tab: Tab,
   until: RawBuilder<unknown>,
 ) {
   const { rows } = await sql<{ day: string }>`
-    SELECT date_trunc('day', created_at, 'UTC')::text AS day FROM notifications
-    WHERE user_id = ${viewer} AND ${isInTab} AND created_at < ${until}
+    SELECT ${startOfDay(sql`created_at`, timeZone)}::text AS day FROM notifications
+    WHERE user_id = ${viewer} AND ${isInTab(tab)} AND created_at < ${until}
     ORDER BY created_at DESC, id DESC OFFSET ${BATCH} LIMIT 1
   `.execute(db);
   return rows[0]?.day ?? null;
@@ -71,31 +73,29 @@ async function dayOf(
 export async function listNotifications(
   db: Database,
   viewer: string,
-  tab: "all" | "mentions",
-  cursor?: string,
-): Promise<{ items: Notification[]; next: string | null }> {
-  const reader = await loadReader(db, viewer);
-  const isInTab = tab === "all" ? sql`true` : sql`kind IN ('mention', 'reply', 'quote')`;
+  tab: Tab,
+  { cursor, timeZone }: { cursor?: string | undefined; timeZone?: string } = {},
+): Promise<{ items: Notification[]; next: string | null; asOf: string }> {
+  const reader = await loadReader(db, viewer, timeZone);
+  const asOf = await latest(db, viewer);
   const after = readCursor(cursor);
   const groups: Group[] = [];
   // Reads whole days, so that every group is complete. Begins with all of the day the last page
   // ended in: what is left of that day may belong to a group that was already shown.
-  let until = after
-    ? sql`date_trunc('day', ${after.at}::timestamptz, 'UTC') + interval '24 hours'`
-    : sql`'infinity'`;
+  let until = after ? endOfDay(sql`${after.at}::timestamptz`, reader.timeZone) : sql`'infinity'`;
   for (;;) {
-    const from = await dayOf(db, viewer, isInTab, until);
+    const from = await dayOf(db, reader, tab, until);
     const { rows } = await sql<Group>`
       SELECT notice.*, ${exact("notice.at")} AS at,
         notice.at > (SELECT notifications_seen_at FROM users WHERE id = ${viewer}) AS unread
       FROM (
-        SELECT ${groupKey} AS key, kind, post_id, max(created_at) AS at,
+        SELECT ${groupKey(reader)} AS key, kind, post_id, max(created_at) AS at,
           (array_agg(id ORDER BY created_at DESC, id DESC))[1] AS id,
           coalesce((array_agg(actor_id ORDER BY created_at DESC, id DESC) FILTER (WHERE actor_id IS NOT NULL))[:${MOST_FACES}], '{}') AS actor_ids,
           count(actor_id)::int AS total
         FROM notifications notice
         WHERE user_id = ${viewer} AND created_at < ${until} AND created_at >= ${from ?? "-infinity"}
-          AND ${isInTab}
+          AND ${isInTab(tab)}
           AND ${isFromWelcome(reader)}
         GROUP BY 1, kind, post_id
       ) notice LEFT JOIN posts post ON post.id = notice.post_id
@@ -113,6 +113,7 @@ export async function listNotifications(
   return {
     items: await toNotifications(db, viewer, shown),
     next: groups.length > PAGE && last ? writeCursor(last) : null,
+    asOf,
   };
 }
 
@@ -140,20 +141,52 @@ async function toNotifications(
   });
 }
 
-/** For the bell. Counts groups, like the page does. */
-export async function countUnread(db: Database, viewer: string): Promise<number> {
-  const reader = await loadReader(db, viewer);
-  const { rows } = await sql<{ count: number }>`
-    SELECT count(DISTINCT ${groupKey})::int AS count
+/** When the viewer was told something last. Not the time of now: more may be on its way. */
+async function latest(db: Database, viewer: string) {
+  const { at } = await db
+    .selectFrom("notifications")
+    .select((eb) => eb.fn.max("createdAt").as("at"))
+    .where("userId", "=", viewer)
+    .executeTakeFirstOrThrow();
+  return (at ?? new Date(0)).toISOString();
+}
+
+/** Counts groups, like the page does. */
+async function countSince(db: Database, reader: Reader, tab: Tab, since: RawBuilder<unknown>) {
+  const { rows } = await sql<{ count: number; actors: string[] }>`
+    SELECT count(DISTINCT ${groupKey(reader)})::int AS count,
+      coalesce(array_agg(notice.actor_id ORDER BY notice.created_at DESC, notice.id DESC)
+        FILTER (WHERE notice.actor_id <> ${reader.viewer}), '{}') AS actors
     FROM (
       SELECT * FROM notifications
-      WHERE user_id = ${viewer}
-        AND created_at > (SELECT notifications_seen_at FROM users WHERE id = ${viewer})
+      WHERE user_id = ${reader.viewer} AND ${isInTab(tab)} AND created_at > ${since}
       ORDER BY created_at DESC, id DESC LIMIT ${MOST_UNREAD}
     ) notice LEFT JOIN posts post ON post.id = notice.post_id
     WHERE ${isFromWelcome(reader)} AND ${isAboutWanted(reader)}
   `.execute(db);
-  return rows[0]!.count;
+  return rows[0]!;
+}
+
+/** For the bell. */
+export async function countUnread(db: Database, viewer: string, timeZone?: string) {
+  const reader = await loadReader(db, viewer, timeZone);
+  const seen = sql`(SELECT notifications_seen_at FROM users WHERE id = ${viewer})`;
+  return (await countSince(db, reader, "all", seen)).count;
+}
+
+/** How many came after the list that someone has open, and up to three faces. */
+export async function countNew(
+  db: Database,
+  viewer: string,
+  { tab, since, timeZone }: { tab: Tab; since: Date; timeZone?: string },
+): Promise<{ count: number; people: Person[] }> {
+  const reader = await loadReader(db, viewer, timeZone);
+  // `since` has no smaller parts than this, so the last one in the list must not count as later.
+  const after = sql`${since}::timestamptz + interval '1 millisecond'`;
+  const { count, actors } = await countSince(db, reader, tab, after);
+  const ids = [...new Set(actors)].slice(0, 3);
+  const people = await loadPeople(db, ids);
+  return { count, people: ids.flatMap((id) => people.get(id) ?? []) };
 }
 
 /** Tells the person's other pages too, so the number goes there as well. */

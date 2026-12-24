@@ -7,16 +7,18 @@ import { notBlocked, type Viewer } from "../people/read.ts";
 export interface Reader {
   viewer: Viewer;
   mutedWords: string | null;
+  /** Where their days begin and end. */
+  timeZone: string;
 }
 
-export async function loadReader(db: Database, viewer: Viewer): Promise<Reader> {
-  if (viewer === null) return { viewer, mutedWords: null };
+export async function loadReader(db: Database, viewer: Viewer, timeZone = "UTC"): Promise<Reader> {
+  if (viewer === null) return { viewer, mutedWords: null, timeZone };
   const rows = await db
     .selectFrom("mutedWords")
     .select("word")
     .where("userId", "=", viewer)
     .execute();
-  return { viewer, mutedWords: patternFor(rows.map((row) => row.word)) };
+  return { viewer, mutedWords: patternFor(rows.map((row) => row.word)), timeZone };
 }
 
 /** Languages that put no space between words. */

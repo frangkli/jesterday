@@ -148,6 +148,25 @@ export async function setConversationMuted(db: Database, viewer: string, id: str
         .execute());
 }
 
+/** Takes the viewer out of the people tagged in a post. Being mentioned in its text stays. */
+export async function untag(db: Database, viewer: string, id: string) {
+  await findPost(db, viewer, id);
+  await transact(db, async (tx) => {
+    await tx
+      .deleteFrom("postPeople")
+      .where("postId", "=", id)
+      .where("userId", "=", viewer)
+      .where("how", "=", "tag")
+      .execute();
+    await tx
+      .deleteFrom("notifications")
+      .where("postId", "=", id)
+      .where("userId", "=", viewer)
+      .where("kind", "=", "tag")
+      .execute();
+  });
+}
+
 /** Counts each post once per call, and never your own. */
 export async function countViews(db: Database, viewer: string, ids: string[]) {
   // Locked in one order first, so two pages that show the same posts can't block each other.

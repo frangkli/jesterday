@@ -6,7 +6,7 @@ import type { Database } from "../db.ts";
 import { isWanted, loadReader } from "../feeds/rules.ts";
 import { exact, readCursor, writeCursor } from "../page.ts";
 import type { Viewer } from "../people/read.ts";
-import { findPost, isGone, loadPosts, requirePost } from "./read.ts";
+import { findPostOrNote, isGone, loadPosts, requirePost } from "./read.ts";
 
 const PAGE = 20;
 /** Longer conversations start in the middle. The reader opens the first one shown to go further up. */
@@ -46,25 +46,35 @@ export async function listReplies(
   viewer: Viewer,
   { id, sort, cursor }: { id: string; sort: Sort; cursor?: string | undefined },
 ) {
-  const { authorId } = await findPost(db, viewer, id);
-  const { ids, next } = await pageOfReplies(db, viewer, { id, authorId, sort, cursor });
-  const answers = await answersUnder(db, authorId, ids);
-  const posts = await loadPosts(db, viewer, [...ids, ...answers.values()].flat());
-  const readable = (wanted: string[]) =>
-    wanted.flatMap((one) => {
-      const post = posts.get(one)!;
-      return isGone(post) ? [] : [post];
-    });
+  const { authorId } = await findPostOrNote(db, viewer, id);
+  const { replies, next } = await pageOfReplies(db, viewer, { id, authorId, sort, cursor });
+  const answers = await answersUnder(db, authorId, replies);
+  const posts = await loadPosts(
+    db,
+    viewer,
+    [...replies.map((reply) => reply.id), ...answers.values()].flat(),
+  );
   return {
-    items: ids.flatMap((reply) =>
-      readable([reply]).map((post) => {
-        const below = readable(answers.get(reply) ?? []);
-        const all = [post, ...below].reduce((sum, { counts }) => sum + counts.replies, 0);
-        return { post, below, more: Math.max(0, all - below.length) };
-      }),
-    ),
+    items: replies.flatMap((reply) => {
+      const post = posts.get(reply.id)!;
+      const below = (answers.get(reply.id) ?? []).flatMap((answer) => {
+        const found = posts.get(answer)!;
+        return isGone(found) ? [] : [found];
+      });
+      if (isGone(post) && below.length === 0) return [];
+      const direct = isGone(post) ? reply.answers : post.counts.replies;
+      const all = below.reduce((sum, { counts }) => sum + counts.replies, direct);
+      return { post, below, more: Math.max(0, all - below.length) };
+    }),
     next,
   };
+}
+
+/** One line of a conversation. A deleted reply has what was answered to it, or it would not be here. */
+interface ReplyLine {
+  id: string;
+  answer: string | null;
+  answers: number;
 }
 
 /**
@@ -94,18 +104,34 @@ async function pageOfReplies(
     // The author, people you follow and you come first. After that newer is better, and each time
     // the likes double is worth six hours.
     relevant: sql`(
-      CASE WHEN author_id IN (${authorId}, ${viewer ?? ""}) OR EXISTS (
+      CASE WHEN posts.deleted_at IS NOT NULL THEN 0 WHEN author_id IN (${authorId}, ${viewer ?? ""}) OR EXISTS (
         SELECT FROM follows WHERE follower_id = ${viewer ?? ""} AND followed_id = posts.author_id
       ) THEN 1e10 ELSE 0 END + ${time} + 6 * 3600 * ln((1 + ${likes})::float8) / ln(2::float8)
     )::bigint`,
     recent: sql`(${time} * 1e6)::bigint`,
     likes,
   }[sort];
-  const { rows } = await sql<{ id: string; rank: string; asOf: string }>`
-    SELECT id, rank, ${exact("reply.asOf")} AS as_of FROM (
-      SELECT posts.id, ${rank} AS rank, clock.as_of
-      FROM posts, (SELECT ${from?.at ?? sql`now()`}::timestamptz AS as_of) AS clock
-      WHERE parent_id = ${id} AND published_at <= clock.as_of AND ${isWanted(reader, "posts")}
+  // The first answer to a deleted reply, or to a deleted one below it. The author's goes first.
+  const underDeleted = sql`(
+    WITH RECURSIVE gone AS (
+      SELECT posts.id UNION ALL
+      SELECT answer.id FROM gone JOIN posts answer ON answer.parent_id = gone.id
+      WHERE answer.deleted_at IS NOT NULL
+    )
+    SELECT answer.id, count(*) OVER ()::int AS total
+    FROM gone JOIN posts answer ON answer.parent_id = gone.id
+    WHERE ${isWanted(reader, "answer")}
+    ORDER BY answer.author_id = ${authorId} DESC, answer.published_at, answer.id
+    LIMIT 1
+  )`;
+  const { rows } = await sql<ReplyLine & { rank: string; asOf: string }>`
+    SELECT id, answer, answers, rank, ${exact("reply.asOf")} AS as_of FROM (
+      SELECT posts.id, answer.id AS answer, coalesce(answer.total, 0) AS answers,
+        ${rank} AS rank, clock.as_of
+      FROM (SELECT ${from?.at ?? sql`now()`}::timestamptz AS as_of) AS clock CROSS JOIN posts
+        LEFT JOIN LATERAL ${underDeleted} answer ON posts.deleted_at IS NOT NULL
+      WHERE posts.parent_id = ${id} AND posts.published_at <= clock.as_of
+        AND (${isWanted(reader, "posts")} OR answer.id IS NOT NULL)
     ) AS reply
     WHERE ${rankBefore ? sql`(rank, id) < (${rankBefore}::numeric, ${idBefore})` : sql`true`}
     ORDER BY rank DESC, id DESC
@@ -114,7 +140,7 @@ async function pageOfReplies(
   const shown = rows.slice(0, PAGE);
   const last = shown.at(-1);
   return {
-    ids: shown.map((row) => row.id),
+    replies: shown,
     next:
       rows.length > PAGE && last
         ? writeCursor({ at: last.asOf, id: `${last.rank}:${last.id}` })
@@ -123,12 +149,14 @@ async function pageOfReplies(
 }
 
 /** Under each reply, the author's first answer to it, their first answer to that, and so on. */
-async function answersUnder(db: Database, authorId: string, ids: string[]) {
+async function answersUnder(db: Database, authorId: string, replies: ReplyLine[]) {
   const answers = new Map<string, string[]>();
-  if (ids.length === 0) return answers;
+  if (replies.length === 0) return answers;
   const { rows } = await sql<{ reply: string; id: string }>`
     WITH RECURSIVE thread AS (
-      SELECT id AS reply, id, 0 AS steps FROM posts WHERE id = ANY(${ids})
+      SELECT reply, coalesce(answer, reply) COLLATE "C" AS id, num_nonnulls(answer) AS steps
+      FROM unnest(${replies.map((reply) => reply.id)}::text[], ${replies.map((reply) => reply.answer)}::text[])
+        AS start(reply, answer)
       UNION ALL
       SELECT thread.reply, answer.id, steps + 1 FROM thread CROSS JOIN LATERAL (
         SELECT posts.id FROM posts
