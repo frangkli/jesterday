@@ -10,7 +10,7 @@ declare global {
   }
 }
 
-/** Coming and going: who is signed in changes everything on a page, so it always starts over. */
+/* Who is signed in changes everything on a page. So when someone comes or goes, it starts over. */
 
 /** Tells the other tabs of this browser that someone came or went. */
 const tabs = typeof window === "undefined" ? undefined : new BroadcastChannel("session");
