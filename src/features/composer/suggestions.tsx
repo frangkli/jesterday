@@ -27,6 +27,9 @@ export function tokenBefore(text: string): Token | null {
   return { kind: mention ? "@" : "#", words, start: text.length - words.length - 1 };
 }
 
+/** As many as fit without scrolling. */
+const SHOWN = 6;
+
 interface Suggestion {
   /** What it puts in the text. */
   text: string;
@@ -65,11 +68,13 @@ export function useSuggestions({ field, copy, text }: Options) {
   const popup = useFloating("max-h-(--available-height) w-72 overflow-y-auto p-1");
   const [token, setToken] = useState<Token | null>(null);
   const [highlight, setHighlight] = useState(0);
+  /** The word it was closed for. It stays away until another one is started. */
+  const [closedAt, setClosedAt] = useState<number | null>(null);
   const found = useMatches(token);
   // A tag that is written out needs no help.
-  const matches =
-    found.length === 1 && found[0]?.text === token?.kind + (token?.words ?? "") ? [] : found;
-  const isOpen = token !== null && matches.length > 0;
+  const isDone = found.length === 1 && found[0]?.text === token?.kind + (token?.words ?? "");
+  const matches = isDone ? [] : found.slice(0, SHOWN);
+  const isOpen = token !== null && token.start !== closedAt && matches.length > 0;
   const chosen = Math.min(highlight, matches.length - 1);
 
   const look = () => {
@@ -78,8 +83,11 @@ export function useSuggestions({ field, copy, text }: Options) {
     const { value, selectionStart, selectionEnd } = element;
     const next = selectionStart === selectionEnd ? tokenBefore(value.slice(0, selectionEnd)) : null;
     if (next?.words !== token?.words || next?.start !== token?.start) setHighlight(0);
+    if (!next) setClosedAt(null);
     setToken(next);
   };
+
+  const close = () => setClosedAt(token?.start ?? null);
 
   const pick = ({ text: word }: Suggestion) => {
     const element = field.current;
@@ -100,6 +108,11 @@ export function useSuggestions({ field, copy, text }: Options) {
       ArrowUp: () => setHighlight((chosen - 1 + matches.length) % matches.length),
       Enter: () => pick(matches[chosen]!),
       Tab: () => pick(matches[chosen]!),
+      // Only the list. Whatever else listens for it on the page would close as well.
+      Escape: () => {
+        event.nativeEvent.stopImmediatePropagation();
+        close();
+      },
     };
     const isPlain = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
     const action = isPlain && actions[event.key];
@@ -140,7 +153,7 @@ export function useSuggestions({ field, copy, text }: Options) {
       "aria-activedescendant": isOpen ? `${id}-${chosen}` : undefined,
     },
     list: (
-      <Popover.Root open={isOpen} onOpenChange={(open) => !open && setToken(null)}>
+      <Popover.Root open={isOpen} onOpenChange={(open) => !open && close()}>
         <Popover.Portal>
           <Popover.Positioner
             anchor={anchor}
