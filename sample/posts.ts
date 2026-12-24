@@ -1,4 +1,4 @@
-import type { PhotoName } from "./photos.ts";
+import type { ClipName, PhotoName } from "./photos.ts";
 
 /** A number and `m`, `h` or `d`: minutes, hours or days. */
 export type Span = `${number}${"m" | "h" | "d"}`;
@@ -15,9 +15,14 @@ export interface SamplePost {
   /** How long it waited between writing and going out. Usually about a month. */
   waited?: Span;
   photos?: PhotoName[];
+  /** A video or a GIF, which goes alone. */
+  clip?: ClipName;
   poll?: { options: string[]; votes: number[]; open: Span; mine?: number };
   quote?: string;
-  /** Who answered, one per line, perhaps with how long ago. An indented line answers the one above it. */
+  /**
+   * Who answered, one per line, perhaps with how long ago. An indented line answers the one above it,
+   * and `(deleted)` was taken back after others had answered it.
+   */
   replies?: string;
   likes?: number;
   tagged?: string[];
@@ -299,6 +304,16 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
     { text: "#birdcount one wet crow", ago: "20h", waited: "9d" },
     { deleted: "waiting", ago: "40m" },
     {
+      text: "wednesday",
+      ago: "17h",
+      waited: "30d",
+      clip: "rain",
+      likes: 83,
+      replies: `
+        inesfalk: any change
+          tomhale: it moves now`,
+    },
+    {
       text: "last train home had eleven people on it and one of them was singing",
       in: "1m",
       waited: "31d",
@@ -351,7 +366,9 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
         tomhale: best street in the city though
         kofimensah: Is that the one behind the station?
           inesfalk: two over from that
-        bealind: it has looked like this since october
+        bealind: (deleted)
+          tomhale: she’s right though
+          inesfalk: i showed him this. he looked at it
         lenapark: ours has been broken since august. different landlord`,
     },
     "dryer works. don’t tell anyone, i don’t want to frighten it",
@@ -506,6 +523,25 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       text: "met another van with two dachshunds in it. we nodded",
       ago: "8d",
       likes: 167,
+    },
+    {
+      text: "the whole trip, one photo a stop. eight stops. nobody asked",
+      ago: "10h",
+      waited: "46d",
+      photos: [
+        "castle",
+        "fog",
+        "horses",
+        "lighthouse",
+        "trams",
+        "snowyTrees",
+        "fireworks",
+        "stars",
+      ],
+      likes: 174,
+      replies: `
+        danoye: which one is the car park
+          priyavenn: all of them, if you turn round`,
     },
     { text: "the van has a teapot now", photos: ["tea"], in: "2m", waited: "14d" },
     {
@@ -707,6 +743,12 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       likes: 64,
       replies: `
         danoye: january 6, always
+          benacht: who says
+            danoye: my mother
+              benacht: and who told her
+                danoye: the tree
+                  joelpratt: the tree has had enough of all of you
+                    danoye: see
         bealind: new year’s day here
         yukitan: they collect them on the 8th so that decides it for us
         martaruiz: ours is plastic so in theory never`,
@@ -1195,7 +1237,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       text: "gutting day. marked as sensitive because of my sister",
       photos: ["harbour"],
       sensitive: true,
-      ago: "11d",
+      ago: "13h",
       replies: `
         ginnymarsh: i was braced for this and it’s a crane`,
     },
@@ -1266,6 +1308,22 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       replies: `
         tomhale: of course you do
         mcarmenfv: Mine are blue, Rosa. But thank you.`,
+    },
+    {
+      text: [
+        "The dogs of my round, in the order I met them each morning.",
+        "Number 4. He barked before I turned the corner. Punctual.",
+        "Number 11. Slept on the letters. I had to post them around him.",
+        "Number 19. Not a dog. We agreed never to mention it.",
+        "Number 26. Carried one letter to the door and ate the second. I think he could read.",
+        "Number 40. Still doesn’t know me.",
+      ],
+      ago: "15h",
+      waited: "36d",
+      likes: 241,
+      replies: `
+        gwenllian: what was number 19
+          rosadelgado: We agreed.`,
     },
     "It rained, so I did my old round, just to see. Forty minutes faster without the letters.",
   ],
@@ -1448,6 +1506,16 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       waited: "40d",
       likes: 79,
     },
+    {
+      text: "between boat six and boat seven",
+      ago: "8h",
+      waited: "34d",
+      clip: "canal",
+      likes: 126,
+      replies: `
+        danoye: i’ve watched this four times
+          elkevdb: Boat seven did not wave.`,
+    },
     "the swan has moved to lock 7. i didn’t think i’d mind",
   ],
 
@@ -1490,6 +1558,16 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       ago: "3d",
       waited: "32d",
       likes: 295,
+    },
+    {
+      text: "the exact moment i say ‘just the scales’",
+      ago: "12h",
+      waited: "33d",
+      clip: "bulldog",
+      likes: 212,
+      replies: `
+        priyavenn: both of mine did this. in turns
+        frangkli: he’s right to be suspicious`,
     },
     "no pets today. just a man who wanted to know if his plant was ill. it was",
   ],
@@ -1588,6 +1666,14 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       waited: "8d",
       likes: 88,
     },
+    {
+      text: "#allotment meeting, in short. rules: example.com/rules. who waters when: https://www.example.com/rota?plot=15&week=2#hoses. why we do any of this: https://en.wikipedia.org/wiki/Allotment_(gardening). questions to @yukitan, soup to @bealind. $LEEK is up. #hosepipe #طماطم #огород",
+      ago: "4h",
+      waited: "29d",
+      likes: 61,
+      replies: `
+        yukitan: why am i questions`,
+    },
     "#allotment put the wheelbarrow down for one minute and there’s a bird living in it",
   ],
 };
@@ -1680,6 +1766,11 @@ export const LINKS: Record<
     description:
       "A device for raising and lowering boats between stretches of water at different levels.",
     photo: "canal",
+  },
+  "https://en.wikipedia.org/wiki/Allotment_(gardening)": {
+    site: "en.wikipedia.org",
+    title: "Allotment (gardening)",
+    description: "A plot of land made available for growing food at home, usually rented.",
   },
   "https://www.gutenberg.org/ebooks/145": {
     site: "gutenberg.org",

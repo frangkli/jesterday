@@ -2,7 +2,9 @@ import { useState } from "react";
 
 import type { ReportReason } from "#/shared/contract.ts";
 import { Button } from "#/ui/button.tsx";
-import { DialogBody, DialogButtons } from "#/ui/shared-dialog.tsx";
+import { DialogBody, DialogButtons, SharedDialog } from "#/ui/shared-dialog.tsx";
+
+import { type Report, reportDialog } from "./ask-reason.ts";
 
 const REASONS: Record<ReportReason, string> = {
   spam: "Spam or a scam",
@@ -15,13 +17,14 @@ const REASONS: Record<ReportReason, string> = {
   other: "Something else",
 };
 
-interface ReportFormProps {
-  /** Whom or what it is about. */
-  about: string;
-  onReport: (reason: ReportReason) => void;
-}
+/** One for the whole page, for people and for posts. */
+export const ReportDialog = () => (
+  <SharedDialog handle={reportDialog} title="Report">
+    {(report, close) => <Reasons {...report} onDone={close} />}
+  </SharedDialog>
+);
 
-export function ReportForm({ about, onReport }: ReportFormProps) {
+function Reasons({ about, send, onDone }: Report & { onDone: () => void }) {
   const [reason, setReason] = useState<ReportReason | null>(null);
   return (
     <>
@@ -49,7 +52,10 @@ export function ReportForm({ about, onReport }: ReportFormProps) {
         <Button
           variant="solid"
           disabled={reason === null}
-          onClick={() => reason && onReport(reason)}
+          onClick={() => {
+            if (reason) send(reason);
+            onDone();
+          }}
         >
           Send report
         </Button>

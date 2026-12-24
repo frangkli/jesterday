@@ -331,18 +331,41 @@ export function useMuteConversation() {
 
 export function useReplyPolicy() {
   const send = useSend();
-  return (post: PlainPost, replyPolicy: ReplyPolicy) =>
+  return (post: PlainPost, replyPolicy: ReplyPolicy, onDone?: () => void) =>
     send((change, client) =>
       change(
         { kind: "policy", replyPolicy },
         {
           mutationKey: keyOf(post.id),
           mutationFn: () => api.posts.policy({ id: post.id, replyPolicy }),
-          onSuccess: () => changePost(client, post.id, (cached) => ({ ...cached, replyPolicy })),
+          onSuccess: () => {
+            changePost(client, post.id, (cached) => ({ ...cached, replyPolicy }));
+            onDone?.();
+          },
           meta: { failed: "Who can reply didn’t change." },
         },
       ),
     );
+}
+
+/** Takes your name off a post that someone tagged you in. */
+export function useUntag() {
+  const send = useSend();
+  return (post: PlainPost, onDone: () => void) =>
+    send((change, client) => {
+      const me = readMe(client)?.person;
+      change(undefined, {
+        mutationFn: () => api.posts.untag({ id: post.id }),
+        onSuccess: () => {
+          changePost(client, post.id, (cached) => ({
+            ...cached,
+            tagged: cached.tagged.filter(({ id }) => id !== me?.id),
+          }));
+          onDone();
+        },
+        meta: { failed: "You’re still tagged." },
+      });
+    });
 }
 
 export function useReportPost() {

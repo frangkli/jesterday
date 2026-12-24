@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import * as z from "zod/mini";
 
+import { loadArrivals } from "#/features/home/arrivals.ts";
 import { Home } from "#/features/home/home.tsx";
 import { Welcome } from "#/features/home/welcome.tsx";
 import { load, param, title } from "#/lib/load.ts";
@@ -16,18 +17,20 @@ export const Route = createFileRoute("/_app/")({
   validateSearch: Search,
   loaderDeps: ({ search }) => ({ feed: search.feed ?? "for-you" }),
   loader: async ({ context: { queryClient, me }, deps: { feed } }) => {
-    if (!me.person) return;
+    if (!me.person) return { arrivals: await loadArrivals() };
     await load(
       queryClient.ensureInfiniteQueryData(feedQuery(feed)),
       queryClient.ensureQueryData(listsQuery),
     );
+    return { arrivals: [] };
   },
-  head: () => ({ meta: [title("Home")] }),
+  head: ({ match: { context } }) => ({ meta: context.me.person ? [title("Home")] : [] }),
   component: Page,
 });
 
 function Page() {
   const { person } = useMe();
   const { feed = "for-you" } = Route.useSearch();
-  return person ? <Home feed={feed} /> : <Welcome />;
+  const { arrivals } = Route.useLoaderData();
+  return person ? <Home feed={feed} /> : <Welcome arrivals={arrivals} />;
 }

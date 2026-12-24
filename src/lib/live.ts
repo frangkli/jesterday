@@ -1,5 +1,5 @@
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 
 import { watchLive } from "#/shared/client.ts";
 import type { LiveEvent } from "#/shared/contract.ts";
@@ -36,11 +36,14 @@ function throttle(run: () => void, ms: number) {
   return { start, stop: () => clearTimeout(timer) };
 }
 
-/** Lists the reader may be in the middle of are never fetched again. They ask for new posts instead. */
+/** Lists the reader may be in the middle of are never fetched again. They ask what is new instead. */
+const LISTS = new Set(
+  [orpc.feeds.list.key(), orpc.notifications.list.key()].map(([path]) => path.join()),
+);
+
 function catchUp(client: QueryClient) {
-  const isFeed = orpc.feeds.list.key()[0].join();
   void client.invalidateQueries({
-    predicate: ({ queryKey: [path] }) => Array.isArray(path) && path.join() !== isFeed,
+    predicate: ({ queryKey: [path] }) => Array.isArray(path) && !LISTS.has(path.join()),
   });
 }
 
@@ -86,7 +89,12 @@ function takeIn(client: QueryClient, event: LiveEvent, askFresh: () => void) {
       break;
     case "inbox":
       void refreshMe(client);
-      void client.invalidateQueries({ queryKey: orpc.notifications.key() });
+      void client.invalidateQueries({ queryKey: orpc.notifications.fresh.key() });
+      // Opened later, it is fetched again. While someone reads it, new ones wait, see `useNewNotices`.
+      void client.invalidateQueries({
+        queryKey: orpc.notifications.list.key(),
+        refetchType: "none",
+      });
       break;
     case "scheduled":
       void refreshMe(client);
@@ -96,8 +104,9 @@ function takeIn(client: QueryClient, event: LiveEvent, askFresh: () => void) {
 }
 
 /** Keeps everything on the page current. Mount once, for someone who is signed in. */
-export function useLiveUpdates() {
+export function useLiveUpdates(onPublished?: (event: LiveEvent) => void) {
   const client = useQueryClient();
+  const tell = useEffectEvent((event: LiveEvent) => onPublished?.(event));
   useEffect(() => {
     const fresh = throttle(
       () => void client.invalidateQueries({ queryKey: orpc.feeds.fresh.key() }),
@@ -114,6 +123,7 @@ export function useLiveUpdates() {
           // The page was written a moment ago, so its first connection has nothing to catch up on.
           if (event.kind === "resync" && performance.now() < NEW_PAGE_MS) return;
           takeIn(client, event, fresh.start);
+          if (event.kind === "published") tell(event);
         },
         connection.signal,
       );

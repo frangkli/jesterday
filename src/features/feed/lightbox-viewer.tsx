@@ -106,6 +106,7 @@ function Stage({ showing, returnTo, onStep, onClose, onReturnFocus }: StageProps
   const isStill = useReducedMotion();
   const room = useRoom();
   const isWide = room.size === "wide";
+  const popup = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [first] = useState(index);
   // A tap on a phone leaves only the photo.
@@ -155,6 +156,8 @@ function Stage({ showing, returnTo, onStep, onClose, onReturnFocus }: StageProps
 
   return (
     <Dialog.Popup
+      ref={popup}
+      initialFocus={popup}
       finalFocus={onReturnFocus}
       hidden={false}
       className={cn("fixed inset-0 z-30 outline-none", !isPresent && "pointer-events-none")}
@@ -180,7 +183,8 @@ function Stage({ showing, returnTo, onStep, onClose, onReturnFocus }: StageProps
       <div
         ref={stage}
         {...handlers}
-        className="absolute inset-y-0 left-0 cursor-zoom-out touch-none select-none"
+        // The next photo never shows through the post beside this one.
+        className="absolute inset-y-0 left-0 cursor-zoom-out touch-none overflow-x-clip select-none"
         style={{ width: room.width }}
       >
         <m.div className="absolute inset-0" style={{ x, y, scale }}>
@@ -215,7 +219,10 @@ function Stage({ showing, returnTo, onStep, onClose, onReturnFocus }: StageProps
           <StageButton
             label="Close"
             onClick={onClose}
-            className="top-[calc(env(safe-area-inset-top)+16px)] left-4 max-tablet:top-[calc(env(safe-area-inset-top)+4px)] max-tablet:left-1.5"
+            className={cn(
+              "top-[calc(env(safe-area-inset-top)+16px)] left-4 max-tablet:top-[calc(env(safe-area-inset-top)+4px)] max-tablet:left-1.5",
+              isClose && "bg-page/80 text-ink backdrop-blur-md hover:bg-page!",
+            )}
           >
             <CloseIcon />
           </StageButton>

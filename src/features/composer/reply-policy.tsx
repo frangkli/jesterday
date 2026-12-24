@@ -1,7 +1,8 @@
 import type { ReplyPolicy } from "#/shared/contract.ts";
 import { Menu, MenuChoice } from "#/ui/menu.tsx";
 
-const CHOICES = [
+/** Who can reply, as the author of a post chooses it. */
+export const REPLY_POLICIES = [
   { value: "everyone", label: "Everyone" },
   { value: "following", label: "People you follow" },
   { value: "mentioned", label: "People you mention" },
@@ -32,6 +33,6 @@ export const ReplyPolicyMenu = ({ value, onChange }: ReplyPolicyMenuProps) => (
       </button>
     }
   >
-    <MenuChoice closeOnClick value={value} onChange={onChange} options={CHOICES} />
+    <MenuChoice closeOnClick value={value} onChange={onChange} options={REPLY_POLICIES} />
   </Menu>
 );

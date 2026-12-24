@@ -1,8 +1,10 @@
 import { animate } from "motion/mini";
 import { spring } from "motion/react";
 import {
+  Component,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
   type RefObject,
   useEffect,
   useEffectEvent,
@@ -13,43 +15,72 @@ import {
 
 import { settle } from "#/lib/motion.ts";
 
-type Box = RefObject<HTMLElement | null>;
+type Box = RefObject<Element | null>;
 
 const rowsOf = (box: Box) =>
   [...(box.current?.children ?? [])].filter((child) => child instanceof HTMLElement);
 
 /** How far an element is out of its place right now. */
 const offsetOf = (element: Element) =>
-  new DOMMatrixReadOnly(getComputedStyle(element).transform).m42;
+  element.getAnimations().length > 0
+    ? new DOMMatrixReadOnly(getComputedStyle(element).transform).m42
+    : 0;
 
 /** Lets an element glide into its place from somewhere above or below it. */
-function glideHome(element: HTMLElement, from: number) {
+async function glideHome(element: HTMLElement, from: number) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  void animate(
+  // Something that comes from far away enters at the edge of the screen.
+  const start = Math.min(Math.max(from, -innerHeight), innerHeight);
+  await animate(
     element,
-    { transform: [`translateY(${from}px)`, "translateY(0px)"] },
+    { transform: [`translateY(${start}px)`, "translateY(0px)"] },
     { ...settle, type: spring },
   );
+  element.style.transform = "";
 }
 
+/** The finger is gone. It stays over the others until it has landed. */
+async function letGo(row: HTMLElement) {
+  const { transform } = row.style;
+  row.style.transform = "";
+  row.style.zIndex = "10";
+  await glideHome(row, new DOMMatrixReadOnly(transform).m42);
+  row.style.zIndex = "";
+}
+
+interface GlidingProps {
+  /** What holds the rows. Each has a `data-key`. One with `data-held` follows a finger. */
+  box: Box;
+  children: ReactNode;
+}
+
+type Places = Map<string | undefined, { top: number; by: number }>;
+
 /**
- * When the children of a box change places, each glides there from where it was, also when it was
- * still on its way. They need a `data-key`. One with `data-held` follows a finger and is left alone.
+ * When rows change places, each glides there from where it was, also when it was still on its way. A
+ * class, because only that can look at the page right before React changes it.
  */
-export function useGliding(box: Box) {
-  const places = useRef(new Map<string, number>());
-  useLayoutEffect(() => {
-    const now = new Map<string, number>();
-    for (const row of rowsOf(box)) {
-      const { key, held } = row.dataset;
-      if (key === undefined) continue;
-      now.set(key, row.offsetTop);
-      const before = places.current.get(key);
-      if (before !== undefined && before !== row.offsetTop && held === undefined)
-        glideHome(row, before + offsetOf(row) - row.offsetTop);
+export class Gliding extends Component<GlidingProps> {
+  override getSnapshotBeforeUpdate() {
+    return new Map(
+      rowsOf(this.props.box).map((row) => [
+        row.dataset.key,
+        { top: row.offsetTop, by: offsetOf(row) },
+      ]),
+    );
+  }
+
+  override componentDidUpdate(_props: GlidingProps, _state: unknown, places: Places) {
+    for (const row of rowsOf(this.props.box)) {
+      const before = places.get(row.dataset.key);
+      if (!before || before.top === row.offsetTop || row.dataset.held !== undefined) continue;
+      void glideHome(row, before.top + before.by - row.offsetTop);
     }
-    places.current = now;
-  });
+  }
+
+  override render() {
+    return this.props.children;
+  }
 }
 
 interface Hold {
@@ -65,7 +96,7 @@ const isSame = (a: string[], b: string[]) => a.join() === b.join();
 
 /**
  * Lets people put the first rows of a box in another order, by pulling a grip or with the arrow keys
- * on it. The box also needs `useGliding`, which moves the others out of the way.
+ * on it. Put `Gliding` around the box, which moves the others out of the way.
  */
 export function useSorting(box: Box, ids: string[], onSort: (ids: string[]) => void) {
   // Holds the new order until `ids` has it too.
@@ -106,14 +137,9 @@ export function useSorting(box: Box, ids: string[], onSort: (ids: string[]) => v
   });
 
   const onEnd = useEffectEvent(() => {
-    const row = hold.current?.row;
+    if (hold.current) void letGo(hold.current.row);
     hold.current = null;
     setHeldId(null);
-    if (row) {
-      const from = offsetOf(row);
-      row.style.removeProperty("transform");
-      glideHome(row, from);
-    }
     if (order && !isSame(order, ids)) onSort(order);
   });
 

@@ -45,3 +45,6 @@ export const title = (words: string) => ({ title: `${words} · jesterday` });
 export const param = <Schema extends z.ZodMiniType>(schema: Schema) =>
   // oxlint-disable-next-line promise/valid-params -- This is the catch of zod.
   z.catch(z.optional(schema), undefined);
+
+/** Where to go afterwards. Only addresses of our own, or a link could lead people elsewhere. */
+export const OwnAddress = z.string().check(z.regex(/^\/(?![/\\])/));

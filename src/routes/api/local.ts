@@ -2,14 +2,18 @@ import { createFileRoute } from "@tanstack/react-router";
 import { sql } from "kysely";
 import { z } from "zod";
 
+import type { Skipped } from "#/lib/local.ts";
+import { viewerOf } from "#/server/auth/viewer.ts";
 import { db } from "#/server/db.ts";
 import { env } from "#/server/env.ts";
-import { signInAs, signOut } from "#/server/local/session.ts";
+import { signInAs, signInAsNewcomer, signOut } from "#/server/local/session.ts";
 import { skipDays } from "#/server/local/skip.ts";
 import { mediaUrl } from "#/server/media/url.ts";
+import { loadPosts } from "#/server/posts/read.ts";
 
 const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("sign-in"), handle: z.string() }),
+  z.object({ action: z.literal("newcomer") }),
   z.object({ action: z.literal("sign-out") }),
   z.object({ action: z.literal("skip"), days: z.int().min(1).max(550) }),
 ]);
@@ -35,22 +39,49 @@ function fromElsewhere({ headers }: Request) {
     : origin !== null && (!URL.canParse(origin) || new URL(origin).host !== headers.get("host"));
 }
 
+const answer = (cookies: string[]) =>
+  Response.json({ ok: true }, { headers: cookies.map((cookie) => ["set-cookie", cookie]) });
+
+/** What of the viewer's own went out in that time, and how much by others. */
+async function skip(viewer: string | null, days: number) {
+  const out = await skipDays(db(), days);
+  const mine = out.filter(({ authorId }) => authorId === viewer);
+  const posts = await loadPosts(
+    db(),
+    viewer,
+    mine.map(({ postId }) => postId),
+  );
+  const skipped: Skipped = {
+    mine: mine.flatMap(({ postId, what, at }) => {
+      const post = posts.get(postId);
+      return post ? [{ what, post, at: at.toISOString() }] : [];
+    }),
+    others: out.length - mine.length,
+  };
+  return Response.json(skipped);
+}
+
 async function act(request: Request): Promise<Response> {
   if (fromElsewhere(request)) return refuse(403, "Only this site can do that.");
   const parsed = Action.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return refuse(400, z.prettifyError(parsed.error));
   const wish = parsed.data;
-
-  const headers = new Headers();
-  if (wish.action === "sign-in") {
-    const person = await samplePeople()
-      .where(sql`lower(handle)`, "=", wish.handle.toLowerCase())
-      .executeTakeFirst();
-    if (!person) return refuse(404, "There is no sample person with that handle.");
-    headers.set("set-cookie", signInAs(person.id));
-  } else if (wish.action === "sign-out") headers.set("set-cookie", signOut);
-  else await skipDays(db(), wish.days);
-  return Response.json({ ok: true }, { headers });
+  switch (wish.action) {
+    case "sign-in": {
+      const person = await samplePeople()
+        .where(sql`lower(handle)`, "=", wish.handle.toLowerCase())
+        .executeTakeFirst();
+      return person
+        ? answer([signInAs(person.id)])
+        : refuse(404, "There is no sample person with that handle.");
+    }
+    case "newcomer":
+      return answer(signInAsNewcomer());
+    case "sign-out":
+      return answer(signOut);
+    case "skip":
+      return skip(await viewerOf(request.headers), wish.days);
+  }
 }
 
 const off = () => new Response("Not found", { status: 404 });

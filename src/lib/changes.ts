@@ -25,9 +25,12 @@ type Send = <Variables, Answer>(
 export function useSignInFirst() {
   const client = useQueryClient();
   const router = useRouter();
-  return (next = router.latestLocation.href) => {
+  return (next?: string) => {
     if (readMe(client)?.person) return false;
-    void router.navigate({ to: "/sign-in", search: { next } });
+    void router.navigate({
+      to: "/sign-in",
+      search: { next: next ?? router.latestLocation.href },
+    });
     return true;
   };
 }

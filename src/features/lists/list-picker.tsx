@@ -18,11 +18,11 @@ import { DialogBody } from "#/ui/shared-dialog.tsx";
 /** Your own lists, checked where someone is in them. A press is all it takes. */
 export const ListPicker = ({ person }: { person: Person }) => (
   <DialogBody>
-    <AutoHeight>
+    <AutoHeight className="-mx-2">
       <Pages
         name={person.id}
         failed="Your lists didn’t load"
-        skeleton={<span className="skeleton my-4 block h-2.5 w-40 rounded-full" />}
+        skeleton={<span className="skeleton mx-2 my-4 block h-2.5 w-40 rounded-full" />}
       >
         <Choices person={person} />
       </Pages>
@@ -37,13 +37,15 @@ function Choices({ person }: { person: Person }) {
   const { setMember } = useListChanges();
   if (lists.length === 0)
     return (
-      <p className="pb-4 text-14 text-ink-2">You have no lists of your own yet. Name one below.</p>
+      <p className="px-2 pb-4 text-14 text-ink-2">
+        You have no lists of your own yet. Name one below.
+      </p>
     );
   return (
     <ul className="pb-3">
       {lists.map((list) => (
         <li key={list.id}>
-          <label className="-mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 text-15 select-none hover:bg-fill">
+          <label className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-15 select-none hover:bg-fill">
             <input
               type="checkbox"
               checked={list.has ?? false}

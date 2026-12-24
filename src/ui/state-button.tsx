@@ -46,9 +46,9 @@ export function StateButton({ isOn, start, now, stop, about, onPress }: StateBut
         <AnimatePresence initial={false}>
           <m.span
             key={isOn ? now : start}
-            initial={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0, y: "80%" }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8, transition: { y: settle, opacity: { duration: 0.09 } } }}
+            exit={{ opacity: 0, y: "-80%", transition: { y: settle, opacity: { duration: 0.09 } } }}
             transition={{ y: settle, opacity: { duration: 0.14, delay: 0.04 } }}
           >
             {offersStop ? (

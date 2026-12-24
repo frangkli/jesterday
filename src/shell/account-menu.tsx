@@ -1,8 +1,8 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 
-import { local } from "#/lib/local.ts";
 import { useMe } from "#/lib/me.ts";
+import { signOut } from "#/lib/sign-out.ts";
 import { useIsPhone } from "#/lib/use-media.ts";
 import { useCompose } from "#/state/compose.tsx";
 import { setTheme, type Theme, useTheme } from "#/state/theme.ts";
@@ -19,6 +19,7 @@ import {
 } from "#/ui/icons.tsx";
 import { Kbd } from "#/ui/kbd.tsx";
 import { MenuChoice, MenuItem, MenuSeparator, SharedMenu } from "#/ui/menu.tsx";
+import { toast } from "#/ui/toast.ts";
 
 import { accountMenu } from "./account-button.tsx";
 import { LocalTools } from "./local-tools.tsx";
@@ -38,6 +39,11 @@ export function AccountMenu() {
   const { setShortcutsOpen } = useCompose();
   if (!person) return null;
   const { handle } = person;
+  const leave = () => {
+    signOut(features).catch(() =>
+      toast("You’re still signed in. Check your connection.", undefined, "note"),
+    );
+  };
   return (
     <SharedMenu
       handle={accountMenu}
@@ -82,14 +88,11 @@ export function AccountMenu() {
             <>
               <LocalTools />
               <MenuSeparator />
-              <MenuItem
-                icon={<LogOutIcon />}
-                onClick={() => void local({ action: "sign-out" }, "/")}
-              >
-                Log out
-              </MenuItem>
             </>
           )}
+          <MenuItem icon={<LogOutIcon />} onClick={leave}>
+            Sign out
+          </MenuItem>
         </>
       )}
     </SharedMenu>
