@@ -39,7 +39,7 @@ It prints an `https://` address that opens on your other devices. `tailscale ser
 | `vp run db:types`         | Types for the tables, after a change in `migrations`                                              |
 | `vp run start`            | The built site, as it runs on a server                                                            |
 
-To start over with fresh sample data: `docker compose down --volumes`. That empties the databases of every copy of this project on your machine.
+`vp run db --reset` starts over with fresh sample data.
 
 ## Folders
 
