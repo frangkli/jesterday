@@ -4,6 +4,7 @@ import type { List, PersonCard } from "#/shared/contract.ts";
 
 import type { Database } from "../db.ts";
 import { forbidden, invalid, notFound } from "../errors.ts";
+import { oneLine } from "../text.ts";
 import { pageOfPeople } from "./page.ts";
 import { loadPeople, notBlocked, type Viewer } from "./read.ts";
 
@@ -103,12 +104,18 @@ interface ListFields {
   private: boolean;
 }
 
+function tidy(list: ListFields): ListFields {
+  const name = oneLine(list.name);
+  if (!name) throw invalid("Give the list a name.");
+  return { ...list, name, description: oneLine(list.description) };
+}
+
 /** The client picks the id, so sending the same list twice still makes one. */
 export async function createList(db: Database, viewer: string, list: ListFields): Promise<List> {
   await db.transaction().execute(async (tx) => {
     await tx
       .insertInto("lists")
-      .values({ ...list, ownerId: viewer })
+      .values({ ...tidy(list), ownerId: viewer })
       .onConflict((conflict) => conflict.doNothing())
       .execute();
     await requireOwn(tx, viewer, list.id);
@@ -121,11 +128,8 @@ export async function createList(db: Database, viewer: string, list: ListFields)
   return getList(db, viewer, list.id);
 }
 
-export async function updateList(
-  db: Database,
-  viewer: string,
-  { id, ...fields }: ListFields,
-): Promise<List> {
+export async function updateList(db: Database, viewer: string, list: ListFields): Promise<List> {
+  const { id, ...fields } = tidy(list);
   await requireOwn(db, viewer, id);
   await db.transaction().execute(async (tx) => {
     await tx.updateTable("lists").set(fields).where("id", "=", id).execute();

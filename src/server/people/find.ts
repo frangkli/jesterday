@@ -4,6 +4,7 @@ import type { Person, PersonCard } from "#/shared/contract.ts";
 
 import type { Database } from "../db.ts";
 import { isWelcome } from "../feeds/rules.ts";
+import { oneLine } from "../text.ts";
 import { loadCards, loadPeople, notBlocked, type Viewer } from "./read.ts";
 
 const SUGGESTED = 20;
@@ -45,7 +46,7 @@ async function matchPeople(
   typed: string,
   { limit, offset = 0 }: { limit: number; offset?: number },
 ) {
-  const text = typed.replaceAll("\0", "").trim().replace(/^@/, "").toLowerCase();
+  const text = oneLine(typed).replace(/^@/, "").toLowerCase();
   if (!text) return [];
   const start = text.replaceAll(/[\\%_]/g, "\\$&");
   const starts = sql<boolean>`(lower(handle) LIKE ${`${start}%`}
@@ -67,7 +68,7 @@ async function matchPeople(
 
 /** For `@` while writing. Nothing typed yet gives the people you followed last. */
 export async function findPeople(db: Database, viewer: string, typed: string): Promise<Person[]> {
-  const ids = typed.replace(/^@/, "").trim()
+  const ids = oneLine(typed).replace(/^@/, "")
     ? await matchPeople(db, viewer, typed, { limit: FOUND })
     : (
         await db
