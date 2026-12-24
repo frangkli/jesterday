@@ -78,3 +78,5 @@ Settings are environment variables, checked in `src/server/env.ts`. On your own 
 1. `railway config plan` shows what would change, and `railway config apply` does it.
 2. Type the Clerk and KLIPY keys into the variables of `web`, and give it a domain. It doesn’t start without one.
 3. From then on every push to `main` goes live once CI has passed.
+
+Created in [T3 Code](https://t3.codes).
