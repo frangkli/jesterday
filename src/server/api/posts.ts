@@ -1,7 +1,6 @@
 import { db } from "../db.ts";
 import {
   countViews,
-  report,
   setConversationMuted,
   setHidden,
   setLike,
@@ -14,9 +13,8 @@ import { listPeople, listQuotes, listSaved } from "../posts/lists.ts";
 import { removePost, removeRepost } from "../posts/remove.ts";
 import { listReplies, loadThread } from "../posts/thread.ts";
 import { replyTo, schedulePost, scheduleRepost } from "../posts/write.ts";
-import { open, signedIn } from "./base.ts";
-
-const done = { ok: true } as const;
+import { reportPost } from "../reports.ts";
+import { done, open, signedIn } from "./base.ts";
 
 export const posts = {
   schedule: signedIn.posts.schedule.handler(({ context, input }) =>
@@ -74,7 +72,7 @@ export const posts = {
     listQuotes(db(), context.viewer, input),
   ),
   report: signedIn.posts.report.handler(async ({ context, input }) => {
-    await report(db(), context.viewer, input.id, input.reason);
+    await reportPost(db(), context.viewer, input.id, input.reason);
     return done;
   }),
   saved: signedIn.posts.saved.handler(({ context, input }) =>

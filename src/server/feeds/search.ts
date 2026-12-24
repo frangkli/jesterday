@@ -3,7 +3,8 @@ import { sql } from "kysely";
 import type { FeedPage, Trend } from "#/shared/contract.ts";
 import { parseEntities } from "#/shared/text.ts";
 
-import { type Database, exact, readCursor, writeCursor } from "../db.ts";
+import type { Database } from "../db.ts";
+import { exact, readCursor, writeCursor } from "../page.ts";
 import { notBlocked, type Viewer } from "../people/read.ts";
 import { oneLine } from "../text.ts";
 import { type Line, lineColumns, lineTables, toRows } from "./lines.ts";

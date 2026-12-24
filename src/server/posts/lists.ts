@@ -1,45 +1,13 @@
-import { type RawBuilder, sql } from "kysely";
+import { sql } from "kysely";
 
 import type { FeedPage } from "#/shared/contract.ts";
 
-import { type Database, exact, readCursor, writeCursor } from "../db.ts";
+import type { Database } from "../db.ts";
 import { forbidden } from "../errors.ts";
 import { isWanted, isWelcome, loadReader } from "../feeds/rules.ts";
-import { loadCards, notBlocked, type Viewer } from "../people/read.ts";
+import { pageOfIds, type Source } from "../page.ts";
+import { notBlocked, pageOfPeople, type Viewer } from "../people/read.ts";
 import { findPost, isGone, loadPosts } from "./read.ts";
-
-const PAGE = 30;
-
-interface Source {
-  from: RawBuilder<unknown>;
-  where: RawBuilder<boolean>;
-  /** The columns that say what to list and since when. */
-  id: string;
-  at: string;
-}
-
-/** One page of ids, the latest first. */
-async function pageOfIds(
-  db: Database,
-  cursor: string | undefined,
-  { from, where, id, at }: Source,
-) {
-  const after = readCursor(cursor);
-  const { rows } = await sql<{ id: string; at: string }>`
-    SELECT ${sql.ref(id)} AS id, ${exact(at)} AS at FROM ${from}
-    WHERE ${where} AND ${
-      after ? sql`(${sql.ref(at)}, ${sql.ref(id)}) < (${after.at}, ${after.id})` : sql`true`
-    }
-    ORDER BY ${sql.ref(at)} DESC, ${sql.ref(id)} DESC
-    LIMIT ${PAGE + 1}
-  `.execute(db);
-  const shown = rows.slice(0, PAGE);
-  const last = shown.at(-1);
-  return {
-    ids: shown.map((row) => row.id),
-    next: rows.length > PAGE && last ? writeCursor(last) : null,
-  };
-}
 
 async function pageOfPosts(
   db: Database,
@@ -94,8 +62,9 @@ export async function listPeople(
   const { authorId } = await findPost(db, viewer, id);
   if (what === "likes" && authorId !== viewer)
     throw forbidden("Only its author can see who liked a post.");
-  const { ids, next } = await pageOfIds(
+  return pageOfPeople(
     db,
+    viewer,
     cursor,
     what === "likes"
       ? {
@@ -112,5 +81,4 @@ export async function listPeople(
           at: "posts.publishedAt",
         },
   );
-  return { items: await loadCards(db, viewer, ids), next };
 }

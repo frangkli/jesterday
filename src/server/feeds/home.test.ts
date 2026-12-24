@@ -77,7 +77,7 @@ test("what waits is in nobody's feed, not even its author's", async () => {
   );
   for (const name of EVERY) {
     expect(await read("me", name)).toEqual(["a1"]);
-    expect(await freshRows(db, "me", name, hoursAgo(10).toISOString())).toMatchObject({ count: 1 });
+    expect(await freshRows(db, "me", name, hoursAgo(10))).toMatchObject({ count: 1 });
   }
 });
 
@@ -143,7 +143,7 @@ test("nothing of people you blocked or muted, or who blocked you", async () => {
   );
   for (const name of EVERY) {
     expect(await read("me", name)).toEqual(["d1"]);
-    expect((await freshRows(db, "me", name, hoursAgo(20).toISOString())).count).toBe(1);
+    expect((await freshRows(db, "me", name, hoursAgo(20))).count).toBe(1);
   }
   // A mute works one way, and nobody else is concerned.
   expect(await read("cat", "for-you")).toHaveLength(5);
@@ -206,7 +206,7 @@ describe("deletion notes", () => {
         "- bob post 1",
         "- ann post 1",
       ]);
-    expect((await freshRows(db, "me", "following", hoursAgo(99).toISOString())).count).toBe(1);
+    expect((await freshRows(db, "me", "following", hoursAgo(99))).count).toBe(1);
   });
 
   test("stand below posts with likes in for-you", async () => {
@@ -335,7 +335,7 @@ test("what goes out while you read waits above, and is counted", async () => {
   for (const name of EVERY) {
     await db.deleteFrom("posts").where("publishedAt", ">", hoursAgo(40)).execute();
     const first = await homeFeed(db, "me", name);
-    expect(await freshRows(db, "me", name, first.asOf)).toEqual({ count: 0, people: [] });
+    expect(await freshRows(db, "me", name, new Date(first.asOf))).toEqual({ count: 0, people: [] });
     await addPosts(
       db,
       { id: "new", by: "ann", ago: 2 },
@@ -347,7 +347,7 @@ test("what goes out while you read waits above, and is counted", async () => {
     expect([...first.rows, ...second.rows].map((row) => row.key)).toEqual(
       Array.from({ length: 30 }, (_, index) => `p${index}`),
     );
-    expect(await freshRows(db, "me", name, first.asOf)).toMatchObject({
+    expect(await freshRows(db, "me", name, new Date(first.asOf))).toMatchObject({
       count: 2,
       people: [{ id: "bob" }, { id: "ann" }],
     });

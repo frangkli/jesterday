@@ -10,7 +10,7 @@ import {
   setMember,
   updateList,
 } from "../people/lists.ts";
-import { open, signedIn } from "./base.ts";
+import { done, open, signedIn } from "./base.ts";
 
 export const lists = {
   all: signedIn.lists.all.handler(({ context, input }) =>
@@ -25,21 +25,21 @@ export const lists = {
   ),
   remove: signedIn.lists.remove.handler(async ({ context, input }) => {
     await removeList(db(), context.viewer, input.id);
-    return { ok: true };
+    return done;
   }),
   people: open.lists.people.handler(({ context, input }) =>
     listPeople(db(), context.viewer, input.id, input.what, input.cursor),
   ),
   setMember: signedIn.lists.setMember.handler(async ({ context, input }) => {
     await setMember(db(), context.viewer, input.id, input.personId, input.on);
-    return { ok: true };
+    return done;
   }),
   follow: signedIn.lists.follow.handler(async ({ context, input }) => {
     await followList(db(), context.viewer, input.id, input.on);
-    return { ok: true };
+    return done;
   }),
   pin: signedIn.lists.pin.handler(async ({ context, input }) => {
     await pinList(db(), context.viewer, input.id, input.on);
-    return { ok: true };
+    return done;
   }),
 };

@@ -7,7 +7,7 @@ import {
 } from "../auth/profile.ts";
 import { db } from "../db.ts";
 import { blockedPeople, mutedPeople, mutedWords, setMutedWord } from "../people/settings.ts";
-import { open, signedIn } from "./base.ts";
+import { done, open, signedIn } from "./base.ts";
 
 export const me = {
   get: open.me.get.handler(({ context }) => loadMe(db(), context.viewer)),
@@ -21,7 +21,7 @@ export const me = {
   ),
   remove: signedIn.me.remove.handler(async ({ context, input }) => {
     await removeProfile(db(), context.viewer, input.handle);
-    return { ok: true };
+    return done;
   }),
   muted: signedIn.me.muted.handler(({ context, input }) =>
     mutedPeople(db(), context.viewer, input.cursor),

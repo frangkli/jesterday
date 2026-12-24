@@ -104,7 +104,7 @@ test("kinds, sizes and the number of uploads have limits", async () => {
   const bob = await world.person("bob");
   await sql`
     INSERT INTO media (id, owner_id, kind, type, key, bytes, width, height)
-    SELECT n, ${bob}, 'image', 'image/webp', n, 1, 1, 1 FROM generate_series(1, 300) AS n`.execute(
+    SELECT n, ${bob}, 'image', 'image/webp', n, 1, 1, 1 FROM generate_series(1, 1000) AS n`.execute(
     world.db,
   );
   await expect(

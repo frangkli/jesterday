@@ -7,6 +7,6 @@ export const feeds = {
     homeFeed(db(), context.viewer, input.name, input.cursor),
   ),
   fresh: open.feeds.fresh.handler(({ context, input }) =>
-    freshRows(db(), context.viewer, input.name, input.since),
+    freshRows(db(), context.viewer, input.name, new Date(input.since)),
   ),
 };

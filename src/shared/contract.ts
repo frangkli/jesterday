@@ -206,10 +206,7 @@ const FeedName = z.string().check(z.regex(/^(for-you|following|list:[0-9a-z]{16}
 
 const NewPart = z.object({
   text: Text,
-  media: z._default(
-    z.array(z.object({ id: z.string(), alt: z._default(text(LIMITS.altLength), "") })),
-    [],
-  ),
+  media: z._default(z.array(z.object({ id: Id, alt: z._default(text(LIMITS.altLength), "") })), []),
   /** At most one part of a post may have one. */
   poll: z.optional(
     z.nullable(
@@ -386,7 +383,7 @@ export const contract = {
           name: z.string().check(z.trim(), z.minLength(1), z.maxLength(LIMITS.name)),
           bio: z.optional(text(LIMITS.bio)),
           /** An uploaded photo. Leave out to keep the one from the sign-in. */
-          avatarId: z.optional(z.nullable(z.string())),
+          avatarId: z.optional(z.nullable(Id)),
         }),
       )
       .errors({ HANDLE_TAKEN: { status: 409 } })
@@ -401,8 +398,8 @@ export const contract = {
           location: z.optional(text(LIMITS.location)),
           website: z.optional(text(LIMITS.website)),
           /** An uploaded photo, or null to remove it. */
-          avatarId: z.optional(z.nullable(z.string())),
-          bannerId: z.optional(z.nullable(z.string())),
+          avatarId: z.optional(z.nullable(Id)),
+          bannerId: z.optional(z.nullable(Id)),
         }),
       )
       .errors({ HANDLE_TAKEN: { status: 409 } })
@@ -461,7 +458,7 @@ export const contract = {
           id: Id,
           text: Text,
           media: z._default(
-            z.array(z.object({ id: z.string(), alt: z._default(text(LIMITS.altLength), "") })),
+            z.array(z.object({ id: Id, alt: z._default(text(LIMITS.altLength), "") })),
             [],
           ),
           noLink: z.optional(z.boolean()),

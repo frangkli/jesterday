@@ -2,7 +2,8 @@ import { type RawBuilder, sql } from "kysely";
 
 import type { FeedPage, Person } from "#/shared/contract.ts";
 
-import { type Database, exact } from "../db.ts";
+import type { Database } from "../db.ts";
+import { exact, isExact } from "../page.ts";
 import { getList } from "../people/lists.ts";
 import { loadPeople, type Viewer } from "../people/read.ts";
 import { isNewestNote, type Line, lineColumns, lineTables, toRows } from "./lines.ts";
@@ -22,13 +23,12 @@ interface Place {
   after: { rank: string; id: string } | null;
 }
 
-const TIME = String.raw`(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)`;
-const PLACE = new RegExp(`^${TIME}\\|${TIME}\\|([0-9a-z]{1,16})$`);
-
 /** A cursor we did not write reads as the first page. */
 function readPlace(cursor: string | undefined): Place | null {
-  const [, asOf, rank, id] = PLACE.exec(cursor ?? "") ?? [];
-  return asOf && rank && id ? { asOf, after: { rank, id } } : null;
+  const [asOf = "", rank = "", id = ""] = cursor?.split("|") ?? [];
+  return isExact(asOf) && isExact(rank) && /^[0-9a-z]{1,16}$/.test(id)
+    ? { asOf, after: { rank, id } }
+    : null;
 }
 
 /** The latest that is out, not the time of now: something may be going out this very moment. */
@@ -58,7 +58,7 @@ const NEAR = 2000;
  * someone who follows few people, or quiet ones, does not wait for a search through everything.
  */
 const byTime =
-  (people: RawBuilder<unknown>, since = "-infinity"): Source =>
+  (people: RawBuilder<unknown>, since: Date | "-infinity" = "-infinity"): Source =>
   async (db, reader, { asOf, after }, limit) => {
     const batch = limit * 2;
     const lines: Line[] = [];
@@ -170,7 +170,7 @@ const byHeat: Source = async (db, reader, { asOf, after }, limit) => {
 };
 
 /** Fails for a list the viewer may not see. Signed out, "following" is "for-you" too. */
-async function sourceOf(db: Database, viewer: Viewer, name: string, since?: string) {
+async function sourceOf(db: Database, viewer: Viewer, name: string, since?: Date) {
   if (name.startsWith("list:")) {
     const { id } = await getList(db, viewer, name.slice("list:".length));
     return byTime(sql`SELECT user_id AS id FROM list_members WHERE list_id = ${id}`, since);
@@ -206,15 +206,13 @@ export async function freshRows(
   db: Database,
   viewer: Viewer,
   name: string,
-  since: string,
+  since: Date,
 ): Promise<{ count: number; people: Person[] }> {
   const reader = await loadReader(db, viewer);
   const place = { asOf: await latest(db), after: null };
   const source = await sourceOf(db, viewer, name, since);
   const lines = await source(db, reader, place, source === byHeat ? PAGE : MOST_FRESH);
-  const fresh = lines.filter(
-    (line) => !line.deleted && line.publishedAt.getTime() > Date.parse(since),
-  );
+  const fresh = lines.filter((line) => !line.deleted && line.publishedAt > since);
   const ids = [...new Set(fresh.map((line) => line.authorId))].slice(0, 3);
   const people = await loadPeople(db, ids);
   return { count: fresh.length, people: ids.flatMap((id) => people.get(id) ?? []) };

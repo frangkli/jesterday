@@ -3,8 +3,9 @@ import { type RawBuilder, sql } from "kysely";
 import type { Notification } from "#/shared/contract.ts";
 
 import { announce } from "../bus.ts";
-import { type Database, exact, readCursor, writeCursor } from "../db.ts";
+import type { Database } from "../db.ts";
 import { isClean, isWelcome, loadReader, type Reader } from "../feeds/rules.ts";
+import { exact, readCursor, writeCursor } from "../page.ts";
 import { isGone, loadPosts } from "../posts/read.ts";
 import { loadPeople } from "./read.ts";
 

@@ -161,8 +161,12 @@ export async function updateProfile(
         ...(bio === undefined ? {} : { bio: cleanBio(bio) }),
         ...(location === undefined ? {} : { location: oneLine(location) }),
         ...(website === undefined ? {} : { website: cleanWebsite(website) }),
-        ...(avatarId === undefined ? {} : { avatar: await takePhoto(tx, viewer, avatarId) }),
-        ...(bannerId === undefined ? {} : { banner: await takePhoto(tx, viewer, bannerId) }),
+        ...(avatarId === undefined
+          ? {}
+          : { avatar: await takePhoto(tx, viewer, avatarId, unused) }),
+        ...(bannerId === undefined
+          ? {}
+          : { banner: await takePhoto(tx, viewer, bannerId, unused) }),
       };
       if (Object.keys(changes).length === 0) return;
       await tx.updateTable("users").set(changes).where("id", "=", viewer).execute();
@@ -176,8 +180,16 @@ export async function updateProfile(
   return loadProfile(db, viewer, viewer);
 }
 
-/** From here on the photo belongs to the profile, so its upload is no longer a loose one to clean up. */
-async function takePhoto(tx: Database, viewer: string, id: string | null) {
+/**
+ * From here on the photo belongs to the profile, so its upload is no longer a loose one to clean up.
+ * A profile has one size of it. The smaller copy is added to `unused`.
+ */
+async function takePhoto(
+  tx: Database,
+  viewer: string,
+  id: string | null,
+  unused: (string | null)[],
+) {
   if (id === null) return null;
   const upload = await tx
     .deleteFrom("media")
@@ -185,10 +197,11 @@ async function takePhoto(tx: Database, viewer: string, id: string | null) {
     .where("ownerId", "=", viewer)
     .where("postId", "is", null)
     .where("kind", "=", "image")
-    .returning("key")
+    .returning(["key", "smallKey"])
     .executeTakeFirst();
   if (!upload || !(await storage().has(upload.key)))
     throw invalid("That photo is missing. Add it again.");
+  unused.push(upload.smallKey);
   return upload.key;
 }
 

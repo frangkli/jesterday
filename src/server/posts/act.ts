@@ -1,8 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import { sql } from "kysely";
 
-import type { Counts, Poll, Post, ReplyPolicy, ReportReason } from "#/shared/contract.ts";
-import { newId } from "#/shared/id.ts";
+import type { Counts, Poll, Post, ReplyPolicy } from "#/shared/contract.ts";
 
 import type { Database } from "../db.ts";
 import { forbidden, invalid, notFound } from "../errors.ts";
@@ -147,14 +146,6 @@ export async function setConversationMuted(db: Database, viewer: string, id: str
         .where("userId", "=", viewer)
         .where("rootId", "=", rootId)
         .execute());
-}
-
-export async function report(db: Database, viewer: string, id: string, reason: ReportReason) {
-  const { authorId } = await findPost(db, viewer, id);
-  await db
-    .insertInto("reports")
-    .values({ id: newId(), reporterId: viewer, userId: authorId, postId: id, reason })
-    .execute();
 }
 
 /** Counts each post once per call, and never your own. */

@@ -3,26 +3,26 @@ import { sql } from "kysely";
 import type { Database } from "../db.ts";
 import { invalid } from "../errors.ts";
 import { oneLine } from "../text.ts";
-import { pageOfPeople } from "./page.ts";
+import { pageOfPeople } from "./read.ts";
 
 /** Every post in a feed is checked against all of them. */
 const MOST_WORDS = 200;
 
 export const mutedPeople = (db: Database, viewer: string, cursor?: string) =>
-  pageOfPeople(
-    db,
-    viewer,
-    { table: "mutes", person: "mutedId", where: sql`muter_id = ${viewer}` },
-    cursor,
-  );
+  pageOfPeople(db, viewer, cursor, {
+    from: sql`mutes`,
+    where: sql`muter_id = ${viewer}`,
+    id: "mutedId",
+    at: "createdAt",
+  });
 
 export const blockedPeople = (db: Database, viewer: string, cursor?: string) =>
-  pageOfPeople(
-    db,
-    viewer,
-    { table: "blocks", person: "blockedId", where: sql`blocker_id = ${viewer}` },
-    cursor,
-  );
+  pageOfPeople(db, viewer, cursor, {
+    from: sql`blocks`,
+    where: sql`blocker_id = ${viewer}`,
+    id: "blockedId",
+    at: "createdAt",
+  });
 
 /** The latest first. */
 export async function mutedWords(db: Database, viewer: string): Promise<string[]> {

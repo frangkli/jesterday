@@ -1,5 +1,4 @@
-import type { Relation, ReportReason } from "#/shared/contract.ts";
-import { newId } from "#/shared/id.ts";
+import type { Relation } from "#/shared/contract.ts";
 
 import type { Database } from "../db.ts";
 import { forbidden, invalid, notFound } from "../errors.ts";
@@ -60,15 +59,6 @@ export function setMute(db: Database, viewer: string, id: string, on: boolean) {
         .where("mutedId", "=", id)
         .execute();
   });
-}
-
-export async function reportPerson(db: Database, viewer: string, id: string, reason: ReportReason) {
-  if (id === viewer) throw invalid("You can’t report yourself.");
-  if ((await loadCards(db, viewer, [id])).length === 0) throw notFound("This person");
-  await db
-    .insertInto("reports")
-    .values({ id: newId(), reporterId: viewer, userId: id, reason })
-    .execute();
 }
 
 /**

@@ -5,8 +5,7 @@ import type { List, PersonCard } from "#/shared/contract.ts";
 import type { Database } from "../db.ts";
 import { forbidden, invalid, notFound } from "../errors.ts";
 import { oneLine } from "../text.ts";
-import { pageOfPeople } from "./page.ts";
-import { loadPeople, notBlocked, type Viewer } from "./read.ts";
+import { loadPeople, notBlocked, pageOfPeople, type Viewer } from "./read.ts";
 
 const MOST_PINNED = 5;
 
@@ -15,7 +14,8 @@ const maySee = (viewer: Viewer) => sql<boolean>`(
   lists.owner_id = ${viewer} OR (NOT lists.private AND ${notBlocked(viewer, "lists.ownerId")})
 )`;
 
-function selectLists(db: Database, viewer: Viewer) {
+/** With `personId`, `has` says whether they are in it, for your own lists only. */
+function selectLists(db: Database, viewer: Viewer, personId: string | null = null) {
   return db
     .selectFrom("lists")
     .leftJoin("listFollows as mine", (join) =>
@@ -33,17 +33,16 @@ function selectLists(db: Database, viewer: Viewer) {
       sql<number>`(SELECT count(*)::int FROM list_follows WHERE list_id = lists.id)`.as(
         "followers",
       ),
+      sql<boolean | null>`CASE WHEN lists.owner_id = ${viewer} AND ${personId}::text IS NOT NULL
+        THEN EXISTS (SELECT FROM list_members WHERE list_id = lists.id AND user_id = ${personId})
+      END`.as("has"),
     ])
     .where(maySee(viewer));
 }
 
 type Row = Awaited<ReturnType<ReturnType<typeof selectLists>["execute"]>>[number];
 
-async function toLists(
-  db: Database,
-  rows: Row[],
-  has?: (row: Row) => List["has"],
-): Promise<List[]> {
+async function toLists(db: Database, rows: Row[]): Promise<List[]> {
   const owners = await loadPeople(
     db,
     rows.map((row) => row.ownerId),
@@ -57,31 +56,19 @@ async function toLists(
     members: row.members,
     followers: row.followers,
     mine: { following: row.following, pinned: row.pinnedAt !== null },
-    has: has?.(row) ?? null,
+    has: row.has,
   }));
 }
 
-/** Yours and the ones you follow, pinned first. `personId` fills in `has`, in your own lists. */
+/** Yours and the ones you follow, pinned first. */
 export async function allLists(db: Database, viewer: string, personId?: string): Promise<List[]> {
-  const rows = await selectLists(db, viewer)
+  const rows = await selectLists(db, viewer, personId)
     .where("mine.userId", "is not", null)
     .orderBy("mine.pinnedAt", (order) => order.asc().nullsLast())
     .orderBy("mine.createdAt", "desc")
     .orderBy("lists.id", "desc")
     .execute();
-  if (personId === undefined) return toLists(db, rows);
-  const holding = await db
-    .selectFrom("listMembers")
-    .select("listId")
-    .where("userId", "=", personId)
-    .where(
-      "listId",
-      "in",
-      rows.map((row) => row.id),
-    )
-    .execute();
-  const ids = new Set(holding.map((row) => row.listId));
-  return toLists(db, rows, (row) => (row.ownerId === viewer ? ids.has(row.id) : null));
+  return toLists(db, rows);
 }
 
 export async function getList(db: Database, viewer: Viewer, id: string): Promise<List> {
@@ -157,17 +144,12 @@ export async function listPeople(
   cursor?: string,
 ): Promise<{ items: PersonCard[]; next: string | null }> {
   await getList(db, viewer, id);
-  const table = what === "members" ? "listMembers" : "listFollows";
-  return pageOfPeople(
-    db,
-    viewer,
-    {
-      table,
-      person: "userId",
-      where: sql`list_id = ${id} AND ${notBlocked(viewer, `${table}.userId`)}`,
-    },
-    cursor,
-  );
+  return pageOfPeople(db, viewer, cursor, {
+    from: what === "members" ? sql`list_members person` : sql`list_follows person`,
+    where: sql`list_id = ${id} AND ${notBlocked(viewer, "person.userId")}`,
+    id: "person.userId",
+    at: "person.createdAt",
+  });
 }
 
 export async function setMember(

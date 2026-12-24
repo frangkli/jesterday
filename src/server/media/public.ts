@@ -53,7 +53,9 @@ const internet: Internet = {
 
 /** The address if a stranger may point us at it: a named site on the usual ports, and not our own. */
 export function publicUrl(address: string, base?: string): URL | null {
-  const url = address.length > MAX_ADDRESS ? null : URL.parse(address, base);
+  // Postgres refuses a zero character, and a longer key.
+  const isUsable = !address.includes("\0") && Buffer.byteLength(address) <= MAX_ADDRESS;
+  const url = isUsable ? URL.parse(address, base) : null;
   if (!url || !/^https?:$/.test(url.protocol)) return null;
   if (url.username || url.password || url.port) return null;
   // The parser has already turned 127.1, 0x7f000001 and 2130706433 into 127.0.0.1.

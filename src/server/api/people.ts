@@ -2,8 +2,9 @@ import { db } from "../db.ts";
 import { profileFeed } from "../feeds/profile.ts";
 import { findPeople, suggestedPeople } from "../people/find.ts";
 import { connections, findByHandle, loadProfile } from "../people/profile.ts";
-import { reportPerson, setBlock, setFollow, setMute } from "../people/relations.ts";
-import { open, signedIn } from "./base.ts";
+import { setBlock, setFollow, setMute } from "../people/relations.ts";
+import { reportPerson } from "../reports.ts";
+import { done, open, signedIn } from "./base.ts";
 
 export const people = {
   get: open.people.get.handler(async ({ context, input }) =>
@@ -42,6 +43,6 @@ export const people = {
   ),
   report: signedIn.people.report.handler(async ({ context, input }) => {
     await reportPerson(db(), context.viewer, input.id, input.reason);
-    return { ok: true };
+    return done;
   }),
 };

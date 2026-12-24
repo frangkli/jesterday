@@ -5,8 +5,7 @@ import type { PersonCard, Profile } from "#/shared/contract.ts";
 import type { Database } from "../db.ts";
 import { notFound } from "../errors.ts";
 import { mediaUrl } from "../media/url.ts";
-import { pageOfPeople } from "./page.ts";
-import { loadCards, loadPeople, notBlocked, type Viewer } from "./read.ts";
+import { loadCards, loadPeople, notBlocked, pageOfPeople, type Viewer } from "./read.ts";
 
 /** Someone's id, or an error if nobody has this handle. */
 export async function findByHandle(db: Database, handle: string): Promise<string> {
@@ -92,7 +91,7 @@ export async function connections(
   cursor?: string,
 ): Promise<{ items: PersonCard[]; next: string | null }> {
   if (await areApart(db, viewer, id)) return { items: [], next: null };
-  const person = what === "following" ? "followedId" : "followerId";
+  const person = what === "following" ? "follows.followedId" : "follows.followerId";
   const where = {
     followers: sql<boolean>`followed_id = ${id}`,
     following: sql<boolean>`follower_id = ${id}`,
@@ -100,14 +99,10 @@ export async function connections(
       SELECT followed_id FROM follows WHERE follower_id = ${viewer}
     )`,
   }[what];
-  return pageOfPeople(
-    db,
-    viewer,
-    {
-      table: "follows",
-      person,
-      where: sql`${where} AND ${notBlocked(viewer, `follows.${person}`)}`,
-    },
-    cursor,
-  );
+  return pageOfPeople(db, viewer, cursor, {
+    from: sql`follows`,
+    where: sql`${where} AND ${notBlocked(viewer, person)}`,
+    id: person,
+    at: "follows.createdAt",
+  });
 }
