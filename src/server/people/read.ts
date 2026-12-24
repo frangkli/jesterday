@@ -1,10 +1,9 @@
-import { type ExpressionBuilder, sql } from "kysely";
+import { sql } from "kysely";
 
 import type { Person, PersonCard } from "#/shared/contract.ts";
 
 import type { Database } from "../db.ts";
 import { mediaUrl } from "../media/url.ts";
-import type { DB } from "../schema.gen.ts";
 
 /** Whoever is asking. Null when signed out. */
 export type Viewer = string | null;
@@ -13,14 +12,21 @@ export type Viewer = string | null;
  * True unless one of the two has blocked the other. Use it wherever people or posts are listed.
  * `column` holds the other person's id, such as "posts.authorId".
  */
-export const notBlocked = (viewer: Viewer, column: string) => (_eb: ExpressionBuilder<DB, never>) =>
+export const notBlocked = (viewer: Viewer, column: string) =>
   viewer === null
     ? sql<boolean>`true`
-    : sql<boolean>`NOT EXISTS (
-        SELECT FROM blocks
-        WHERE (blocker_id = ${viewer} AND blocked_id = ${sql.ref(column)})
-           OR (blocked_id = ${viewer} AND blocker_id = ${sql.ref(column)})
+    : // Two questions, not one with OR: Postgres can answer each from a small list in memory.
+      sql<boolean>`(
+        NOT EXISTS (SELECT FROM blocks WHERE blocker_id = ${viewer} AND blocked_id = ${sql.ref(column)})
+        AND NOT EXISTS (SELECT FROM blocks WHERE blocked_id = ${viewer} AND blocker_id = ${sql.ref(column)})
       )`;
+
+/** The same, and without people the viewer muted. For feeds and other lists that nobody asked for by name. */
+export const isWelcome = (viewer: Viewer, column: string) => sql<boolean>`(
+  ${notBlocked(viewer, column)} AND NOT EXISTS (
+    SELECT FROM mutes WHERE muter_id = ${viewer ?? ""} AND muted_id = ${sql.ref(column)}
+  )
+)`;
 
 /** Names and photos by id. Always the current ones, not those from the day a post was written. */
 export async function loadPeople(

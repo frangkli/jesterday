@@ -1,14 +1,47 @@
-import { signedIn } from "./base.ts";
-import { todo } from "./todo.ts";
+import { db } from "../db.ts";
+import { profileFeed } from "../feeds/profile.ts";
+import { findPeople, suggestedPeople } from "../people/find.ts";
+import { connections, findByHandle, loadProfile } from "../people/profile.ts";
+import { reportPerson, setBlock, setFollow, setMute } from "../people/relations.ts";
+import { open, signedIn } from "./base.ts";
 
 export const people = {
-  get: signedIn.people.get.handler(todo),
-  feed: signedIn.people.feed.handler(todo),
-  follow: signedIn.people.follow.handler(todo),
-  mute: signedIn.people.mute.handler(todo),
-  block: signedIn.people.block.handler(todo),
-  connections: signedIn.people.connections.handler(todo),
-  suggested: signedIn.people.suggested.handler(todo),
-  find: signedIn.people.find.handler(todo),
-  report: signedIn.people.report.handler(todo),
+  get: open.people.get.handler(async ({ context, input }) =>
+    loadProfile(db(), context.viewer, await findByHandle(db(), input.handle)),
+  ),
+  feed: open.people.feed.handler(async ({ context, input }) =>
+    profileFeed(
+      db(),
+      context.viewer,
+      await findByHandle(db(), input.handle),
+      input.tab,
+      input.cursor,
+    ),
+  ),
+  follow: signedIn.people.follow.handler(({ context, input }) =>
+    setFollow(db(), context.viewer, input.id, input.on),
+  ),
+  mute: signedIn.people.mute.handler(({ context, input }) =>
+    setMute(db(), context.viewer, input.id, input.on),
+  ),
+  block: signedIn.people.block.handler(({ context, input }) =>
+    setBlock(db(), context.viewer, input.id, input.on),
+  ),
+  connections: open.people.connections.handler(async ({ context, input }) =>
+    connections(
+      db(),
+      context.viewer,
+      await findByHandle(db(), input.handle),
+      input.what,
+      input.cursor,
+    ),
+  ),
+  suggested: open.people.suggested.handler(({ context }) => suggestedPeople(db(), context.viewer)),
+  find: signedIn.people.find.handler(({ context, input }) =>
+    findPeople(db(), context.viewer, input.q),
+  ),
+  report: signedIn.people.report.handler(async ({ context, input }) => {
+    await reportPerson(db(), context.viewer, input.id, input.reason);
+    return { ok: true };
+  }),
 };

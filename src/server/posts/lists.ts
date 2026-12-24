@@ -1,12 +1,11 @@
-import { expressionBuilder, type RawBuilder, sql } from "kysely";
+import { type RawBuilder, sql } from "kysely";
 
 import type { FeedPage } from "#/shared/contract.ts";
 
 import { type Database, exact, readCursor, writeCursor } from "../db.ts";
 import { forbidden } from "../errors.ts";
-import { isWanted, isWelcome, loadReader } from "../feeds/rules.ts";
-import { loadCards, notBlocked, type Viewer } from "../people/read.ts";
-import type { DB } from "../schema.gen.ts";
+import { isWanted, loadReader } from "../feeds/rules.ts";
+import { isWelcome, loadCards, notBlocked, type Viewer } from "../people/read.ts";
 import { findPost, isGone, loadPosts } from "./read.ts";
 
 const PAGE = 30;
@@ -81,7 +80,7 @@ export const listSaved = (db: Database, viewer: string, cursor: string | undefin
   pageOfPosts(db, viewer, cursor, {
     from: sql`saves JOIN posts ON posts.id = saves.post_id`,
     where: sql`saves.user_id = ${viewer}
-      AND ${notBlocked(viewer, "posts.authorId")(expressionBuilder<DB>())}`,
+      AND ${notBlocked(viewer, "posts.authorId")}`,
     id: "saves.postId",
     at: "saves.createdAt",
   });
@@ -95,21 +94,20 @@ export async function listPeople(
   const { authorId } = await findPost(db, viewer, id);
   if (what === "likes" && authorId !== viewer)
     throw forbidden("Only its author can see who liked a post.");
-  const reader = await loadReader(db, viewer);
   const { ids, next } = await pageOfIds(
     db,
     cursor,
     what === "likes"
       ? {
           from: sql`likes`,
-          where: sql`post_id = ${id} AND ${isWelcome(reader, "likes.userId")}`,
+          where: sql`post_id = ${id} AND ${isWelcome(viewer, "likes.userId")}`,
           id: "likes.userId",
           at: "likes.createdAt",
         }
       : {
           from: sql`posts`,
           where: sql`repost_of_id = ${id} AND published_at IS NOT NULL AND deleted_at IS NULL
-            AND ${isWelcome(reader, "posts.authorId")}`,
+            AND ${isWelcome(viewer, "posts.authorId")}`,
           id: "posts.authorId",
           at: "posts.publishedAt",
         },

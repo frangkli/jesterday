@@ -3,17 +3,10 @@ import { type RawBuilder, sql } from "kysely";
 import type { FeedPage, Person } from "#/shared/contract.ts";
 
 import { type Database, exact } from "../db.ts";
-import { loadPeople, type Viewer } from "../people/read.ts";
-import {
-  asText,
-  inUtc,
-  isNewestNote,
-  type Line,
-  lineColumns,
-  lineTables,
-  toRows,
-} from "./lines.ts";
-import { isWanted, isWelcome, loadReader, type Reader } from "./rules.ts";
+import { getList } from "../people/lists.ts";
+import { isWelcome, loadPeople, type Viewer } from "../people/read.ts";
+import { isNewestNote, type Line, lineColumns, lineTables, toRows } from "./lines.ts";
+import { isWanted, loadReader, type Reader } from "./rules.ts";
 
 const PAGE = 20;
 /** `freshRows` stops counting here. */
@@ -56,7 +49,14 @@ const peopleFollowed = (viewer: string) => sql`
   SELECT followed_id AS id FROM follows WHERE follower_id = ${viewer}
   UNION ALL SELECT ${viewer}`;
 
-/** For a feed of chosen people: what each of them did last, merged, the newest first. */
+/** How many of the latest posts to look through before asking for those of each person. */
+const NEAR = 2000;
+
+/**
+ * For a feed of chosen people, the newest first. Usually enough of it is among the latest posts of
+ * everyone, which is one quick read. Further back it merges what each person did last, so that
+ * someone who follows few people, or quiet ones, does not wait for a search through everything.
+ */
 const byTime =
   (people: RawBuilder<unknown>, since = "-infinity"): Source =>
   async (db, reader, { asOf, after }, limit) => {
@@ -66,18 +66,31 @@ const byTime =
     for (;;) {
       const { rows } = await sql<Line & { kept: boolean }>`
         WITH author AS MATERIALIZED (
-          SELECT id FROM (${people}) person WHERE ${isWelcome(reader, "person.id")}
-        ), latest AS MATERIALIZED (
+          SELECT id FROM (${people}) person WHERE ${isWelcome(reader.viewer, "person.id")}
+        ), everyone AS MATERIALIZED (
+          SELECT id, published_at, author_id FROM posts
+          WHERE published_at <= ${asOf} AND published_at > ${since} AND kind <> 'reply'
+            AND ${place ? sql`(published_at, id) < (${place.rank}, ${place.id})` : sql`true`}
+          ORDER BY published_at DESC, id DESC LIMIT ${NEAR}
+        ), near AS MATERIALIZED (
+          SELECT id, published_at FROM everyone WHERE author_id IN (SELECT id FROM author)
+          ORDER BY published_at DESC, id DESC LIMIT ${batch}
+        ), far AS MATERIALIZED (
           SELECT one.* FROM author CROSS JOIN LATERAL (
             SELECT id, published_at FROM posts
-            WHERE author_id = author.id AND kind <> 'reply'
-              AND published_at <= ${asOf} AND published_at > ${since}
-              AND ${place ? sql`(published_at, id) < (${place.rank}, ${place.id})` : sql`true`}
+            WHERE author_id = author.id AND published_at > ${since} AND kind <> 'reply'
+              AND (published_at, id) < (
+                SELECT published_at, id FROM everyone ORDER BY published_at, id LIMIT 1
+              )
             ORDER BY published_at DESC, id DESC LIMIT ${batch}
           ) one
+          WHERE (SELECT count(*) FROM near) < ${batch}
+            AND (SELECT count(*) FROM everyone) = ${NEAR}
+        ), latest AS MATERIALIZED (
+          SELECT * FROM (TABLE near UNION ALL TABLE far) one
           ORDER BY published_at DESC, id DESC LIMIT ${batch}
         )
-        SELECT ${lineColumns(asOf)}, ${asText(inUtc(sql`event.published_at`))} AS rank,
+        SELECT ${lineColumns(asOf)}, ${exact("event.publishedAt")} AS rank,
           CASE WHEN event.deleted_at IS NOT NULL THEN ${isNewestNote(asOf)}
             ELSE ${isWanted(reader, "post")} AND NOT EXISTS (
               SELECT FROM posts newer
@@ -116,12 +129,12 @@ const byHeat: Source = async (db, reader, { asOf, after }, limit) => {
 
   const lines = (push: RawBuilder<unknown>, who: RawBuilder<boolean>, from: RawBuilder<unknown>) =>
     sql`
-      SELECT ${lineColumns(asOf)}, event.hot + ${push} AS place
+      SELECT ${lineColumns(asOf)}, (event.hot + ${push}) AT TIME ZONE 'UTC' AS place
       FROM ${lineTables}
       WHERE event.published_at <= ${asOf} AND event.kind <> 'reply'
         AND ${after ? sql`(event.hot, event.id) < (${after.rank}::timestamp - ${push}, ${after.id})` : sql`true`}
         AND event.hot >= ${from}
-        AND ${who} AND ${isWelcome(reader, "event.authorId")}
+        AND ${who} AND ${isWelcome(reader.viewer, "event.authorId")}
         AND CASE WHEN event.deleted_at IS NOT NULL THEN ${isNewestNote(asOf)}
           ELSE ${isWanted(reader, "post")} AND NOT EXISTS (
             SELECT FROM posts other
@@ -133,7 +146,7 @@ const byHeat: Source = async (db, reader, { asOf, after }, limit) => {
               AND other.published_at <= ${asOf}
               AND other.published_at >= (event.hot + ${push} - ${PUSH}) AT TIME ZONE 'UTC'
               AND (other.hot + ${pushFor("other.authorId")}, other.id) > (event.hot + ${push}, event.id)
-              AND ${isWelcome(reader, "other.authorId")}
+              AND ${isWelcome(reader.viewer, "other.authorId")}
           ) END
       ORDER BY event.hot DESC, event.id DESC
       LIMIT ${limit}`;
@@ -146,27 +159,26 @@ const byHeat: Source = async (db, reader, { asOf, after }, limit) => {
       ${lines(
         PUSH,
         isClose("event.authorId"),
-        sql`(SELECT CASE count(*) WHEN ${limit} THEN min(place) - ${PUSH} ELSE '-infinity' END FROM others)`,
+        sql`(SELECT CASE count(*) WHEN ${limit} THEN min(place) AT TIME ZONE 'UTC' - ${PUSH} ELSE '-infinity' END FROM others)`,
       )}
     )
-    SELECT *, ${asText(sql`place`)} AS rank FROM (TABLE others UNION ALL TABLE close) line
+    SELECT *, ${exact("place")} AS rank FROM (TABLE others UNION ALL TABLE close) line
     ORDER BY place DESC, id DESC
     LIMIT ${limit}
   `.execute(db);
   return rows;
 };
 
-/** Signed out there is nobody you follow, so "following" is "for-you" too. */
-function sourceOf(name: string, viewer: Viewer, since?: string): Source {
-  if (name.startsWith("list:"))
-    return byTime(
-      sql`SELECT user_id AS id FROM list_members WHERE list_id = ${name.slice("list:".length)}`,
-      since,
-    );
+/** Fails for a list the viewer may not see. Signed out, "following" is "for-you" too. */
+async function sourceOf(db: Database, viewer: Viewer, name: string, since?: string) {
+  if (name.startsWith("list:")) {
+    const { id } = await getList(db, viewer, name.slice("list:".length));
+    return byTime(sql`SELECT user_id AS id FROM list_members WHERE list_id = ${id}`, since);
+  }
   return name === "following" && viewer !== null ? byTime(peopleFollowed(viewer), since) : byHeat;
 }
 
-/** `following`, `for-you` or `list:<id>`. Whether the viewer may see that list is up to the caller. */
+/** `following`, `for-you` or `list:<id>`. */
 export async function homeFeed(
   db: Database,
   viewer: Viewer,
@@ -175,7 +187,8 @@ export async function homeFeed(
 ): Promise<FeedPage> {
   const reader = await loadReader(db, viewer);
   const place = readPlace(cursor) ?? { asOf: await latest(db), after: null };
-  const lines = await sourceOf(name, viewer)(db, reader, place, PAGE + 1);
+  const source = await sourceOf(db, viewer, name);
+  const lines = await source(db, reader, place, PAGE + 1);
   const shown = lines.slice(0, PAGE);
   const last = shown.at(-1);
   return {
@@ -197,7 +210,7 @@ export async function freshRows(
 ): Promise<{ count: number; people: Person[] }> {
   const reader = await loadReader(db, viewer);
   const place = { asOf: await latest(db), after: null };
-  const source = sourceOf(name, viewer, since);
+  const source = await sourceOf(db, viewer, name, since);
   const lines = await source(db, reader, place, source === byHeat ? PAGE : MOST_FRESH);
   const fresh = lines.filter(
     (line) => !line.deleted && line.publishedAt.getTime() > Date.parse(since),
