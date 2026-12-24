@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 
 import { api, orpc } from "#/lib/api.ts";
 import { cn } from "#/lib/cn.ts";
 import { meQuery, useMe } from "#/lib/me.ts";
 import { explain } from "#/lib/query-client.ts";
 import { signOut } from "#/lib/sign-out.ts";
+import { useTypedEarly } from "#/lib/typed-early.ts";
 import type { Me } from "#/shared/contract.ts";
 import { type HandleProblem, handleProblem, LIMITS } from "#/shared/limits.ts";
 import { Button, TextButton } from "#/ui/button.tsx";
@@ -57,6 +58,9 @@ export function HandleStep({
   const { features } = useMe();
   const note = useId();
   const [handle, setHandle] = useState(suggestion.handle);
+  const field = useRef<HTMLInputElement>(null);
+  const type = (typed: string) => setHandle(typed.trim().replace(/^@/, ""));
+  useTypedEarly(field, type);
   const check = useHandleCheck(handle);
   const { mutate, isPending, error } = useMutation({
     mutationFn: () => api.me.setup({ handle, name: suggestion.name || handle }),
@@ -83,8 +87,8 @@ export function HandleStep({
           @
         </span>
         <input
+          ref={field}
           value={handle}
-          name="handle"
           autoFocus
           autoComplete="username"
           autoCapitalize="none"
@@ -96,7 +100,7 @@ export function HandleStep({
           aria-invalid={isWrong || undefined}
           // What is there was a guess, so typing takes its place.
           onFocus={(event) => event.target.select()}
-          onChange={(event) => setHandle(event.target.value.trim().replace(/^@/, ""))}
+          onChange={(event) => type(event.target.value)}
           className="field h-11 w-full pr-3.5 pl-8 text-16 text-ink"
         />
       </span>

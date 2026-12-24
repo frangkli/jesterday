@@ -142,9 +142,7 @@ const DAY = 86_400_000;
 function WentOut({ notice }: { notice: Notification }) {
   const { person: me } = useMe();
   const { now } = useClock();
-  const [isFresh] = useState(
-    () => notice.unread || now.getTime() - Date.parse(notice.at) < DAY,
-  );
+  const [isFresh] = useState(() => notice.unread || now.getTime() - Date.parse(notice.at) < DAY);
   const { post, at } = notice;
   if (!post) return null;
   const isRepost = post.author.id !== me?.id;
