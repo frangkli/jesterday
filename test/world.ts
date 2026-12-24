@@ -97,9 +97,13 @@ export async function createWorld() {
 
     /** Lets years go by for everything that waits, then publishes it. */
     async publish() {
-      await sql`UPDATE posts SET due_at = due_at - interval '2 years' WHERE published_at IS NULL`.execute(
-        db(),
-      );
+      // Locked in the order the app uses, so that tests can do this while other things happen.
+      await sql`
+        WITH waiting AS (
+          SELECT id FROM posts WHERE published_at IS NULL ORDER BY id DESC FOR UPDATE
+        )
+        UPDATE posts SET due_at = due_at - interval '2 years' FROM waiting
+        WHERE posts.id = waiting.id`.execute(db());
       return publishDue(db());
     },
 

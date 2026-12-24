@@ -23,7 +23,7 @@ export async function loadThread(
   if (!post.replyTo) return { post, above: [] };
   const { rows } = await sql<{ id: string }>`
     WITH RECURSIVE above AS (
-      SELECT ${post.replyTo.id}::text AS id, 1 AS steps
+      SELECT parent_id AS id, 1 AS steps FROM posts WHERE id = ${id}
       UNION ALL
       SELECT posts.parent_id, steps + 1 FROM above JOIN posts ON posts.id = above.id
       WHERE posts.parent_id IS NOT NULL AND steps < ${MAX_ABOVE}
@@ -126,7 +126,7 @@ async function answersUnder(db: Database, authorId: string, ids: string[]) {
   if (ids.length === 0) return answers;
   const { rows } = await sql<{ reply: string; id: string }>`
     WITH RECURSIVE thread AS (
-      SELECT id AS reply, id, 0 AS steps FROM unnest(${ids}::text[]) AS id
+      SELECT id AS reply, id, 0 AS steps FROM posts WHERE id = ANY(${ids})
       UNION ALL
       SELECT thread.reply, answer.id, steps + 1 FROM thread CROSS JOIN LATERAL (
         SELECT posts.id FROM posts
