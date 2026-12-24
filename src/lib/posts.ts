@@ -318,14 +318,17 @@ export function useMuteConversation() {
 
 export function useReplyPolicy() {
   const send = useSend();
-  return (post: PlainPost, replyPolicy: ReplyPolicy) =>
+  return (post: PlainPost, replyPolicy: ReplyPolicy, onDone?: () => void) =>
     send((change, client) =>
       change(
         { kind: "policy", replyPolicy },
         {
           mutationKey: keyOf(post.id),
           mutationFn: () => api.posts.policy({ id: post.id, replyPolicy }),
-          onSuccess: () => changePost(client, post.id, (cached) => ({ ...cached, replyPolicy })),
+          onSuccess: () => {
+            changePost(client, post.id, (cached) => ({ ...cached, replyPolicy }));
+            onDone?.();
+          },
           meta: { failed: "Who can reply didn’t change." },
         },
       ),

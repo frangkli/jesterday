@@ -21,7 +21,7 @@ import {
   useUntag,
 } from "#/lib/posts.ts";
 import { profileQuery } from "#/lib/queries.ts";
-import type { Person, PlainPost, Profile } from "#/shared/contract.ts";
+import type { Person, PlainPost, Profile, ReplyPolicy } from "#/shared/contract.ts";
 import { defaultDue } from "#/shared/schedule.ts";
 import { useClock } from "#/state/clock.ts";
 import { useCompose } from "#/state/compose.tsx";
@@ -243,6 +243,12 @@ function MoreItems({ post: opened, canSave, folds }: MoreOptions) {
   );
 }
 
+const NOW_CAN_REPLY: Record<ReplyPolicy, string> = {
+  everyone: "Everyone can reply now",
+  following: "Only people you follow can reply now",
+  mentioned: "Only people you mention can reply now",
+};
+
 function OwnItems({ post }: { post: PlainPost }) {
   const pin = usePin();
   const setReplyPolicy = useReplyPolicy();
@@ -264,8 +270,9 @@ function OwnItems({ post }: { post: PlainPost }) {
             detail={REPLY_POLICIES.find(({ value }) => value === post.replyPolicy)?.label ?? ""}
           >
             <MenuChoice
+              closeOnClick
               value={post.replyPolicy}
-              onChange={(replyPolicy) => setReplyPolicy(post, replyPolicy)}
+              onChange={(next) => setReplyPolicy(post, next, () => toast(NOW_CAN_REPLY[next]))}
               options={REPLY_POLICIES}
             />
           </SubMenu>
