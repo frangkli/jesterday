@@ -272,11 +272,12 @@ export function Composer({
           {parts.map((one, index) => (
             <m.div
               key={one.key}
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
+              initial={{ height: 0, opacity: 0, overflowY: "clip" }}
+              // A photo in someone's hand may leave its part.
+              animate={{ height: "auto", opacity: 1, transitionEnd: { overflowY: "visible" } }}
+              exit={{ height: 0, opacity: 0, overflowY: "clip" }}
               transition={settle}
-              className="relative overflow-y-clip"
+              className="relative"
             >
               {parts.length > 1 && (
                 <Rail index={index} count={parts.length} isUnderPhoto={place !== "screen"} />

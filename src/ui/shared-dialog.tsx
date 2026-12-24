@@ -78,7 +78,11 @@ export function SharedDialog<Payload>({
             <Dialog.Popup
               ref={popup}
               // Without a mouse a field would bring up the keyboard before anyone has seen the dialog.
-              initialFocus={() => (isTouch() ? popup.current : true)}
+              initialFocus={() =>
+                isTouch()
+                  ? popup.current
+                  : (popup.current?.querySelector<HTMLElement>("input, textarea") ?? true)
+              }
               className={cn(
                 isPhone
                   ? "sheet w-full rounded-t-[22px] bg-floating pb-[env(safe-area-inset-bottom)] shadow-dialog outline-none"

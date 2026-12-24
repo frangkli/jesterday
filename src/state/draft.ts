@@ -267,6 +267,10 @@ export const updatePart = (key: string, changes: Partial<DraftPart>) =>
     parts: draft.parts.map((part) => (part.key === key ? { ...part, ...changes } : part)),
   }));
 
+/** The same photos, with a change to one of them. */
+export const withAttachment = (media: Attachment[], key: string, changes: Partial<Attachment>) =>
+  media.map((one) => (one.key === key ? { ...one, ...changes } : one));
+
 /** Describes a photo, or takes in its upload, also when another draft is being written by now. */
 export function updateAttachment(key: string, changes: Partial<Attachment>) {
   const holds = ({ parts }: Draft) =>
@@ -277,7 +281,7 @@ export function updateAttachment(key: string, changes: Partial<Attachment>) {
     ...draft,
     parts: draft.parts.map((part) => ({
       ...part,
-      media: part.media.map((one) => (one.key === key ? { ...one, ...changes } : one)),
+      media: withAttachment(part.media, key, changes),
     })),
   }));
 }

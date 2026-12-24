@@ -12,6 +12,7 @@ import { isGone } from "#/lib/cache.ts";
 import { useMe } from "#/lib/me.ts";
 import { settle } from "#/lib/motion.ts";
 import { scheduledQuery, suggestedQuery, trendsQuery } from "#/lib/queries.ts";
+import { useWaiting } from "#/lib/scheduled.ts";
 import type { ScheduledItem } from "#/shared/contract.ts";
 import { formatCount } from "#/ui/count.tsx";
 import { Day } from "#/ui/time.tsx";
@@ -68,7 +69,7 @@ function Section({
 }
 
 function GoingOutNext() {
-  const { data: scheduled } = useSuspenseQuery(scheduledQuery);
+  const scheduled = useWaiting(useSuspenseQuery(scheduledQuery).data);
   if (scheduled.length === 0) return null;
   return (
     <Section

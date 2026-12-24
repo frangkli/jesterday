@@ -1,64 +1,239 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
+import { createContext, use, useCallback, useEffect, useState } from "react";
 
-import { Quote, PostBody } from "#/features/feed/post.tsx";
+import { useOpenDrafts } from "#/features/composer/open-drafts.ts";
+import { useAskToDelete, useAskToUnrepost } from "#/features/feed/deletion.tsx";
+import { Pages } from "#/features/feed/feed.tsx";
+import { MediaGrid } from "#/features/feed/media.tsx";
+import { PostText } from "#/features/feed/post-text.tsx";
+import { GONE } from "#/features/feed/post.tsx";
+import { Row } from "#/features/feed/row.tsx";
+import { Rows } from "#/features/feed/rows.tsx";
 import { isGone } from "#/lib/cache.ts";
+import { cn } from "#/lib/cn.ts";
 import { formatDistance, formatTime, formatWeekday } from "#/lib/dates.ts";
+import { scrollBehavior } from "#/lib/motion.ts";
+import { plural } from "#/lib/plural.ts";
+import { useIsDeleting, useIsUnreposting } from "#/lib/posts.ts";
 import { scheduledQuery } from "#/lib/queries.ts";
-import type { ScheduledItem } from "#/shared/contract.ts";
+import { useWaiting } from "#/lib/scheduled.ts";
+import type { Post, ScheduledItem } from "#/shared/contract.ts";
 import { TitleHeader } from "#/shell/page-header.tsx";
 import { useCompose } from "#/state/compose.tsx";
+import { Button, IconButton } from "#/ui/button.tsx";
 import { Empty } from "#/ui/empty.tsx";
-import { SmallRepostIcon } from "#/ui/icons.tsx";
+import { Glide } from "#/ui/glide.tsx";
+import { SmallRepostIcon, TrashIcon } from "#/ui/icons.tsx";
 import { Day } from "#/ui/time.tsx";
+import { Tooltip } from "#/ui/tooltip.tsx";
+
+import { Horizon } from "./horizon.tsx";
 
 export function Scheduled() {
-  const { data: items } = useSuspenseQuery(scheduledQuery);
-  const compose = useCompose();
+  const openDrafts = useOpenDrafts();
   return (
     <>
-      <TitleHeader title="Scheduled" />
-      <div className="max-tablet:px-4">
-        {items.length === 0 && (
-          <Empty title="Nothing scheduled" action={{ label: "New post", onClick: compose.open }}>
-            Posts wait here until the day they go out. That’s a month from now, unless you choose
-            another day.
-          </Empty>
-        )}
-        {items.map((item) => (
-          <ScheduledRow key={item.id} item={item} />
-        ))}
-      </div>
+      <TitleHeader
+        title="Scheduled"
+        end={
+          <Button variant="quiet" size={32} onClick={openDrafts} className="-mr-3">
+            Drafts
+          </Button>
+        }
+      />
+      <Pages name="scheduled" failed="Your posts didn’t load" skeleton={<Skeleton />}>
+        <Waiting />
+      </Pages>
     </>
   );
 }
 
-function ScheduledRow({ item: { what, post, dueAt } }: { item: ScheduledItem }) {
+/** Until a row has closed. */
+const CLOSE_MS = 400;
+
+interface Leaving {
+  id: string;
+  /** What was there, while its row closes. */
+  left: ScheduledItem;
+}
+type Shown = ScheduledItem | Leaving;
+const hasLeft = (item: Shown): item is Leaving => "left" in item;
+
+/** Keeps what went out or was deleted in its place for a moment, so its row can close. */
+function useLeaving(items: ScheduledItem[]): Shown[] {
+  const [last, setLast] = useState(items);
+  const [shown, setShown] = useState<Shown[]>(items);
+  if (last !== items) {
+    setLast(items);
+    const ids = new Set(items.map(({ id }) => id));
+    const next: Shown[] = [...items];
+    // Each one that is gone goes right behind whatever was above it.
+    for (const [index, item] of shown.entries()) {
+      if (ids.has(item.id)) continue;
+      const above = shown[index - 1]?.id;
+      const gone = hasLeft(item) ? item : { id: item.id, left: item };
+      next.splice(next.findIndex(({ id }) => id === above) + 1, 0, gone);
+    }
+    setShown(next);
+  }
+  useEffect(() => {
+    if (!shown.some(hasLeft)) return;
+    const timer = setTimeout(
+      () => setShown((now) => now.filter((item) => !hasLeft(item))),
+      CLOSE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [shown]);
+  return shown;
+}
+
+/** Resting on a row lights up its mark on the line above. */
+const PointAt = createContext<(id: string | null) => void>(() => {});
+
+function Waiting() {
+  const { data } = useSuspenseQuery(scheduledQuery);
+  const items = useWaiting(data);
+  const shown = useLeaving(items);
+  const compose = useCompose();
+  const [pointed, setPointed] = useState<string | null>(null);
+  const goTo = useCallback((id: string) => {
+    const place = document.querySelector<HTMLElement>(`[data-key="${id}"]`);
+    place?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
+  }, []);
+
+  if (shown.length === 0)
+    return (
+      <Empty
+        title="Nothing scheduled"
+        action={{ label: "New post", onClick: () => compose.open() }}
+      >
+        Posts wait here until the day they go out. That’s a month from now, unless you choose
+        another day.
+      </Empty>
+    );
   return (
-    <div className="flex items-baseline gap-2 border-t border-line py-4 first:border-t-0">
-      <div className="min-w-0 grow pr-8 max-tablet:pr-3">
-        {what === "repost" ? (
-          <>
-            <p className="flex items-baseline gap-1.5 text-13 text-ink-3">
+    <>
+      <div className="max-tablet:px-4">
+        <Horizon items={items} pointed={pointed} onPoint={setPointed} onChoose={goTo} />
+        <div className="h-px bg-line" />
+      </div>
+      <PointAt value={setPointed}>
+        <Rows name="scheduled" items={shown} keyOf={({ id }) => id} row={ScheduledRow} />
+      </PointAt>
+    </>
+  );
+}
+
+function ScheduledRow({ item }: { item: Shown }) {
+  const shown = hasLeft(item) ? item.left : item;
+  const isDeleting = useIsDeleting(shown.id);
+  const isUnreposting = useIsUnreposting(shown.post.id);
+  const isGoing = hasLeft(item) || (shown.what === "repost" ? isUnreposting : isDeleting);
+  return (
+    <Glide value={{ kind: isGoing ? "gone" : "shown", item: shown }}>
+      {(now) => now.kind === "shown" && <WaitingRow item={now.item} />}
+    </Glide>
+  );
+}
+
+/** Words on the left, the day on the right. Pressing it shows all of it, on a page only you can see. */
+function WaitingRow({ item }: { item: ScheduledItem }) {
+  const { id, what, post, dueAt } = item;
+  const pointAt = use(PointAt);
+  const askToDelete = useAskToDelete();
+  const askToUnrepost = useAskToUnrepost();
+  const isRepost = what === "repost";
+  return (
+    <div onPointerEnter={() => pointAt(id)} onPointerLeave={() => pointAt(null)}>
+      <Row
+        post={isGone(post) ? undefined : post}
+        label={
+          isGone(post) ? "Repost" : `${isRepost ? "Repost. " : ""}${post.parts[0]?.text ?? ""}`
+        }
+        className="items-baseline gap-2! py-4! after:left-3! max-tablet:after:left-4!"
+      >
+        <div className="min-w-0 grow pr-8 max-tablet:pr-3">
+          {isRepost && (
+            <p className="mb-0.5 flex items-baseline gap-1.5 text-13 text-ink-3">
               <SmallRepostIcon className="-ml-[2.5px] shrink-0 self-center" />
-              Repost
+              {isGone(post) ? "Repost" : `Repost of ${post.author.name}`}
             </p>
-            <Quote quote={post} />
-          </>
-        ) : (
-          !isGone(post) && <PostBody post={post} />
+          )}
+          {isGone(post) ? (
+            <p className="text-15 text-ink-3">{GONE[post.gone]}</p>
+          ) : (
+            <Summary post={post} isQuiet={isRepost} />
+          )}
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="text-14">
+            <Day at={dueAt} format={formatWeekday} />
+          </p>
+          <p className="text-13 text-ink-3">
+            <Day at={dueAt} format={formatTime} />
+            <span className="max-tablet:hidden">
+              , <Day at={dueAt} format={formatDistance} />
+            </span>
+          </p>
+        </div>
+        {!isGone(post) && (
+          <Tooltip label={isRepost ? "Cancel" : "Delete"}>
+            <IconButton
+              label={isRepost ? "Cancel this repost" : "Delete this post"}
+              data-delete
+              onClick={() => (isRepost ? askToUnrepost(post) : askToDelete(post))}
+              className="-mt-[7px] -mr-[11px] self-start text-ink-3 hover:bg-liked-fill hover:text-liked"
+            >
+              <TrashIcon />
+            </IconButton>
+          </Tooltip>
         )}
-      </div>
-      <div className="shrink-0 text-right">
-        <p className="text-14">
-          <Day at={dueAt} format={formatWeekday} />
-        </p>
-        <p className="text-13 text-ink-3">
-          <Day at={dueAt} format={formatTime} />
-          <span className="max-tablet:hidden">
-            , <Day at={dueAt} format={formatDistance} />
-          </span>
-        </p>
-      </div>
+      </Row>
     </div>
   );
 }
+
+/** The start of a post, and in a few words what else is in it. */
+function Summary({ post, isQuiet }: { post: Post; isQuiet: boolean }) {
+  const { parts, partCount, quote } = post;
+  const [first] = parts;
+  const poll = parts.find((part) => part.poll)?.poll;
+  const media = first?.media ?? [];
+  const details = [
+    partCount > 1 && plural(partCount - 1, "more part"),
+    poll && `Poll: ${poll.options.map(({ label }) => label).join(", ")}`,
+    quote && (isGone(quote) ? "Quotes a post that is gone" : `Quotes ${quote.author.name}`),
+    media.length > SHOWN && plural(media.length, "photo"),
+  ].filter(Boolean);
+  return (
+    <>
+      {first?.text && (
+        <PostText className={cn("line-clamp-6", isQuiet && "text-ink-2")}>{first.text}</PostText>
+      )}
+      {media.length > 0 && (
+        <MediaGrid
+          media={media.slice(0, SHOWN)}
+          post={post}
+          className={cn("mt-2 mb-0.5", media.length === 1 ? "w-36" : "w-64")}
+        />
+      )}
+      {details.length > 0 && <p className="mt-1 text-13 text-ink-3">{details.join(" · ")}</p>}
+    </>
+  );
+}
+
+const SHOWN = 4;
+
+const Skeleton = () => (
+  <div role="status" aria-label="Loading your posts" className="max-tablet:px-4">
+    <span className="skeleton mt-12 mb-11 block h-px" />
+    {[72, 88, 54].map((width) => (
+      <span key={width} className="flex h-19 items-start gap-8 border-t border-line pt-6">
+        <span className="flex grow">
+          <span className="skeleton h-2.5 rounded-full" style={{ width: `${width}%` }} />
+        </span>
+        <span className="skeleton h-2.5 w-20 shrink-0 rounded-full" />
+      </span>
+    ))}
+  </div>
+);

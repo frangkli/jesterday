@@ -8,6 +8,7 @@ import { HoverCardHost } from "#/features/people/hover-card.tsx";
 import { PersonMenus } from "#/features/people/person-menus.tsx";
 import { ProfileEditor } from "#/features/people/profile-editor.tsx";
 import { ProfilePhotoViewer } from "#/features/people/profile-photo-viewer.tsx";
+import { ReplyDialog } from "#/features/post/reply-dialog.tsx";
 import { AskHost } from "#/ui/dialog.tsx";
 import { Toaster } from "#/ui/toaster.tsx";
 import { TooltipHost } from "#/ui/tooltip-host.tsx";
@@ -34,6 +35,7 @@ export default function Overlays() {
       <TooltipHost />
       <ShortcutsDialog />
       <ComposerDialog />
+      <ReplyDialog />
       <DraftsDialog handle={draftsAlone} />
       <Toaster />
     </>
