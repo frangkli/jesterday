@@ -27,15 +27,25 @@ const offsetOf = (element: Element) =>
     : 0;
 
 /** Lets an element glide into its place from somewhere above or below it. */
-function glideHome(element: HTMLElement, from: number) {
+async function glideHome(element: HTMLElement, from: number) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   // Something that comes from far away enters at the edge of the screen.
   const start = Math.min(Math.max(from, -innerHeight), innerHeight);
-  void animate(
+  await animate(
     element,
     { transform: [`translateY(${start}px)`, "translateY(0px)"] },
     { ...settle, type: spring },
   );
+  element.style.transform = "";
+}
+
+/** The finger is gone. It stays over the others until it has landed. */
+async function letGo(row: HTMLElement) {
+  const { transform } = row.style;
+  row.style.transform = "";
+  row.style.zIndex = "10";
+  await glideHome(row, new DOMMatrixReadOnly(transform).m42);
+  row.style.zIndex = "";
 }
 
 interface GlidingProps {
@@ -44,6 +54,8 @@ interface GlidingProps {
   children: ReactNode;
 }
 
+type Places = Map<string | undefined, { top: number; by: number }>;
+
 /**
  * When rows change places, each glides there from where it was, also when it was still on its way. A
  * class, because only that can look at the page right before React changes it.
@@ -51,15 +63,18 @@ interface GlidingProps {
 export class Gliding extends Component<GlidingProps> {
   override getSnapshotBeforeUpdate() {
     return new Map(
-      rowsOf(this.props.box).map((row) => [row.dataset.key, row.offsetTop + offsetOf(row)]),
+      rowsOf(this.props.box).map((row) => [
+        row.dataset.key,
+        { top: row.offsetTop, by: offsetOf(row) },
+      ]),
     );
   }
 
-  override componentDidUpdate(_props: GlidingProps, _state: unknown, before: Map<string, number>) {
+  override componentDidUpdate(_props: GlidingProps, _state: unknown, places: Places) {
     for (const row of rowsOf(this.props.box)) {
-      const { key = "", held } = row.dataset;
-      const from = (before.get(key) ?? row.offsetTop) - row.offsetTop;
-      if (from !== 0 && held === undefined) glideHome(row, from);
+      const before = places.get(row.dataset.key);
+      if (!before || before.top === row.offsetTop || row.dataset.held !== undefined) continue;
+      void glideHome(row, before.top + before.by - row.offsetTop);
     }
   }
 
@@ -122,14 +137,9 @@ export function useSorting(box: Box, ids: string[], onSort: (ids: string[]) => v
   });
 
   const onEnd = useEffectEvent(() => {
-    const row = hold.current?.row;
+    if (hold.current) void letGo(hold.current.row);
     hold.current = null;
     setHeldId(null);
-    if (row) {
-      const { transform } = row.style;
-      row.style.removeProperty("transform");
-      glideHome(row, new DOMMatrixReadOnly(transform).m42);
-    }
     if (order && !isSame(order, ids)) onSort(order);
   });
 

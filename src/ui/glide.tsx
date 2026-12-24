@@ -6,6 +6,9 @@ import { settle } from "#/lib/motion.ts";
 
 /** Takes a box from one height to the height of what is in it now, while that fades in. */
 export async function glide(box: HTMLElement, from: number) {
+  // Asked again while it is still moving, which React also does in development, it starts over.
+  for (const animation of box.getAnimations()) animation.cancel();
+  box.style.removeProperty("height");
   const to = box.offsetHeight;
   const opacity = { duration: 0.2 };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
