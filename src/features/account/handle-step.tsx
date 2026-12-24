@@ -92,6 +92,8 @@ export function HandleStep({
           aria-label="Handle"
           aria-describedby={note}
           aria-invalid={isWrong || undefined}
+          // What is there was a guess, so typing takes its place.
+          onFocus={(event) => event.target.select()}
           onChange={(event) => setHandle(event.target.value.trim().replace(/^@/, ""))}
           className="field h-11 w-full pr-3.5 pl-8 text-16 text-ink"
         />
