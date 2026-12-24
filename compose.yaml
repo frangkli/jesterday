@@ -3,7 +3,9 @@ name: jesterday
 services:
   postgres:
     image: postgres:18-alpine # Railway's newest too: it has no image for 19 yet.
-    command: postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_connections=200
+    # Not safe against a crash, but fast. A connection that never finishes signing in would hold up
+    # CREATE and DROP DATABASE for a minute, and every test file makes one.
+    command: postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_connections=200 -c authentication_timeout=5s
     environment:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: app
