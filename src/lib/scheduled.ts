@@ -15,8 +15,9 @@ const KEY = ["schedule"] as const;
 /** The post as its author should see it now, before the server has it. */
 function toItem(client: QueryClient, draft: Draft, dueAt: string, author: Person): ScheduledItem {
   const writtenAt = new Date().toISOString();
-  const { quote, replyPolicy, sensitive, tagged } = draft;
-  const parts = toBody(draft).parts.map(({ text, media, poll, noLink }) => {
+  const { quote } = draft;
+  const { replyPolicy, sensitive, tagged, ...body } = toBody(draft);
+  const parts = body.parts.map(({ text, media, poll, noLink }) => {
     const link = noLink || media.length > 0 ? null : lastLink(text);
     return {
       text,
@@ -81,7 +82,7 @@ export function useSchedule() {
       if (!author) return;
       const dueAt = due.toISOString();
       const written = { ...draft, parts: draft.parts.filter((part) => !isEmptyPart(part)) };
-      const { parts, quoteId, replyPolicy, sensitive } = toBody(written);
+      const { parts, quoteId, replyPolicy, sensitive, tagged } = toBody(written);
       change(toItem(client, written, dueAt, author), {
         mutationKey: KEY,
         // Without a connection it fails now, and not whenever there is one again.
@@ -99,7 +100,7 @@ export function useSchedule() {
             quoteId,
             replyPolicy,
             sensitive,
-            tagged: draft.tagged.map(({ id }) => id),
+            tagged: tagged.map(({ id }) => id),
             draftId: draft.account && draft.id,
           });
           const isSame =
@@ -134,8 +135,9 @@ export function useWaiting(items: ScheduledItem[]) {
 
 /** For the number beside Scheduled. */
 export function useWaitingCount() {
-  const { scheduled } = useMe();
-  const { data } = useQuery({ ...scheduledQuery, enabled: false });
+  const { person, scheduled } = useMe();
+  // Watched here, so it is kept current on pages that don't show the list itself.
+  const { data } = useQuery({ ...scheduledQuery, enabled: person !== null });
   const sending = usePendingChanges<ScheduledItem>(KEY);
   return data ? include(data, sending).length : scheduled + sending.length;
 }

@@ -1,14 +1,6 @@
 import { AnimatePresence, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
-import {
-  type ClipboardEvent,
-  type DragEvent,
-  type KeyboardEvent,
-  type MouseEvent,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from "react";
 
 import { Quote } from "#/features/feed/post.tsx";
 import { cn } from "#/lib/cn.ts";
@@ -17,7 +9,6 @@ import { isSameDay } from "#/lib/days.ts";
 import { hasAllFiles, uploadsOf } from "#/lib/drafts.ts";
 import { withMod } from "#/lib/keys.ts";
 import { useMe } from "#/lib/me.ts";
-import { ACCEPTED } from "#/lib/media/uploads.ts";
 import { quick, settle } from "#/lib/motion.ts";
 import { LIMITS } from "#/shared/limits.ts";
 import { useClock } from "#/state/clock.ts";
@@ -40,26 +31,34 @@ import { AutoHeight } from "#/ui/auto-height.tsx";
 import { Avatar } from "#/ui/avatar.tsx";
 import { IconButton } from "#/ui/button.tsx";
 import { createDialog } from "#/ui/dialog-handle.ts";
-import { GifIcon, PhotoIcon, PlusIcon, PollIcon } from "#/ui/icons.tsx";
+import { PlusIcon, PollIcon } from "#/ui/icons.tsx";
 import { toast } from "#/ui/toast.ts";
 import { Tooltip } from "#/ui/tooltip.tsx";
 
+import { AddButtons } from "./add-buttons.tsx";
 import { addFiles } from "./add-files.ts";
 import { ComposerPart } from "./composer-part.tsx";
 import { DescribeDialog, type Describing } from "./describe-dialog.tsx";
 import { DraftsButton } from "./drafts-button.tsx";
+import { DropHint } from "./drop-hint.tsx";
 import { flyToScheduled } from "./fly.ts";
 import { GifDialog } from "./gif-dialog.tsx";
 import { ReplyPolicyMenu } from "./reply-policy.tsx";
 import { ScheduleControl } from "./schedule-control.tsx";
 import { Rail, Remaining, TagsAndWarning } from "./small.tsx";
 import { TagDialog } from "./tag-dialog.tsx";
+import { useFiles } from "./use-files.ts";
 import { usePost } from "./use-post.ts";
 
 /** Until the box in the feed has closed and settled after posting. */
 const CLOSE_MS = 480;
 /** The number of letters left shows from here on. */
 const NEARLY_FULL = 40;
+
+/** Below a long text, a part that is just opening would stay under the edge of the screen. */
+function keepInSight(field: HTMLElement | null) {
+  if (field === document.activeElement) field?.scrollIntoView({ block: "nearest" });
+}
 
 interface ComposerProps {
   /** `inline` is one line in the feed until you use it. `screen` fills a phone. */
@@ -83,7 +82,7 @@ export function Composer({
   if (!paused && held !== current) setHeld(current);
   const draft = paused ? held : current;
 
-  const { person: me, features } = useMe();
+  const { person: me } = useMe();
   const compose = useCompose();
   const clock = useClock();
   const post = usePost();
@@ -94,7 +93,6 @@ export function Composer({
   /** A part that was just added, or stays when the one with the keyboard goes. */
   const [focusKey, setFocusKey] = useState(autoFocus ? draft.parts.at(-1)?.key : undefined);
   const [choosingDate, setChoosingDate] = useState(false);
-  const [dropping, setDropping] = useState(false);
   /** The date something was just posted for, shown until the box has closed. */
   const [sentFor, setSentFor] = useState<Date | null>(null);
   /** Post was pressed while photos were still going up. */
@@ -103,7 +101,6 @@ export function Composer({
   const [tagger] = useState(() => createDialog<true>());
   const [gifs] = useState(() => createDialog<true>());
   const root = useRef<HTMLDivElement>(null);
-  const files = useRef<HTMLInputElement>(null);
 
   const { parts, quote, tagged, sensitive } = draft;
   const part = parts.find(({ key }) => key === activeKey) ?? parts.at(-1)!;
@@ -123,7 +120,9 @@ export function Composer({
   useEffect(() => {
     if (!isInline || !active || !nothingWritten || choosingDate) return;
     const onPointerDown = ({ target }: PointerEvent) => {
-      if (target instanceof Node && !root.current?.contains(target)) setActive(false);
+      if (!(target instanceof Element) || root.current?.contains(target)) return;
+      // A menu or a dialog of its own is elsewhere on the page.
+      if (!target.closest("[data-base-ui-portal]")) setActive(false);
     };
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
@@ -174,10 +173,14 @@ export function Composer({
         updatePart(key, { media: [...now, ...added] });
         fieldOf(key)?.focus();
       },
-      (uploaded, saved) => updateAttachment(uploaded, { saved }),
+      updateAttachment,
     );
-    if (files.current) files.current.value = "";
   };
+
+  const { isOver, handlers } = useFiles((dropped) => {
+    setActive(true);
+    add(dropped);
+  });
 
   const addPart = () => {
     const added = newPart();
@@ -216,33 +219,6 @@ export function Composer({
       if (nothingWritten) setActive(false);
       (compose.takePrevious() ?? root.current).focus({ preventScroll: true });
     }
-  };
-
-  const onPaste = (event: ClipboardEvent) => {
-    const pasted = [...event.clipboardData.files];
-    if (pasted.length === 0) return;
-    event.preventDefault();
-    add(pasted);
-  };
-
-  const drop = {
-    onDragOver: (event: DragEvent) => {
-      if (!event.dataTransfer.types.includes("Files")) return;
-      event.preventDefault();
-      setDropping(true);
-    },
-    onDragLeave: (event: DragEvent) => {
-      const { relatedTarget } = event;
-      if (relatedTarget instanceof Node && root.current?.contains(relatedTarget)) return;
-      setDropping(false);
-    },
-    onDrop: (event: DragEvent) => {
-      if (event.dataTransfer.files.length === 0) return;
-      event.preventDefault();
-      setDropping(false);
-      setActive(true);
-      add([...event.dataTransfer.files]);
-    },
   };
 
   // It takes a while to finish some drafts.
@@ -286,6 +262,7 @@ export function Composer({
               animate={{ height: "auto", opacity: 1, transitionEnd: { overflowY: "visible" } }}
               exit={{ height: 0, opacity: 0, overflowY: "clip" }}
               transition={settle}
+              onUpdate={() => keepInSight(fieldOf(one.key))}
               className="relative"
             >
               {parts.length > 1 && (
@@ -305,7 +282,6 @@ export function Composer({
                     setActive(true);
                     setActiveKey(one.key);
                   }}
-                  onPaste={onPaste}
                   onRemove={() => removePart(one.key)}
                   onDescribe={(key) => describer.openWithPayload({ key })}
                 />
@@ -346,72 +322,46 @@ export function Composer({
   );
 
   const canAddPart = !isEmptyPart(part) && parts.length < LIMITS.partsPerPost;
-  const canAddMedia =
-    !part.poll &&
-    part.media.length < LIMITS.mediaPerPart &&
-    part.media.every(({ shown }) => shown.kind === "image");
   const tools = (
     <>
-      <input
-        ref={files}
-        type="file"
-        accept={ACCEPTED}
-        multiple
-        hidden
-        onChange={(event) => add([...(event.target.files ?? [])])}
-      />
       <AnimatePresence initial={false}>
         {expanded && (
           <m.div
-            className="flex shrink-0 max-[359px]:*:-mr-1"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={quick}
           >
-            <Tooltip label="Photo or video">
-              <IconButton
-                label="Add a photo or video"
-                disabled={!canAddMedia || isWaiting}
-                onClick={() => files.current?.click()}
-              >
-                <PhotoIcon />
-              </IconButton>
-            </Tooltip>
-            {features.klipyKey && (
-              <Tooltip label="GIF">
+            <AddButtons
+              media={part.media}
+              disabled={part.poll !== null || isWaiting}
+              onFiles={add}
+              onGif={() => gifs.openWithPayload(true)}
+            >
+              <Tooltip label="Poll">
                 <IconButton
-                  label="Add a GIF"
-                  disabled={part.media.length > 0 || part.poll !== null || isWaiting}
-                  onClick={() => gifs.openWithPayload(true)}
+                  label={part.poll ? "Remove the poll" : "Add a poll"}
+                  aria-pressed={part.poll !== null}
+                  disabled={part.media.length > 0 || (hasPoll && !part.poll) || isWaiting}
+                  onClick={() => {
+                    updatePart(part.key, { poll: part.poll ? null : newPoll() });
+                    fieldOf()?.focus();
+                  }}
+                  className="aria-pressed:bg-fill aria-pressed:text-ink"
                 >
-                  <GifIcon />
+                  <PollIcon />
                 </IconButton>
               </Tooltip>
-            )}
-            <Tooltip label="Poll">
-              <IconButton
-                label={part.poll ? "Remove the poll" : "Add a poll"}
-                aria-pressed={part.poll !== null}
-                disabled={part.media.length > 0 || (hasPoll && !part.poll) || isWaiting}
-                onClick={() => {
-                  updatePart(part.key, { poll: part.poll ? null : newPoll() });
-                  fieldOf()?.focus();
-                }}
-                className="aria-pressed:bg-fill aria-pressed:text-ink"
-              >
-                <PollIcon />
-              </IconButton>
-            </Tooltip>
-            <Tooltip label="Another part">
-              <IconButton
-                label="Add another part"
-                disabled={!canAddPart || isWaiting}
-                onClick={addPart}
-              >
-                <PlusIcon />
-              </IconButton>
-            </Tooltip>
+              <Tooltip label="Another part">
+                <IconButton
+                  label="Add another part"
+                  disabled={!canAddPart || isWaiting}
+                  onClick={addPart}
+                >
+                  <PlusIcon />
+                </IconButton>
+              </Tooltip>
+            </AddButtons>
           </m.div>
         )}
       </AnimatePresence>
@@ -449,7 +399,7 @@ export function Composer({
       if (!(target instanceof Element) || !currentTarget.contains(target)) return;
       if (!target.closest("button, input, textarea, li")) fieldOf()?.focus();
     },
-    ...drop,
+    ...handlers,
   };
 
   const dialogs = (
@@ -470,7 +420,7 @@ export function Composer({
 
   if (place === "screen") {
     return (
-      <div {...frame} className={cn("flex min-h-0 grow flex-col outline-none", className)}>
+      <div {...frame} className={cn("relative flex min-h-0 grow flex-col outline-none", className)}>
         <div className="min-h-0 grow overflow-y-auto overscroll-contain">{body}</div>
         {/* Says when it goes out right above the button that sends it. */}
         <div className="flex items-end justify-between gap-4 px-4 pt-2 pb-3">
@@ -496,20 +446,7 @@ export function Composer({
       >
         {tools}
       </m.div>
-      <AnimatePresence>
-        {dropping && (
-          <m.div
-            className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 rounded-[inherit] bg-floating/92 text-14 font-medium shadow-[inset_0_0_0_1.5px_var(--field-focus)]"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={quick}
-          >
-            <PhotoIcon className="text-ink-2" />
-            Drop to add
-          </m.div>
-        )}
-      </AnimatePresence>
+      <DropHint show={isOver} />
       {dialogs}
     </div>
   );

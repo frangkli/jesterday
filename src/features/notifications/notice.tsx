@@ -101,17 +101,21 @@ function Frame({ notice, label, children, className }: FrameProps) {
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
   const isNew = useIsNew(box, notice);
-  const { post, people } = notice;
+  const { person: me } = useMe();
+  const { post, people, total } = notice;
   const [first] = people;
 
   // The row opens its post by itself. This is for followers, who bring none.
   const onClick = ({ target }: MouseEvent) => {
-    if (post || !first || !(target instanceof Element) || target.closest("a, button")) return;
+    if (post || !first || !me || !(target instanceof Element) || target.closest("a, button"))
+      return;
     if (getSelection()?.toString()) return;
-    if (notice.total > 1) void router.navigate({ to: "/$handle/followers", params: { handle } });
-    else void router.navigate({ to: "/$handle", params: { handle: first.handle } });
+    void router.navigate(
+      total > 1
+        ? { to: "/$handle/followers", params: { handle: me.handle } }
+        : { to: "/$handle", params: { handle: first.handle } },
+    );
   };
-  const handle = useMe().person?.handle ?? "";
   return (
     <div ref={box} onClick={onClick}>
       <Row post={post ?? undefined} label={label} className={className}>
@@ -137,12 +141,12 @@ const DAY = 86_400_000;
 
 /**
  * The moment someone waited for. The post is there as everybody sees it now, with what people make
- * of it. A day later it is a line like the others.
+ * of it. Once someone knows, and a day has gone by, it is a line like the others.
  */
 function WentOut({ notice }: { notice: Notification }) {
   const { person: me } = useMe();
   const { now } = useClock();
-  const [isToday] = useState(() => now.getTime() - Date.parse(notice.at) < DAY);
+  const [isFresh] = useState(() => notice.unread || now.getTime() - Date.parse(notice.at) < DAY);
   const { post, at } = notice;
   if (!post) return null;
   const isRepost = post.author.id !== me?.id;
@@ -151,25 +155,30 @@ function WentOut({ notice }: { notice: Notification }) {
     <Frame notice={notice} label={`${title}: ${post.parts[0]?.text ?? ""}`}>
       <span
         className={
-          isToday
+          isFresh
             ? "flex size-10 shrink-0 items-center justify-center rounded-full bg-solid text-on-solid"
             : "flex size-10 shrink-0 items-center justify-center text-ink-3"
         }
       >
-        <CalendarIcon {...(isToday ? {} : small)} />
+        <CalendarIcon {...(isFresh ? {} : small)} />
       </span>
       <div className="min-w-0 grow">
-        <p className="flex items-baseline justify-between gap-4 text-15">
+        {/* As above any post: when it went out on the left, when it was written on the right. */}
+        <p className="flex items-baseline gap-1.5 text-15">
           <span className="font-strong">{title}</span>
           <Age at={at} className="shrink-0 text-14 text-ink-3" />
+          {!isRepost && (
+            <span className="ml-auto shrink-0 pl-2 text-13 text-ink-3">
+              Written <Day at={post.writtenAt} />
+            </span>
+          )}
         </p>
-        {isToday ? (
+        {isFresh ? (
           <PostNow post={post} isRepost={isRepost} />
         ) : (
-          <>
+          <div className="pb-1.5">
             <Excerpt post={post} />
-            <span className="block h-1.5" />
-          </>
+          </div>
         )}
       </div>
     </Frame>
@@ -182,9 +191,6 @@ function PostNow({ post: cached, isRepost }: { post: Post; isRepost: boolean }) 
   return (
     <>
       <PostBody post={post} />
-      <p className="mt-1 text-13 text-ink-3">
-        Written <Day at={post.writtenAt} />
-      </p>
       <PostActions post={post} className="mt-0.5" />
     </>
   );
@@ -223,7 +229,7 @@ function AnswerRow({
         <div className="flex items-center gap-1.5 text-15">
           <PersonName person={author} />
           <span className="shrink-0">{words}</span>
-          <Age at={notice.at} className="shrink-0 text-14 text-ink-3" />
+          <Age at={notice.at} className="shrink-0 text-14 text-ink-3 max-[359px]:hidden" />
           <ReplyActions post={post} className="-my-1.5 ml-auto pl-3 max-[359px]:pl-1" />
         </div>
         <PostBody post={post} />
@@ -231,6 +237,9 @@ function AnswerRow({
     </Frame>
   );
 }
+
+/** In the middle of a sentence a long name goes on in the next line. */
+const wrapping = "whitespace-normal! wrap-anywhere";
 
 interface DoneProps {
   notice: Notification;
@@ -269,11 +278,11 @@ function Done({ notice, icon, words }: DoneProps) {
       <div className={post ? "min-w-0 grow" : "min-w-0 grow pt-2.5"}>
         <div className="flex items-baseline justify-between gap-4">
           <p className="min-w-0 text-15 text-pretty">
-            <PersonName person={first} />
+            <PersonName person={first} className={wrapping} />
             {second && total === 2 && (
               <>
                 {" "}
-                and <PersonName person={second} />
+                and <PersonName person={second} className={wrapping} />
               </>
             )}
             {total > 2 && (

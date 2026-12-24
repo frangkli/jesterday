@@ -6,6 +6,7 @@ import { postLink } from "#/features/feed/row.tsx";
 import { cn } from "#/lib/cn.ts";
 import { type Clock, formatDay, monthFromNow } from "#/lib/dates.ts";
 import { quick } from "#/lib/motion.ts";
+import { useTypedEarly } from "#/lib/typed-early.ts";
 import { isBlank, MAX_WEIGHT } from "#/shared/text.ts";
 import { useClock } from "#/state/clock.ts";
 import { Button } from "#/ui/button.tsx";
@@ -53,7 +54,7 @@ export function Welcome({ arrivals }: { arrivals: Arrival[] }) {
         <Wordmark className="h-[26px] w-auto" />
         <Link
           to="/sign-in"
-          className="press hit flex h-9 items-center rounded-lg bg-solid px-3.5 text-14 font-medium text-on-solid shadow-solid select-none hover:bg-solid-hover"
+          className="press hit flex h-9 items-center rounded-lg bg-solid px-3.5 text-14 font-medium text-on-solid shadow-solid select-none hover:bg-solid-hover max-tablet:h-10"
         >
           Sign in
         </Link>
@@ -130,6 +131,7 @@ function YourLine() {
   const hasWords = !isBlank(words);
   const { days, first } = passing(clock.now, monthFromNow(clock), clock);
 
+  useTypedEarly(field, setTyped);
   useEffect(() => {
     // On a phone this would open the keyboard over everything else.
     if (matchMedia("(hover: hover)").matches) field.current?.focus({ preventScroll: true });
@@ -187,7 +189,7 @@ function YourLine() {
             className="col-start-1 row-start-1 w-full min-w-0 resize-none overflow-hidden bg-transparent wrap-anywhere outline-none"
           />
         </div>
-        <div className="mt-1 flex h-9 items-center gap-4 text-14/4.5 text-ink-3">
+        <div className="mt-1 flex h-9 items-center gap-4 text-14/4.5 text-ink-3 max-tablet:mt-1.5 max-tablet:h-11">
           <p id="your-line" className="text-pretty">
             {hasWords
               ? "Nobody can see it until then, and you can’t change it."
@@ -199,7 +201,7 @@ function YourLine() {
             transition={quick}
             className={cn("ml-auto", !hasWords && "invisible")}
           >
-            <Button type="submit" variant="solid">
+            <Button type="submit" variant="solid" className="max-tablet:h-11">
               Post
             </Button>
           </m.span>

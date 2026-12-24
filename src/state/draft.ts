@@ -95,11 +95,10 @@ export const lastLink = (text: string) =>
 
 export const isEmptyPart = ({ text, media, poll }: DraftPart) =>
   isBlank(text) && media.length === 0 && poll === null;
-const isReady = ({ text, media, poll }: DraftPart) =>
-  remainingIn(text) >= 0 &&
-  (poll === null
-    ? !isBlank(text) || media.length > 0
-    : !isBlank(text) && answersOf(poll).length > 1);
+const isReady = ({ text, media, poll }: DraftPart) => {
+  if (remainingIn(text) < 0) return false;
+  return poll ? !isBlank(text) && answersOf(poll).length > 1 : !isBlank(text) || media.length > 0;
+};
 
 /** Nothing written in it. What it quotes and when it goes out are no loss. */
 export const isEmpty = ({ parts }: Draft) => parts.every(isEmptyPart);
@@ -115,6 +114,7 @@ export function dueOf({ dueAt, isTimed }: Draft, clock: Clock) {
 
 /** What the server is sent, which is also what it gets as a draft, apart from the empty parts. */
 export function toBody(draft: Draft): DraftBody {
+  const hasMedia = draft.parts.some(({ media }) => media.length > 0);
   return {
     parts: draft.parts.map(({ text, media, poll, closedLink }) => ({
       text,
@@ -125,8 +125,9 @@ export function toBody(draft: Draft): DraftBody {
     dueAt: draft.dueAt,
     quoteId: draft.quote?.id ?? null,
     replyPolicy: draft.replyPolicy,
-    sensitive: draft.sensitive,
-    tagged: draft.tagged,
+    // Both are about photos, and stay behind when the last one is taken out.
+    sensitive: hasMedia && draft.sensitive,
+    tagged: hasMedia ? draft.tagged : [],
   };
 }
 
@@ -174,7 +175,7 @@ const locks = new Map<string, () => void>();
 /** False when another tab has it, and still does after `patience`. */
 function lock(name: string, patience?: number) {
   // Only secure pages have locks. Without them every tab is on its own.
-  if (locks.has(name) || !("locks" in navigator)) return Promise.resolve(true);
+  if (locks.has(name) || !isSecureContext) return Promise.resolve(true);
   const options = patience ? { signal: AbortSignal.timeout(patience) } : { ifAvailable: true };
   return new Promise<boolean>((resolve) => {
     navigator.locks
@@ -349,7 +350,7 @@ export async function restoreDrafts(personId: string) {
 
 /** Left on this device and not open anywhere: for the list of drafts. */
 export async function leftBehind() {
-  const held = "locks" in navigator ? ((await navigator.locks.query()).held ?? []) : [];
+  const held = isSecureContext ? ((await navigator.locks.query()).held ?? []) : [];
   const elsewhere = new Set(held.map(({ name }) => name).filter((name) => !locks.has(name ?? "")));
   const busy = new Set([current(), ...leaving].map(({ id }) => id));
   return readKept().filter(({ draft: { id } }) => !busy.has(id) && !elsewhere.has(nameOf(id)));

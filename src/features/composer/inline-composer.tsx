@@ -8,6 +8,7 @@ import { useCompose } from "#/state/compose.tsx";
 import { restoreDrafts } from "#/state/draft.ts";
 import { Avatar } from "#/ui/avatar.tsx";
 import { ChevronDownIcon } from "#/ui/icons.tsx";
+import { toast } from "#/ui/toast.ts";
 
 /** With whatever was being written when the page was closed. */
 async function loadComposer(personId: string) {
@@ -30,8 +31,19 @@ export function InlineComposer({ className }: { className?: string }) {
   const [wasPressed, setPressed] = useState(false);
 
   useEffect(() => {
-    if (personId) void loadComposer(personId).then(setLoaded);
+    // If it doesn't come, pressing it asks again.
+    if (personId) loadComposer(personId).then(setLoaded, () => {});
   }, [personId]);
+
+  const press = async () => {
+    if (!personId) return;
+    setPressed(true);
+    try {
+      setLoaded(await loadComposer(personId));
+    } catch {
+      toast("This didn’t load. Check your connection.", undefined, "note");
+    }
+  };
 
   if (!person) return null;
   return (
@@ -39,7 +51,7 @@ export function InlineComposer({ className }: { className?: string }) {
       {loaded ? (
         <loaded.Composer place="inline" paused={isOpen} autoFocus={wasPressed} className={box} />
       ) : (
-        <Resting person={person} onPress={() => setPressed(true)} />
+        <Resting person={person} onPress={() => void press()} />
       )}
     </div>
   );

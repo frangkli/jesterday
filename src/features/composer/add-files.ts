@@ -25,7 +25,7 @@ export async function addFiles(
   files: File[],
   media: Attachment[],
   onAdd: (added: Attachment[]) => void,
-  onUploaded: (key: string, saved: Media) => void,
+  onChange: (key: string, changes: Partial<Attachment>) => void,
 ) {
   if (files.length === 0) return;
   const read = await Promise.allSettled(
@@ -37,7 +37,7 @@ export async function addFiles(
   );
   const fitting = whatFits(small, media).map(({ file, shown }) => ({ key: newId(), file, shown }));
   onAdd(fitting.map(({ key, shown }) => ({ key, shown, saved: null, alt: "" })));
-  for (const { key, file, shown } of fitting) startUpload(key, file, shown, onUploaded);
+  for (const { key, file, shown } of fitting) startUpload(key, file, shown, onChange);
 
   const unopened = files.length - opened.length;
   const isCut = fitting.some(({ shown }) => (shown.seconds ?? 0) > LIMITS.videoSeconds);

@@ -186,6 +186,32 @@ test("a reply arrives at the top of the notifications while they are open", asyn
   await other.close();
 });
 
+test("another tab of a profile starts at its top, and coming back finds the old place", async ({
+  page,
+  context,
+}) => {
+  await signIn(context, "frangkli");
+  await open(page, "/kofimensah");
+  const tabs = page.getByRole("tablist");
+  await postsOf(page).nth(7).scrollIntoViewIfNeeded();
+  await expect(page.getByRole("button", { name: "Kofi Mensah. Back to the top" })).toBeVisible();
+  await page.getByRole("tab", { name: "Replies" }).click();
+  // Right under the tabs, which stay where they are.
+  await expect
+    .poll(async () => (await postsOf(page).first().boundingBox())!.y)
+    .toBeCloseTo((await tabs.boundingBox())!.y + 52, -1);
+
+  const reply = postsOf(page).nth(3);
+  await reply.scrollIntoViewIfNeeded();
+  const id = await reply.getAttribute("data-post");
+  const same = page.locator(`article[data-post="${id}"]`);
+  const { y } = (await same.boundingBox())!;
+  await same.locator("p[dir]").last().click();
+  await expect(page).toHaveURL(new RegExp(`/post/${id}$`));
+  await page.goBack();
+  await expect.poll(async () => (await same.boundingBox())?.y).toBeCloseTo(y, -1);
+});
+
 test("search suggests while you type, and marks what it found", async ({ page, context }) => {
   await signIn(context, "frangkli");
   await open(page, "/");

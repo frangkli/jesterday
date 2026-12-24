@@ -1,13 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 
 import { api, orpc } from "#/lib/api.ts";
 import { cn } from "#/lib/cn.ts";
-import { meQuery } from "#/lib/me.ts";
+import { meQuery, useMe } from "#/lib/me.ts";
 import { explain } from "#/lib/query-client.ts";
+import { signOut } from "#/lib/sign-out.ts";
+import { useTypedEarly } from "#/lib/typed-early.ts";
 import type { Me } from "#/shared/contract.ts";
 import { type HandleProblem, handleProblem, LIMITS } from "#/shared/limits.ts";
-import { Button } from "#/ui/button.tsx";
+import { Button, TextButton } from "#/ui/button.tsx";
 
 import { StepTitle } from "./frame.tsx";
 
@@ -53,8 +55,12 @@ export function HandleStep({
   onDone: () => void;
 }) {
   const client = useQueryClient();
+  const { features } = useMe();
   const note = useId();
   const [handle, setHandle] = useState(suggestion.handle);
+  const field = useRef<HTMLInputElement>(null);
+  const type = (typed: string) => setHandle(typed.trim().replace(/^@/, ""));
+  useTypedEarly(field, type);
   const check = useHandleCheck(handle);
   const { mutate, isPending, error } = useMutation({
     mutationFn: () => api.me.setup({ handle, name: suggestion.name || handle }),
@@ -81,8 +87,8 @@ export function HandleStep({
           @
         </span>
         <input
+          ref={field}
           value={handle}
-          name="handle"
           autoFocus
           autoComplete="username"
           autoCapitalize="none"
@@ -92,7 +98,9 @@ export function HandleStep({
           aria-label="Handle"
           aria-describedby={note}
           aria-invalid={isWrong || undefined}
-          onChange={(event) => setHandle(event.target.value.trim().replace(/^@/, ""))}
+          // What is there was a guess, so typing takes its place.
+          onFocus={(event) => event.target.select()}
+          onChange={(event) => type(event.target.value)}
           className="field h-11 w-full pr-3.5 pl-8 text-16 text-ink"
         />
       </span>
@@ -112,6 +120,10 @@ export function HandleStep({
       >
         Continue
       </Button>
+      <p className="mt-6 text-14 text-ink-3">
+        Not the right account?{" "}
+        <TextButton onClick={() => void signOut(features)}>Sign out</TextButton>
+      </p>
     </form>
   );
 }

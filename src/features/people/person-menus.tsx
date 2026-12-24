@@ -90,7 +90,7 @@ function PersonItems({ person: opened }: { person: PersonCard }) {
             danger
             onClick={() =>
               askReason({
-                about: name,
+                about: `${name}’s profile`,
                 send: (reason) => report(id, reason, () => toast("Thanks for telling us")),
               })
             }

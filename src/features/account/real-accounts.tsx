@@ -1,10 +1,19 @@
 import { HandleSSOCallback, useClerk, useSignIn } from "@clerk/tanstack-react-start";
 import { useNavigate } from "@tanstack/react-router";
-import { type FormEvent, type ReactNode, useEffect, useEffectEvent, useId, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 import { cn } from "#/lib/cn.ts";
 import { startOver } from "#/lib/session.ts";
-import { Button } from "#/ui/button.tsx";
+import { useTypedEarly } from "#/lib/typed-early.ts";
+import { Button, TextButton } from "#/ui/button.tsx";
 import { Steps } from "#/ui/steps.tsx";
 
 import { explainApiError } from "./clerk-errors.ts";
@@ -55,6 +64,8 @@ function Ways({ title, next, isBackFromX }: RealAccountsProps) {
 function FirstStep({ flow, title }: { flow: ClerkFlow; title: string }) {
   const { step, busy, problem, isBroken, continueWithX, sendCode } = flow;
   const [email, setEmail] = useState(flow.email);
+  const field = useRef<HTMLInputElement>(null);
+  useTypedEarly(field, setEmail);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     void sendCode(email.trim());
@@ -89,8 +100,8 @@ function FirstStep({ flow, title }: { flow: ClerkFlow; title: string }) {
       )}
       <form onSubmit={submit} className="flex flex-col gap-2.5">
         <input
+          ref={field}
           type="email"
-          name="email"
           value={email}
           required
           autoFocus={isAddress}
@@ -172,16 +183,6 @@ function SendAgain({ onPress }: { onPress: () => void }) {
     </TextButton>
   );
 }
-
-const TextButton = ({ onClick, children }: { onClick: () => void; children: ReactNode }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className="hit rounded-[3px] font-medium text-ink-2 transition-colors duration-140 hover:text-ink"
-  >
-    {children}
-  </button>
-);
 
 /** What went wrong, right below the thing it is about. Its line is always there, so nothing jumps. */
 function Note({

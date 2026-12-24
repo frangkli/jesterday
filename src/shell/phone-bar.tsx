@@ -7,6 +7,7 @@ import { Avatar } from "#/ui/avatar.tsx";
 import { PlusIcon } from "#/ui/icons.tsx";
 
 import { UnreadDot, useDestinations, useHomeClick, useIsCurrent } from "./nav.tsx";
+import { SignInLink } from "./sign-in-link.tsx";
 
 /** Floats over the feed. The page fades out behind it, so posts never sit under the icons. */
 export function PhoneBar() {
@@ -67,12 +68,9 @@ export function PhoneBar() {
           <PlusIcon className="size-5.5" />
         </button>
       ) : (
-        <Link
-          to="/sign-in"
-          className="press pointer-events-auto flex h-14 shrink-0 items-center rounded-full bg-solid px-6 text-15 font-medium text-on-solid shadow-floating"
-        >
+        <SignInLink className="press pointer-events-auto flex h-14 shrink-0 items-center rounded-full bg-solid px-6 text-15 font-medium text-on-solid shadow-floating">
           Sign in
-        </Link>
+        </SignInLink>
       )}
     </div>
   );
