@@ -1,5 +1,6 @@
 import { db } from "../db.ts";
 import { env } from "../env.ts";
+import { cleanUpHourly } from "../media/upload.ts";
 import { BATCH, publishDue } from "./publish.ts";
 
 /** Returns a function that stops the loop and resolves once the batch in progress has committed. */
@@ -15,6 +16,7 @@ export function startPublisher() {
       console.error("[publisher]", error);
     }
     if (stopped) return;
+    cleanUpHourly(db());
     timer = setTimeout(() => {
       running = tick();
     }, env().PUBLISH_EVERY_MS);

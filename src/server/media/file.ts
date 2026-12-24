@@ -11,6 +11,9 @@ const ENDINGS = new Map([
 ] as const);
 export type FileType = Parameters<typeof ENDINGS.get>[0];
 
+export const isFileType = (type: string): type is FileType =>
+  ENDINGS.keys().some((known) => known === type);
+
 /** Whoever knows a key can open the file, so nobody may guess one. */
 export const newKey = (type: FileType) => `${randomBytes(20).toString("hex")}.${ENDINGS.get(type)}`;
 

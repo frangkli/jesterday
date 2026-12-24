@@ -1,7 +1,7 @@
 import type { PhotoName } from "./photos.ts";
 
 /** A number and `m`, `h` or `d`: minutes, hours or days. */
-type Span = `${number}${"m" | "h" | "d"}`;
+export type Span = `${number}${"m" | "h" | "d"}`;
 
 export interface SamplePost {
   /** Several texts make a thread. */
@@ -17,12 +17,15 @@ export interface SamplePost {
   photos?: PhotoName[];
   poll?: { options: string[]; votes: number[]; open: Span; mine?: number };
   quote?: string;
-  /** Who answered, one per line. An indented line answers the one above it. */
+  /** Who answered, one per line, perhaps with how long ago. An indented line answers the one above it. */
   replies?: string;
   likes?: number;
   tagged?: string[];
   replyPolicy?: "following" | "mentioned";
   sensitive?: true;
+  pinned?: true;
+  /** What the first person did with it. */
+  mine?: "liked" | "saved";
 }
 
 /** Leaves only a note in the feed. `waiting` was taken back in time, `live` had been seen. */
@@ -109,7 +112,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       replies: `
         kofimensah: I put ‘end of week’ and nobody asks which week.
         danoye: still waiting for yours
-        inesfalk: i wrote ‘whenever’ in october and got an answer today`,
+        inesfalk 52m: i wrote ‘whenever’ in october and got an answer today`,
     },
     {
       text: "if this goes out while i’m in the queue at the bank i’m going to be very pleased with myself",
@@ -250,12 +253,22 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       ago: "14h",
       waited: "86d",
       photos: ["cow", "fjord", "tents"],
+      tagged: ["frangkli", "elkevdb"],
+      mine: "liked",
       likes: 301,
       replies: `
         samwhitlock: where is the cow
           danoye: on a beach. it was not my idea either
         tomhale: you got good weather
         priyavenn: did you carry the tent the whole way`,
+    },
+    {
+      text: "there’s a word for the paths people make across the grass https://en.wikipedia.org/wiki/Desire_path",
+      ago: "36h",
+      waited: "33d",
+      likes: 126,
+      replies: `
+        elkevdb: There’s one to my lock. I’ve started mowing it.`,
     },
     "learner driver in front of me for forty minutes today. we’re all somebody’s bus",
   ],
@@ -346,6 +359,9 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
 
   kofimensah: [
     {
+      id: "returned-1998",
+      ago: "55d",
+      pinned: true,
       text: "Someone returned a book today that was due in 1998. She had tears in her eyes. We don’t even do fines any more.",
       likes: 288,
       replies: `
@@ -356,6 +372,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
     },
     {
       id: "door-book",
+      ago: "47d",
       text: "A boy asked me for the longest book we have. I asked what it was for. ‘A door,’ he said.",
       likes: 272,
       replies: `
@@ -443,6 +460,12 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
         martaruiz: you’ve convinced me, i’m starting it
           priyavenn: she has been convinced before`,
     },
+    {
+      text: "It is free, all of it, so there go our excuses. https://www.gutenberg.org/ebooks/145",
+      ago: "15h",
+      waited: "31d",
+      likes: 58,
+    },
     "If you’ve lost a grey scarf, it’s on the second radiator from the left, and it looks happier there.",
   ],
 
@@ -468,6 +491,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
     },
     "the dogs have a side of the bed each. i have the middle, in theory",
     { deleted: "waiting", ago: "26d" },
+    { deleted: "waiting", ago: "26d" },
     "today’s campsite has a rule about singing. i didn’t ask",
     "the small one barked at a statue for ten minutes and the statue won",
     {
@@ -484,6 +508,12 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       likes: 167,
     },
     { text: "the van has a teapot now", photos: ["tea"], in: "2m", waited: "14d" },
+    {
+      text: "#lostglove it was the small one. it lives under the van now and we don’t discuss it",
+      ago: "31h",
+      waited: "18d",
+      likes: 119,
+    },
     "#sundaysoup in a van is mostly holding the pan",
   ],
 
@@ -720,6 +750,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
     {
       text: "this is the soup i keep telling people about https://en.wikipedia.org/wiki/Ribollita",
       ago: "9h",
+      mine: "saved",
       waited: "35d",
       likes: 73,
       replies: `
@@ -772,7 +803,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
 
   benacht: [
     "the gym has put the heating on, so now it’s just a warm room i don’t go to",
-    "five a side tonight. we are six",
+    { text: "five a side tonight. we are six", replyPolicy: "following" },
     "found a tenner in my winter coat. thank you, me",
     {
       text: "mum’s learnt to send voice notes. they’re eleven minutes and there’s a kettle in all of them",
@@ -932,6 +963,8 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
     },
     "Βγήκε ήλιος και κανείς δεν δουλεύει.",
     {
+      id: "goat",
+      ago: "36d",
       text: "a goat got on the 14:30. it had no ticket but it did have a seat",
       likes: 190,
       replies: `
@@ -942,6 +975,12 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
     { text: "low season. the sea is also resting", photos: ["jetty"], likes: 85 },
     "wind eight today. no boats. everyone on the island had the same lunch at the same time",
     "Ο καφές θέλει ώρα. Κι εγώ το ίδιο.",
+    {
+      text: "The timetable. It is also on the wall, next to me, the person you asked. https://example.com/ferry/winter",
+      ago: "3d",
+      waited: "45d",
+      likes: 61,
+    },
     "a tourist asked if the island closes. a little bit, yes",
   ],
 
@@ -1016,6 +1055,13 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
         winstonclarke: Beans. Told you.
         hughpem: ‘Beans.’ No question mark. Well done, everybody.`,
     },
+    {
+      text: "our most overdue is from 1911. no tears so far",
+      quote: "returned-1998",
+      ago: "8d",
+      waited: "30d",
+      likes: 104,
+    },
     "someone filed 1974 under ‘recent’. i’ve left it",
   ],
 
@@ -1042,6 +1088,8 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
     { text: "🦆", likes: 58 },
     "no",
     {
+      id: "found-it",
+      ago: "39d",
       text: "found it",
       likes: 74,
       replies: `
@@ -1089,6 +1137,13 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       ago: "33h",
       waited: "9d",
       likes: 55,
+    },
+    {
+      text: "not one of mine. i’ve been round and asked",
+      quote: "goat",
+      ago: "57h",
+      waited: "25d",
+      likes: 147,
     },
     "if you want to feel needed, carry a bucket across a field",
   ],
@@ -1154,7 +1209,10 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       text: "he said ‘just take it in a little’. sir, this is now a different shirt",
       likes: 187,
     },
-    "three weddings on one saturday. if you see me on sunday, no you didn’t",
+    {
+      text: "three weddings on one saturday. if you see me on sunday, no you didn’t",
+      replyPolicy: "mentioned",
+    },
     "the customer measured herself. for whom, i don’t know",
     {
       text: [
@@ -1250,6 +1308,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       waited: "8d",
       likes: 108,
     },
+    { text: "Concise.", quote: "found-it", ago: "46h", waited: "31d", likes: 191 },
     "Half past four and already dark. I’ve looked into it, and nobody is responsible.",
   ],
 
@@ -1272,6 +1331,12 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       replies: `
         rosadelgado: Your mother is correct.
         hughpem: To the nearest thousand, so is she.`,
+    },
+    {
+      text: "#lostglove found both. this has never happened before",
+      ago: "44h",
+      waited: "12d",
+      likes: 133,
     },
     "rest day. i hate it here",
   ],
@@ -1376,6 +1441,12 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       ago: "21h",
       waited: "8d",
       likes: 131,
+    },
+    {
+      text: "people ask how it works. like this, but with a swan https://en.wikipedia.org/wiki/Lock_(water_navigation)",
+      ago: "7d",
+      waited: "40d",
+      likes: 79,
     },
     "the swan has moved to lock 7. i didn’t think i’d mind",
   ],
@@ -1527,19 +1598,68 @@ interface SampleRepost {
   ago?: Span;
   in?: Span;
   waited: Span;
+  deleted?: "waiting" | "live";
 }
 
-/** The reposts the first person sees. Others are drawn at random in scripts/seed.ts. */
+/** The ones that matter to the first person. More are drawn at random in scripts/seed.ts. */
 export const REPOSTS: SampleRepost[] = [
   { by: "priyavenn", of: "refund", ago: "5h", waited: "25d" },
   { by: "frangkli", of: "neighbours", ago: "8d", waited: "31d" },
-  { by: "frangkli", of: "middlemarch", in: "69d", waited: "0h" },
+  { by: "danoye", of: "mine-shelf", ago: "26h", waited: "12d" },
+  { by: "inesfalk", of: "returned-1998", ago: "2d", waited: "30d", deleted: "live" },
+  { by: "frangkli", of: "middlemarch", in: "69d", waited: "69d" },
 ];
 
-/** What the pages people link to say about themselves. */
+export const DRAFTS = [
+  "things i’ve said to the printer this week:",
+  "does anyone actually know what the third drawer is for",
+];
+
+interface SampleList {
+  owner: string;
+  name: string;
+  description: string;
+  private?: true;
+  members: string;
+  followers: string;
+}
+
+export const LISTS: SampleList[] = [
+  {
+    owner: "frangkli",
+    name: "Allotment people",
+    description: "Vegetables, mostly",
+    members: "yukitan winstonclarke bealind gwenllian",
+    followers: "yukitan mcarmenfv",
+  },
+  {
+    owner: "frangkli",
+    name: "Close by",
+    description: "",
+    private: true,
+    members: "inesfalk lenapark danoye martaruiz",
+    followers: "",
+  },
+  {
+    owner: "kofimensah",
+    name: "Reading group",
+    description: "Fourteen members. Two readers.",
+    members: "martaruiz danoye priyavenn hughpem alexkw noorhaddad joelpratt rosadelgado",
+    followers: "frangkli lenapark hughpem mcarmenfv samwhitlock",
+  },
+  {
+    owner: "aoifeb",
+    name: "Also awake",
+    description: "Whoever answers at 4 a.m.",
+    members: "oskarnowak callumreid laylamansour kensato aegirth",
+    followers: "oskarnowak laylamansour noorhaddad ruthabara",
+  },
+];
+
+/** What the pages people link to say about themselves. Null for a page that says nothing. */
 export const LINKS: Record<
   string,
-  { site: string; title: string; description: string; photo: PhotoName | null }
+  { site: string; title: string; description: string; photo?: PhotoName } | null
 > = {
   "https://en.wikipedia.org/wiki/Ribollita": {
     site: "en.wikipedia.org",
@@ -1547,4 +1667,24 @@ export const LINKS: Record<
     description: "A Tuscan soup of bread, beans and vegetables, usually made from leftovers.",
     photo: "kitchen",
   },
+  "https://en.wikipedia.org/wiki/Desire_path": {
+    site: "en.wikipedia.org",
+    title: "Desire path",
+    description:
+      "An unplanned trail made by people’s feet, usually the shortest way between two points.",
+    photo: "sheep",
+  },
+  "https://en.wikipedia.org/wiki/Lock_(water_navigation)": {
+    site: "en.wikipedia.org",
+    title: "Lock (water navigation)",
+    description:
+      "A device for raising and lowering boats between stretches of water at different levels.",
+    photo: "canal",
+  },
+  "https://www.gutenberg.org/ebooks/145": {
+    site: "gutenberg.org",
+    title: "Middlemarch by George Eliot",
+    description: "Free to read and download, in several formats.",
+  },
+  "https://example.com/ferry/winter": null,
 };

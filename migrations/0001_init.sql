@@ -152,6 +152,7 @@ CREATE TABLE saves (
   PRIMARY KEY (user_id, post_id)
 );
 CREATE INDEX saves_user ON saves (user_id, created_at DESC, post_id DESC);
+CREATE INDEX saves_post ON saves (post_id);
 
 CREATE TABLE follows (
   follower_id text COLLATE "C" NOT NULL REFERENCES users ON DELETE CASCADE,
@@ -199,6 +200,7 @@ CREATE TABLE hidden_posts (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, post_id)
 );
+CREATE INDEX hidden_posts_post ON hidden_posts (post_id);
 
 CREATE TABLE lists (
   id text COLLATE "C" PRIMARY KEY,
