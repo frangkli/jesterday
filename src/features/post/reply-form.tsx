@@ -78,8 +78,8 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
         updateReply(post.id, (now) => ({ media: [...now.media, ...added] }));
         field.current?.focus();
       },
-      (key, saved) =>
-        updateReply(post.id, (now) => ({ media: withAttachment(now.media, key, { saved }) })),
+      (key, changes) =>
+        updateReply(post.id, (now) => ({ media: withAttachment(now.media, key, changes) })),
     );
   const { isOver, handlers } = useFiles(add);
 

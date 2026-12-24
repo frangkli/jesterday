@@ -173,7 +173,7 @@ export function Composer({
         updatePart(key, { media: [...now, ...added] });
         fieldOf(key)?.focus();
       },
-      (uploaded, saved) => updateAttachment(uploaded, { saved }),
+      updateAttachment,
     );
   };
 
