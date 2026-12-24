@@ -15,6 +15,7 @@ import { useCompose } from "#/state/compose.tsx";
 import { Count, formatCount } from "#/ui/count.tsx";
 import { HeartIcon, MoreIcon, ReplyIcon, RepostIcon, SaveIcon } from "#/ui/icons.tsx";
 import { createMenu, MenuTrigger } from "#/ui/menu-trigger.tsx";
+import { Reveal } from "#/ui/reveal.tsx";
 import { toast } from "#/ui/toast.ts";
 
 import { useIsSelective } from "./fold.tsx";
@@ -56,7 +57,7 @@ function Action({ label, count, tone = "plain", on, children, className, ...prop
       type="button"
       aria-label={label}
       className={cn(
-        "group/action relative flex h-8 items-center gap-1 text-13 transition-colors duration-140 outline-none select-none after:absolute after:-inset-x-[11px] after:-inset-y-1 max-tablet:h-9",
+        "group/action relative flex h-8 items-center text-13 transition-colors duration-140 outline-none select-none after:absolute after:-inset-x-[11px] after:-inset-y-1 max-tablet:h-9",
         on ? tones[tone].on : "text-ink-3",
         !on && tones[tone].hover,
         className,
@@ -72,7 +73,12 @@ function Action({ label, count, tone = "plain", on, children, className, ...prop
       <span className="relative flex size-4.5 items-center justify-center transition-[scale] duration-160 ease-out group-active/action:scale-88">
         {children}
       </span>
-      {count !== undefined && count > 0 && <Count value={count} className="relative" />}
+      {count !== undefined && (
+        // The first one opens its own room, and the last one takes that along.
+        <Reveal show={count > 0}>
+          <Count value={count} className="relative pl-1" />
+        </Reveal>
+      )}
     </button>
   );
 }
