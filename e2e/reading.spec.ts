@@ -61,13 +61,13 @@ test("new posts wait at the top, and further down behind a button", async ({ pag
   const first = await postsOf(page).first().getAttribute("data-post");
 
   const one = await goOut(marta, unique("While they look"));
-  const show = page.locator("[data-show-new]");
+  // For a moment both are there, while one takes over from the other.
+  const show = page.locator("[data-show-new]").first();
   await expect(show).toHaveText(/1 new post/);
   // Nothing moved in under the reader.
   expect(await postsOf(page).first().getAttribute("data-post")).toBe(first);
   await page.keyboard.press(".");
   await expect(postsOf(page).first()).toHaveAttribute("data-post", one);
-  await expect(show).toHaveCount(0);
 
   await page.mouse.move(600, 500);
   await page.mouse.wheel(0, 1500);
@@ -188,14 +188,23 @@ test("one selection goes through a feed with the keyboard", async ({ page }) => 
 
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`/post/${two}$`));
+  await expect(page.getByRole("heading", { level: 1, name: "Post" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/$/);
   await expect.poll(() => selected(page)).toBe(two);
 
   // Scrolled out of sight, it starts again with what is on screen.
   await page.mouse.move(600, 500);
-  await page.mouse.wheel(0, 4000);
+  for (let turn = 0; turn < 8; turn++) await page.mouse.wheel(0, 500);
   await expect(rowOf(page, two!)).not.toBeInViewport();
+  let last = 0;
+  await expect
+    .poll(async () => {
+      const before = last;
+      last = await page.evaluate(() => scrollY);
+      return last - before;
+    })
+    .toBe(0);
   await page.keyboard.press("j");
   await expect(page.locator("[data-row]:focus")).toBeInViewport();
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(2000);

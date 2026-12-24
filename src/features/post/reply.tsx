@@ -31,9 +31,9 @@ export function Reply({ item: { post, below, more } }: { item: ReplyItem }) {
   const hasMore = more > 0;
   return (
     <>
-      <Place post={post} isJoined={below.length > 0 || hasMore} />
+      <Place post={post} hasAnswers={below.length > 0 || hasMore} />
       {below.map((answer, index) => (
-        <Place key={answer.id} post={answer} isJoined={index < below.length - 1 || hasMore} />
+        <Place key={answer.id} post={answer} hasAnswers={index < below.length - 1 || hasMore} />
       ))}
       {hasMore && <MoreAnswers chain={[post, ...below]} count={more} />}
     </>
@@ -42,8 +42,10 @@ export function Reply({ item: { post, below, more } }: { item: ReplyItem }) {
 
 interface PlaceProps {
   post: Post | Gone;
-  /** Whether something that belongs to it follows. */
-  isJoined: boolean;
+  /** Whether there are answers to it, here or a press away. */
+  hasAnswers: boolean;
+  /** Whether the line goes on to something else. */
+  goesOn?: boolean;
   /** Says whom it answers, when that isn't right above it. */
   isApart?: boolean;
 }
@@ -52,13 +54,14 @@ interface PlaceProps {
  * Where a reply is, or was. A deleted one keeps its place while there are answers under it, so that
  * those make sense. Otherwise it closes, and one that was put away here leaves a line for a moment.
  */
-function Place({ post, isJoined, isApart }: PlaceProps) {
+function Place({ post, hasAnswers, goesOn = false, isApart = false }: PlaceProps) {
+  const isJoined = hasAnswers || goesOn;
   const isDeleting = useIsDeleting(post.id);
   const isClosing = useIsClosing(isGone(post) ? "" : post.author.id, true);
   const fold = useFold(post.id);
   const isDeleted = isDeleting || (isGone(post) && post.gone === "deleted");
   let kind = "shown";
-  if (isDeleted) kind = isJoined ? "deleted" : "nothing";
+  if (isDeleted) kind = hasAnswers ? "deleted" : "nothing";
   else if (isGone(post) || isClosing) kind = fold ? "folded" : "nothing";
   return (
     <Glide value={{ kind, post, fold }}>
@@ -82,7 +85,13 @@ export const ConversationLine = ({ className }: { className: string }) => (
   />
 );
 
-function ReplyRow({ post: cached, isJoined, isApart = false }: PlaceProps & { post: Post }) {
+interface ReplyRowProps {
+  post: Post;
+  isJoined: boolean;
+  isApart: boolean;
+}
+
+function ReplyRow({ post: cached, isJoined, isApart }: ReplyRowProps) {
   const post = usePending(cached);
   const { author, parts, publishedAt, writtenAt, replyTo } = post;
   return (
@@ -227,14 +236,16 @@ function AnswersTo({ id, shown, follows, isLast }: AnswersToProps) {
           <div key={post.id}>
             <Place
               post={post}
-              isJoined={goesOn || below.length > 0 || more > 0}
+              hasAnswers={below.length > 0 || more > 0}
+              goesOn={goesOn}
               isApart={index > 0 || !follows}
             />
             {below.map((answer, at) => (
               <Place
                 key={answer.id}
                 post={answer}
-                isJoined={goesOn || at < below.length - 1 || more > 0}
+                hasAnswers={at < below.length - 1 || more > 0}
+                goesOn={goesOn}
               />
             ))}
             {more > 0 && !isGone(post) && (
