@@ -1,0 +1,67 @@
+import tailwindcss from "@tailwindcss/vite";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import react from "@vitejs/plugin-react";
+import { nitro } from "nitro/vite";
+import { defineConfig } from "vite-plus";
+
+export default defineConfig({
+  server: { port: 3000 },
+  resolve: { tsconfigPaths: true },
+  // Nitro would start the whole server inside every test run.
+  plugins: process.env.VITEST
+    ? [react({ compiler: true })]
+    : [
+        nitro({ serverEntry: "./src/server/nitro.ts", compressPublicAssets: true }),
+        tanstackStart(),
+        react({ compiler: true }),
+        tailwindcss(),
+      ],
+
+  test: {
+    include: ["{src,test}/**/*.test.{ts,tsx}"],
+    globalSetup: ["./test/global-setup.ts"],
+  },
+
+  fmt: {
+    ignorePatterns: ["**/*.gen.ts", "pnpm-lock.yaml"],
+    sortImports: true,
+    sortTailwindcss: { stylesheet: "./src/styles.css", functions: ["cn"] },
+  },
+
+  lint: {
+    ignorePatterns: ["**/*.gen.ts", ".output/**"],
+    plugins: ["react", "typescript", "unicorn", "oxc", "import", "jsx-a11y", "promise", "vitest"],
+    options: { typeAware: true, typeCheck: true },
+    categories: { correctness: "error", suspicious: "error", perf: "error" },
+    rules: {
+      "react/react-in-jsx-scope": "off", // The new JSX transform needs no import.
+      "import/no-unassigned-import": "off", // CSS imports.
+      "import/no-named-as-default-member": "off", // pg.Pool is how pg documents it.
+      "eslint/no-underscore-dangle": ["error", { allow: ["_default"] }], // What zod/mini calls it.
+      "eslint/no-await-in-loop": "off", // Batches and migrations are sequential on purpose.
+      "eslint/no-unmodified-loop-condition": "off", // Does not see changes made by closures.
+      "unicorn/consistent-function-scoping": "off",
+      "typescript/consistent-return": "off", // Effects only sometimes need cleaning up.
+      "jsx-a11y/no-autofocus": "off", // Used only in things the reader just opened.
+      // Rows, menus and the calendar are ARIA widgets. Their keys are handled one level up.
+      "jsx-a11y/prefer-tag-over-role": "off",
+      "jsx-a11y/click-events-have-key-events": "off",
+      "jsx-a11y/no-static-element-interactions": "off",
+      "jsx-a11y/no-noninteractive-element-interactions": "off",
+      "jsx-a11y/no-noninteractive-tabindex": "off",
+      "typescript/no-floating-promises": "error",
+      "typescript/no-misused-promises": "error",
+      "typescript/switch-exhaustiveness-check": "error",
+      "typescript/consistent-type-imports": "error",
+      // From the React Compiler.
+      "react/hooks": "error",
+      "react/immutability": "error",
+      "react/memo-dependencies": "error",
+      "react/purity": "error",
+      "react/refs": "error",
+      "react/set-state-in-effect": "error",
+      "react/set-state-in-render": "error",
+      "react/static-components": "error",
+    },
+  },
+});

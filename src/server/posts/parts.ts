@@ -1,0 +1,21 @@
+/** What `posts.parts` holds. It is written once and never edited, so everything needed to draw it is inside. */
+export interface StoredMedia {
+  id: string;
+  kind: "image" | "gif" | "video";
+  /** Keys in our storage, or whole addresses for GIFs that live elsewhere. */
+  key: string;
+  smallKey: string | null;
+  width: number;
+  height: number;
+  seconds: number | null;
+  alt: string;
+  color: string | null;
+}
+
+export interface StoredPart {
+  text: string;
+  media: StoredMedia[];
+  poll: { options: string[]; minutes: number } | null;
+  /** The address whose preview is shown under the text. The preview itself is in `link_cards`. */
+  link: string | null;
+}

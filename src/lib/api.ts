@@ -1,0 +1,17 @@
+import { createRouterClient } from "@orpc/server";
+import { createTanstackQueryUtils } from "@orpc/tanstack-query";
+import { createIsomorphicFn } from "@tanstack/react-start";
+import { getRequestHeaders } from "@tanstack/react-start/server";
+
+import { router } from "#/server/api/router.ts";
+import { type Api, createApi } from "#/shared/client.ts";
+
+/** While rendering on the server this calls the handlers directly. In the browser it goes over HTTP. */
+const connect = createIsomorphicFn()
+  .server((): Api =>
+    createRouterClient(router, { context: () => ({ headers: getRequestHeaders() }) }),
+  )
+  .client(() => createApi({ origin: () => window.location.origin }));
+
+export const api: Api = connect();
+export const orpc = createTanstackQueryUtils(api);

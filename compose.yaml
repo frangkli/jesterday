@@ -1,0 +1,19 @@
+# Postgres for development and tests. The fixed name lets every checkout share one server.
+name: jesterday
+services:
+  postgres:
+    image: postgres:18-alpine # Railway's newest too: it has no image for 19 yet.
+    command: postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_connections=200
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: app
+    ports: ["127.0.0.1:54330:5432"]
+    volumes: ["data:/var/lib/postgresql"]
+    healthcheck:
+      # Over TCP: during first setup the server only listens on its socket.
+      test: pg_isready -h 127.0.0.1 -U postgres -d app
+      interval: 5s
+      start_period: 30s
+      start_interval: 200ms
+volumes:
+  data:
