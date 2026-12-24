@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 
 import { startOver } from "#/lib/session.ts";
 
-import { explainClerk, isNewPerson } from "./clerk-errors.ts";
+import { explainClerk, isAlreadyIn, isNewPerson } from "./clerk-errors.ts";
 
 /** What someone was doing when something went wrong. */
 export type Action = "x" | "email" | "code" | "resend";
@@ -48,6 +48,7 @@ export function useClerkFlow(next: string) {
     setBusy(action);
     setProblem(undefined);
     const { error } = await attempt();
+    if (isAlreadyIn(error)) return startOver(next);
     if (error) {
       setProblem({
         action,
