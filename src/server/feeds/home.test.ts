@@ -303,6 +303,26 @@ test("pages neither repeat nor skip rows that share a time", async () => {
   }
 });
 
+test("finds quiet people behind thousands of posts by others", async () => {
+  const { db } = world;
+  await addPeople(db, "me", "ann", "bob", "eve");
+  await follow(db, "me", "ann", "bob");
+  await addPosts(
+    db,
+    ...Array.from({ length: 2100 }, (_, index) => ({ id: `e${index}`, by: "eve", ago: index / 9 })),
+  );
+  const quiet = Array.from({ length: 50 }, (_, index) => `p${index}`);
+  await addPosts(
+    db,
+    { id: "a1", by: "ann", ago: 0 },
+    ...quiet.map((id, index) => ({ id, by: index % 3 ? "ann" : "bob", ago: 300 + index })),
+    { id: "r1", by: "bob", ago: 299, reposts: "p7" },
+  );
+  const pages = await readAll("me", "following");
+  expect(pages.map((page) => page.length)).toEqual([20, 20, 11]);
+  expect(pages.flat()).toEqual(["a1", "p7", ...quiet.filter((id) => id !== "p7")]);
+});
+
 test("what goes out while you read waits above, and is counted", async () => {
   const { db } = world;
   await addPeople(db, "me", "ann", "bob");
