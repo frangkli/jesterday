@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /api/
+Disallow: /search
+Disallow: /sign-in
+Disallow: /start
