@@ -384,6 +384,8 @@ export function Composer({
                   label="Add a GIF"
                   disabled={part.media.length > 0 || part.poll !== null || isWaiting}
                   onClick={() => gifs.openWithPayload(true)}
+                  // The narrowest phones have no room for a fourth one.
+                  className="max-[359px]:hidden"
                 >
                   <GifIcon />
                 </IconButton>
