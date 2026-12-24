@@ -67,7 +67,8 @@ function FeedTabs({ feed }: { feed: string }) {
         tab("following", "Following"),
         ...pinned.map(({ id, name }) => tab(`list:${id}`, name)),
       ]}
-      className="[scrollbar-width:none] overflow-x-auto overflow-y-hidden"
+      // Room for a few lists. When they don't fit, the last one fades out at the edge.
+      className="[scrollbar-width:none] overflow-x-auto overflow-y-hidden mask-r-from-[calc(100%-24px)] pr-6"
     />
   );
 }

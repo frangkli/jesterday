@@ -17,7 +17,7 @@ interface SearchFieldProps {
 /** On its own it leads to the search page. Given a value, it is the search page's field. */
 export function SearchField({ value, onChange, onSubmit, onLeave, autoFocus }: SearchFieldProps) {
   const router = useRouter();
-  const [focused, setFocused] = useState(false);
+  const [focused, setFocused] = useState(autoFocus ?? false);
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (!onChange) return;

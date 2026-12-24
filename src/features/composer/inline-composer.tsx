@@ -20,20 +20,16 @@ export function InlineComposer({ className }: { className?: string }) {
       type="button"
       onClick={() => compose.open()}
       className={cn(
-        "relative flex h-12 w-full cursor-text items-center rounded-2xl bg-raised pr-4 pl-13 text-left shadow-raised select-none",
+        "relative flex h-12 w-full cursor-text items-center rounded-2xl bg-raised pr-3 pl-13 text-left shadow-raised select-none",
         className,
       )}
     >
       <Avatar person={person} size={24} className="absolute! left-4" />
       <span className="grow text-16 text-ink-3">Write something</span>
-      <span className="flex items-center gap-1 text-14 text-ink-3">
-        <span>
-          Goes out{" "}
-          <span className="font-medium text-ink-2">
-            {formatDayShort(monthFromNow(clock), clock)}
-          </span>
-        </span>
-        <ChevronDownIcon />
+      <span className="flex items-center text-14 text-ink-3">
+        Goes out&nbsp;
+        <span className="font-medium">{formatDayShort(monthFromNow(clock), clock)}</span>
+        <ChevronDownIcon className="ml-0.5" />
       </span>
     </button>
   );

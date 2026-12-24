@@ -9,6 +9,7 @@ import { useMe } from "#/lib/me.ts";
 import { usePending, usePendingRow } from "#/lib/posts.ts";
 import type { Gone, LinkCard as Card, Part, PlainPost, Post } from "#/shared/contract.ts";
 import { dayPhrase, deletionText } from "#/shared/deletion.ts";
+import { parseEntities } from "#/shared/text.ts";
 import { useClock } from "#/state/clock.ts";
 import { Avatar } from "#/ui/avatar.tsx";
 import { Glide } from "#/ui/glide.tsx";
@@ -75,8 +76,17 @@ interface PartBodyProps {
   children?: ReactNode;
 }
 
+/** An address at the very end that has a card of its own doesn't need to be read twice. */
+function withoutLink({ text, link }: Part) {
+  const last = link && parseEntities(text).at(-1);
+  return last?.type === "url" && last.end === text.trimEnd().length
+    ? text.slice(0, last.start).trimEnd()
+    : text;
+}
+
 function PartBody({ post, part, children }: PartBodyProps) {
-  const { text, media, poll, link } = part;
+  const { media, poll, link } = part;
+  const text = withoutLink(part);
   return (
     <>
       {text && <PostText>{text}</PostText>}

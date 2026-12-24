@@ -12,6 +12,8 @@ declare module "@tanstack/react-router" {
     layers?: number;
     /** The history entry of the page they lie over. */
     page?: string;
+    /** What the topmost one shows in the address bar. The router only sees a change if it is here. */
+    address?: string;
     /** Set on the way to a post by pressing Reply: the keyboard goes to the reply box. */
     reply?: boolean;
   }
@@ -45,7 +47,7 @@ export const pageKey = ({ state, href }: ParsedLocation) =>
 
 function write({ address }: Layer, layers: number, replace: boolean) {
   const { page, __TSR_key: key } = router.history.location.state;
-  const state = (old: HistoryState) => ({ ...old, layers, page: page ?? key });
+  const state = (old: HistoryState) => ({ ...old, layers, page: page ?? key, address });
   void router.navigate({
     to: ".",
     search: true,
@@ -81,7 +83,7 @@ export function forgetLayers() {
   const state: unknown = history.state;
   if (typeof state !== "object" || state === null || !("layers" in state)) return;
   history.replaceState(
-    { ...state, layers: undefined, page: undefined, __tempLocation: undefined },
+    { ...state, layers: undefined, page: undefined, address: undefined, __tempLocation: undefined },
     "",
   );
 }

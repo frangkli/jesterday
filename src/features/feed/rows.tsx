@@ -109,7 +109,7 @@ const Place = memo(function Place({ id, item, row: Row, startsAsHole, arrives }:
   useLayoutEffect(() => {
     const element = box.current;
     if (!isDrawn || !element) return;
-    return () => void heights.set(id, element.offsetHeight);
+    return () => void heights.set(id, element.getBoundingClientRect().height);
   }, [id, isDrawn]);
 
   return (

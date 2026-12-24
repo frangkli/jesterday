@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Link, useLocation } from "@tanstack/react-router";
+import { CatchBoundary, Link, useLocation } from "@tanstack/react-router";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { type ReactNode, Suspense } from "react";
@@ -28,20 +28,24 @@ export function Aside() {
         {!isSearch && <SearchField />}
       </div>
       {person && (
-        <Suspense>
-          {pathname !== "/scheduled" && <GoingOutNext />}
+        <>
+          <Extra name={pathname}>{pathname !== "/scheduled" && <GoingOutNext />}</Extra>
           {/* The search page has its own list of people and tags. */}
-          {!isSearch && (
-            <>
-              <WhoToFollow />
-              <Trends />
-            </>
-          )}
-        </Suspense>
+          <Extra name={pathname}>{!isSearch && <WhoToFollow />}</Extra>
+          <Extra name={pathname}>{!isSearch && <Trends />}</Extra>
+        </>
       )}
     </aside>
   );
 }
+
+/** Nice to have. If it is late or doesn't come at all, the page does without it. */
+const Extra = ({ name, children }: { name: string; children: ReactNode }) => (
+  <CatchBoundary getResetKey={() => name} errorComponent={Nothing}>
+    <Suspense>{children}</Suspense>
+  </CatchBoundary>
+);
+const Nothing = () => null;
 
 function Section({
   title,

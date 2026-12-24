@@ -39,8 +39,10 @@ const KINDS: Record<Notification["kind"], { icon: ReactElement; words: string }>
   quote: { icon: <ReplyIcon />, words: "quoted your post" },
   tag: { icon: <PersonIcon {...small} />, words: "tagged you in a photo" },
   published: { icon: <CalendarIcon {...small} />, words: "Your post went out" },
-  poll: { icon: <PollIcon {...small} />, words: "A poll you voted in has ended" },
+  poll: { icon: <PollIcon {...small} />, words: "has the result of a poll you voted in" },
 };
+
+const ANSWERS = new Set<Notification["kind"]>(["reply", "mention", "quote"]);
 
 export function Notifications({ tab }: { tab: "all" | "mentions" }) {
   const client = useQueryClient();
@@ -173,7 +175,14 @@ function NoticeRow({ item: notice }: { item: Notification }) {
           </span>
         </div>
         {post && (
-          <p className="mt-0.5 truncate text-14 text-ink-3">
+          <p
+            className={cn(
+              // Their own words are what you came for. Yours only remind you which post it was.
+              ANSWERS.has(notice.kind)
+                ? "text-15 text-pretty wrap-break-word"
+                : "mt-0.5 truncate text-14 text-ink-3",
+            )}
+          >
             {part?.text || <MediaWords part={part} />}
           </p>
         )}
