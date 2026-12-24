@@ -37,10 +37,12 @@ export function useClerkFlow(next: string) {
     signUp.verifications.externalAccount.status === "verified";
   const code = isWithoutEmail ? signUp.verifications.emailAddress : signIn.firstFactorVerification;
   const awaitsCode =
-    code.strategy === "email_code" &&
-    code.status !== "verified" &&
-    // Not one from another day.
-    (code.expireAt?.getTime() ?? 0) > openedAt;
+    // Once the code was right, the step stays until the next page is there.
+    busy === "code" ||
+    (code.strategy === "email_code" &&
+      code.status !== "verified" &&
+      // Not one from another day.
+      (code.expireAt?.getTime() ?? 0) > openedAt);
 
   const run = async (action: Action, attempt: () => Outcome) => {
     setBusy(action);
@@ -85,9 +87,18 @@ export function useClerkFlow(next: string) {
     isBroken: clerk.status === "error",
 
     continueWithX: () =>
-      run("x", () => {
-        const back = `/sign-in?${new URLSearchParams({ from: "x", next })}`;
-        return signIn.sso({ strategy: "oauth_x", redirectUrl: back, redirectCallbackUrl: back });
+      run("x", async () => {
+        const back = `${location.origin}/sign-in?${new URLSearchParams({ from: "x", next })}`;
+        // Not `signIn.sso`, which goes on with an attempt that X refused before, and gets nowhere.
+        const { error } = await signIn.create({
+          strategy: "oauth_x",
+          redirectUrl: back,
+          actionCompleteRedirectUrl: back,
+        });
+        const address = signIn.firstFactorVerification.externalVerificationRedirectURL;
+        if (error || !address) return { error: error ?? UNFINISHED };
+        location.assign(address);
+        return { error };
       }),
     sendCode: (email: string) =>
       run("email", async () => {
