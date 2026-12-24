@@ -1,101 +1,31 @@
-import { createSign, generateKeyPairSync } from "node:crypto";
-import { once } from "node:events";
-import http from "node:http";
-
 import { afterAll, beforeAll, beforeEach, expect, test } from "vite-plus/test";
 
 import { createApi } from "#/shared/client.ts";
 import { newId } from "#/shared/id.ts";
 
+import { startClerk, tokenFor } from "../../../test/clerk.ts";
 import { startServer, stopServers } from "../../../test/server.ts";
 import { createWorld, type World } from "../../../test/world.ts";
 
-// The production build with keys of our own, and a small server in place of Clerk's. No network.
-const keys = generateKeyPairSync("rsa", {
-  modulusLength: 2048,
-  publicKeyEncoding: { type: "spki", format: "pem" },
-  privateKeyEncoding: { type: "pkcs8", format: "pem" },
-});
-const PUBLIC_KEY = `pk_live_${Buffer.from("clerk.our.example.org$").toString("base64")}`;
 const ORIGIN = "https://our.example.org";
-
-function tokenFor(account: string, more: { azp?: string; exp?: number } = {}) {
-  const now = Math.floor(Date.now() / 1000);
-  // Clerk marks its session tokens with this category.
-  const head = { alg: "RS256", typ: "JWT", kid: "ins_test", cat: "cl_B7d4PD111AAA" };
-  const claims = {
-    iss: "https://clerk.our.example.org",
-    sub: account,
-    sid: `sess_${account}`,
-    v: 2,
-    azp: ORIGIN,
-    iat: now - 5,
-    nbf: now - 10,
-    exp: now + 60,
-    sts: "active",
-    ...more,
-  };
-  const body = [head, claims]
-    .map((part) => Buffer.from(JSON.stringify(part)).toString("base64url"))
-    .join(".");
-  return `${body}.${createSign("RSA-SHA256").update(body).sign(keys.privateKey, "base64url")}`;
-}
-
-let isDown = false;
-const deleted: string[] = [];
-const clerk = http.createServer((request, response) => {
-  const answer = (status: number, body: unknown) =>
-    response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
-  const id = /^\/v1\/users\/(\w+)$/.exec(request.url ?? "")?.[1];
-  if (isDown) answer(503, { errors: [] });
-  else if (!id || deleted.includes(id)) answer(404, { errors: [{ code: "resource_not_found" }] });
-  else if (request.method === "DELETE") {
-    deleted.push(id);
-    answer(200, { object: "user", id, deleted: true });
-  } else
-    answer(200, {
-      object: "user",
-      id,
-      username: null,
-      first_name: "Ann",
-      last_name: "Bee",
-      has_image: true,
-      image_url: "http://127.0.0.1/ann.png",
-      phone_numbers: [],
-      web3_wallets: [],
-      primary_email_address_id: "e",
-      email_addresses: [],
-      external_accounts: [
-        {
-          object: "external_account",
-          id: "x",
-          provider: "oauth_x",
-          username: "ann_on_x",
-        },
-      ],
-    });
-});
+const tokenOf = (account: string, more: { azp?: string; exp?: number } = {}) =>
+  tokenFor(account, { azp: ORIGIN, ...more });
 
 let world: World;
 let url: string;
+let clerk: Awaited<ReturnType<typeof startClerk>>;
 beforeAll(async () => {
   world = await createWorld();
-  clerk.listen(0, "127.0.0.1");
-  await once(clerk, "listening");
-  const address = clerk.address();
-  if (!address || typeof address === "string") throw new Error("no port");
+  clerk = await startClerk();
   ({ url } = await startServer({
     DATABASE_URL: world.url,
     LOCAL_TOOLS: "false",
     APP_URL: ORIGIN,
-    CLERK_PUBLISHABLE_KEY: PUBLIC_KEY,
-    CLERK_SECRET_KEY: "sk_live_test",
-    CLERK_JWT_KEY: keys.publicKey,
-    CLERK_API_URL: `http://127.0.0.1:${address.port}`,
+    ...clerk.env,
   }));
 });
 beforeEach(() => {
-  isDown = false;
+  clerk.state.isDown = false;
 });
 afterAll(async () => {
   stopServers();
@@ -109,7 +39,7 @@ let accounts = 0;
 /** Someone who just signed in for the first time. */
 function newcomer() {
   const account = `user_${++accounts}`;
-  return { account, api: apiWith(tokenFor(account)) };
+  return { account, api: apiWith(tokenOf(account)) };
 }
 
 test("without a session nobody is signed in", async () => {
@@ -117,9 +47,9 @@ test("without a session nobody is signed in", async () => {
   const bad = {
     none: null,
     nonsense: "abc",
-    changed: tokenFor(account).replace(/.{4}$/, "AAAA"),
-    old: tokenFor(account, { exp: Math.floor(Date.now() / 1000) - 60 }),
-    elsewhere: tokenFor(account, { azp: "https://evil.example.org" }),
+    changed: tokenOf(account).replace(/.{4}$/, "AAAA"),
+    old: tokenOf(account, { exp: Math.floor(Date.now() / 1000) - 60 }),
+    elsewhere: tokenOf(account, { azp: "https://evil.example.org" }),
   };
   for (const [name, token] of Object.entries(bad)) {
     const { person, setup, features } = await apiWith(token).me.get();
@@ -167,9 +97,9 @@ test("the first sign-in suggests a profile, and setting it up makes a user", asy
 
   // The website sends cookies instead. The second one says since when this browser is signed in.
   const page = (cookie: string) => fetch(`${url}/api/v1/me`, { headers: { cookie } });
-  const known = await page(`__session=${tokenFor(account)}; __client_uat=1`);
+  const known = await page(`__session=${tokenOf(account)}; __client_uat=1`);
   expect(await known.json()).toMatchObject({ person: { id: made.id } });
-  const signedOut = await page(`__session=${tokenFor(account)}; __client_uat=0`);
+  const signedOut = await page(`__session=${tokenOf(account)}; __client_uat=0`);
   expect(await signedOut.json()).toMatchObject({ person: null });
 });
 
@@ -201,13 +131,13 @@ test("deleting an account also deletes it at Clerk, or changes nothing", async (
   await api.people.follow({ id: friend, on: true });
 
   await expect(api.me.remove({ handle: "friend" })).rejects.toMatchObject({ status: 400 });
-  isDown = true;
+  clerk.state.isDown = true;
   await expect(api.me.remove({ handle: "leaving" })).rejects.toMatchObject({ status: 503 });
   expect(await api.me.get()).toMatchObject({ person: { id, following: 1 } });
 
-  isDown = false;
+  clerk.state.isDown = false;
   await api.me.remove({ handle: "@Leaving" });
-  expect(deleted).toContain(account);
+  expect(clerk.state.deleted).toContain(account);
   // The session outlives its account by up to a minute.
   expect(await api.me.get()).toMatchObject({ person: null, setup: null });
   expect(await world.as(null).people.get({ handle: "friend" })).toMatchObject({ followers: 0 });
@@ -216,7 +146,7 @@ test("deleting an account also deletes it at Clerk, or changes nothing", async (
 test("while Clerk is down people stay signed in, and new ones get an empty form", async () => {
   const [{ api }, late] = [newcomer(), newcomer()];
   await api.me.setup({ handle: "early", name: "Early" });
-  isDown = true;
+  clerk.state.isDown = true;
   expect(await api.me.get()).toMatchObject({ person: { handle: "early" } });
   expect(await late.api.me.get()).toMatchObject({ setup: { handle: "", name: "", avatar: null } });
 });

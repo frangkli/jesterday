@@ -2,6 +2,7 @@ import { createRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 
 import { createQueryClient } from "./lib/query-client.ts";
+import { rememberPlace, returnToPlace } from "./lib/session.ts";
 import { transitionTypes, watchTransitions } from "./lib/transitions.ts";
 import { routeTree } from "./routeTree.gen";
 import { ErrorPage, NotFoundPage, PendingPage } from "./shell/page-error.tsx";
@@ -10,7 +11,10 @@ import { forgetLayers, pageKey, watchLayers } from "./state/layers.ts";
 
 export function getRouter() {
   const isBrowser = typeof window !== "undefined";
-  if (isBrowser) forgetLayers();
+  if (isBrowser) {
+    forgetLayers();
+    returnToPlace();
+  }
   const queryClient = createQueryClient();
   const router = createRouter({
     routeTree,
@@ -31,6 +35,7 @@ export function getRouter() {
     watchLayers(router);
     watchFocus(router);
     watchTransitions(router);
+    rememberPlace(router);
   }
   setupRouterSsrQueryIntegration({ router, queryClient });
   return router;

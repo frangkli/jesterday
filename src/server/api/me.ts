@@ -10,12 +10,12 @@ import { listBlocked, listMuted, listMutedWords, setMutedWord } from "../people/
 import { done, open, signedIn } from "./base.ts";
 
 export const me = {
-  get: open.me.get.handler(({ context }) => loadMe(db(), context.viewer)),
+  get: open.me.get.handler(({ context }) => loadMe(db(), context.viewer, context.headers)),
   handle: open.me.handle.handler(async ({ context, input }) => ({
     problem: await findHandleProblem(db(), context.viewer, input.handle),
   })),
   // Open, because someone without a profile is not a viewer yet. It checks the sign-in itself.
-  setup: open.me.setup.handler(({ input }) => setUpProfile(db(), input)),
+  setup: open.me.setup.handler(({ context, input }) => setUpProfile(db(), input, context.headers)),
   update: signedIn.me.update.handler(({ context, input }) =>
     updateProfile(db(), context.viewer, input),
   ),

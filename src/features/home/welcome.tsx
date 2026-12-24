@@ -1,4 +1,4 @@
-import { Link, useHydrated, useNavigate } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import * as m from "motion/react-m";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 
@@ -13,7 +13,7 @@ import { Wordmark } from "#/ui/logo.tsx";
 import { PassingDays } from "#/ui/passing-days.tsx";
 
 import type { Arrival } from "./arrivals.ts";
-import { keepWords, readKeptWords } from "./kept-words.ts";
+import { keepWords, useKeptWords } from "./kept-words.ts";
 
 /** How many days are named while a date runs on to a later one. */
 const STEPS = 9;
@@ -113,11 +113,11 @@ function ArrivedLine({ arrival, delay }: { arrival: Arrival; delay: number }) {
 
 function YourLine() {
   const clock = useClock();
-  const navigate = useNavigate();
-  const isAlive = useHydrated();
+  const router = useRouter();
   const [typed, setTyped] = useState<string>();
   // Whoever comes back from the sign-in page without signing in finds their line again.
-  const words = typed ?? ((isAlive && readKeptWords()) || "");
+  const kept = useKeptWords();
+  const words = typed ?? kept;
   const field = useRef<HTMLTextAreaElement>(null);
   const hasWords = !isBlank(words);
   const { days, first } = passing(clock.now, monthFromNow(clock), clock);
@@ -127,11 +127,19 @@ function YourLine() {
     if (matchMedia("(hover: hover)").matches) field.current?.focus({ preventScroll: true });
   }, []);
 
+  useEffect(() => {
+    if (hasWords) void router.preloadRoute({ to: "/sign-in" });
+  }, [hasWords, router]);
+
   const post = (event?: FormEvent) => {
     event?.preventDefault();
     if (!hasWords) return;
     keepWords(words.trim());
-    void navigate({ to: "/sign-in" });
+    const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    void router.navigate({
+      to: "/sign-in",
+      viewTransition: isStill ? false : { types: ["line"] },
+    });
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -143,7 +151,10 @@ function YourLine() {
     <form onSubmit={post} className={cn(columns, "border-t border-line py-5 max-tablet:py-4")}>
       <span className={cn(dateText, "text-ink-3")}>{first}</span>
       <div className={wordsCell}>
-        <div className={cn("grid grid-cols-[minmax(0,1fr)]", largeText)}>
+        <div
+          className={cn("grid grid-cols-[minmax(0,1fr)]", largeText)}
+          style={{ viewTransitionName: "line" }}
+        >
           {/* The hidden copy sets the height, so the field grows with the text. */}
           <span
             aria-hidden

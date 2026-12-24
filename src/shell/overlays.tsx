@@ -5,6 +5,7 @@ import { TooltipHost } from "#/ui/tooltip-host.tsx";
 
 import { AccountMenu } from "./account-menu.tsx";
 import { ShortcutsDialog } from "./shortcuts-dialog.tsx";
+import { SkipDialog } from "./skip-time.tsx";
 
 /**
  * Everything that opens over a page. There is one of each, and the buttons that open them are
@@ -18,6 +19,7 @@ export default function Overlays() {
       <HoverCardHost />
       <TooltipHost />
       <ShortcutsDialog />
+      <SkipDialog />
       <Toaster />
     </>
   );

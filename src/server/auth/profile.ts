@@ -9,24 +9,27 @@ import { type HandleProblem, handleProblem, LIMITS } from "#/shared/limits.ts";
 import { type Database, transact } from "../db.ts";
 import { env } from "../env.ts";
 import { invalid } from "../errors.ts";
+import { isNewcomer } from "../local/session.ts";
 import { copyPicture } from "../media/picture.ts";
 import { removeFiles, storage } from "../media/storage.ts";
 import { countUnread } from "../people/notifications.ts";
 import { loadProfile, loadWaiting } from "../people/profile.ts";
 import { loadCards, type Viewer } from "../people/read.ts";
 import { oneLine } from "../text.ts";
-import { currentAccount, deleteAccount, hasRealAccounts, suggestionFrom } from "./clerk.ts";
+import { deleteAccount, publicKey, suggestionFrom } from "./clerk.ts";
 import { accountsOf, addLogin, findUser } from "./logins.ts";
 import { removePeople } from "./remove.ts";
+import { accountOf } from "./viewer.ts";
 
-export async function loadMe(db: Database, viewer: Viewer): Promise<Me> {
+export async function loadMe(db: Database, viewer: Viewer, headers: Headers): Promise<Me> {
   const features = {
-    signIn: hasRealAccounts(),
+    signIn: publicKey() !== null,
+    clerkKey: publicKey(),
     local: env().LOCAL_TOOLS,
     klipyKey: env().KLIPY_KEY ?? null,
   };
   if (viewer === null) {
-    const setup = await suggestSetup(db);
+    const setup = await suggestSetup(db, await accountOf(headers));
     return { person: null, setup, unread: 0, scheduled: 0, features };
   }
   const [cards, unread, waiting] = await Promise.all([
@@ -37,10 +40,12 @@ export async function loadMe(db: Database, viewer: Viewer): Promise<Me> {
   return { person: cards[0] ?? null, setup: null, unread, scheduled: waiting.count, features };
 }
 
+const NOTHING_KNOWN = { handle: "", name: "", avatar: null };
+
 /** For someone who signed in and has no profile yet. */
-async function suggestSetup(db: Database): Promise<Me["setup"]> {
-  const account = await currentAccount();
+async function suggestSetup(db: Database, account: string | null): Promise<Me["setup"]> {
   if (account === null) return null;
+  if (isNewcomer(account)) return NOTHING_KNOWN;
   try {
     const from = await suggestionFrom(account);
     if (!from) return null;
@@ -48,7 +53,7 @@ async function suggestSetup(db: Database): Promise<Me["setup"]> {
     return { handle: await freeHandle(db, from.handle), name, avatar: from.photo };
   } catch {
     // The form works without suggestions too.
-    return { handle: "", name: "", avatar: null };
+    return NOTHING_KNOWN;
   }
 }
 
@@ -91,8 +96,8 @@ interface NewProfile {
 }
 
 /** Makes the profile of someone who signed in for the first time. Doing it again changes nothing. */
-export async function setUpProfile(db: Database, input: NewProfile) {
-  const account = await currentAccount();
+export async function setUpProfile(db: Database, input: NewProfile, headers: Headers) {
+  const account = await accountOf(headers);
   if (account === null) throw new ORPCError("UNAUTHORIZED", { message: "Sign in first." });
   const made = await findUser(db, account);
   if (made) return cardOf(db, made);
@@ -100,7 +105,8 @@ export async function setUpProfile(db: Database, input: NewProfile) {
   checkHandle(input.handle);
   if (input.avatarId) throw invalid("Add a photo once your profile is there.");
   const about = { handle: input.handle, name: cleanName(input.name), bio: cleanBio(input.bio) };
-  const photo = input.avatarId === undefined ? (await suggestionFrom(account))?.photo : null;
+  const keepsPhoto = input.avatarId === undefined && !isNewcomer(account);
+  const photo = keepsPhoto ? (await suggestionFrom(account))?.photo : null;
   const avatar = photo ? await copyPicture(photo) : null;
   const id = newId();
   try {
@@ -210,7 +216,7 @@ export async function removeProfile(db: Database, viewer: string, typed: string)
     throw invalid("Type your handle to delete your account.");
   const accounts = await accountsOf(db, viewer);
   await removePeople(db, [viewer], async () => {
-    for (const account of accounts) await deleteAccount(account);
+    for (const account of accounts) if (!isNewcomer(account)) await deleteAccount(account);
   });
 }
 
