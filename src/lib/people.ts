@@ -1,0 +1,131 @@
+import type { PersonCard, Relation, ReportReason } from "#/shared/contract.ts";
+
+import { api, orpc } from "./api.ts";
+import { changePerson, closeRows, type PostRow, reopenRows } from "./cache.ts";
+import { usePendingChanges, useSend } from "./changes.ts";
+import { readMe } from "./me.ts";
+import { feedQuery } from "./queries.ts";
+
+type Change = { on: boolean } & (
+  | { kind: "follow"; followers: number }
+  | { kind: "mute" | "block" }
+);
+
+const keyOf = (personId: string) => ["person", personId] as const;
+
+function relationAfter(relation: Relation, { kind, on }: Change): Relation {
+  if (kind === "follow") return { ...relation, following: on };
+  if (kind === "mute") return { ...relation, muting: on };
+  // Blocking also ends following, both ways.
+  return { ...relation, blocking: on, ...(on && { following: false, followsYou: false }) };
+}
+
+const withChange = <Shown extends PersonCard>(person: Shown, change: Change): Shown => ({
+  ...person,
+  followers: change.kind === "follow" ? change.followers : person.followers,
+  relation: person.relation && relationAfter(person.relation, change),
+});
+
+/** Someone as the reader should see them now, with a follow or a block that is on its way. */
+export const usePendingPerson = <Shown extends PersonCard>(person: Shown): Shown =>
+  usePendingChanges<Change>(keyOf(person.id)).reduce(withChange, person);
+
+/** True while someone is being muted or blocked, so their posts can close at once. */
+export const useIsClosing = (personId: string) =>
+  usePendingChanges<Change>(keyOf(personId)).some(({ kind, on }) => kind !== "follow" && on);
+
+/** Follows someone, or stops. Quick taps reach the server in order. */
+export function useFollow() {
+  const send = useSend();
+  return (person: PersonCard) =>
+    send((change, client) => {
+      const on = !person.relation?.following;
+      const followers = person.followers + (on ? 1 : -1);
+      change(
+        { kind: "follow", on, followers },
+        {
+          mutationKey: keyOf(person.id),
+          scope: { id: `follow ${person.id}` },
+          mutationFn: () => api.people.follow({ id: person.id, on }),
+          onSuccess: (relation) => {
+            changePerson(client, person.id, (cached) => ({ ...cached, relation, followers }));
+            const me = readMe(client)?.person;
+            if (me)
+              changePerson(client, me.id, (cached) => ({
+                ...cached,
+                following: cached.following + (on ? 1 : -1),
+              }));
+            // It has other people in it now, so it starts afresh the next time it is opened.
+            client.removeQueries({ queryKey: feedQuery("following").queryKey, type: "inactive" });
+          },
+          meta: { failed: `You ${on ? "aren’t" : "still"} following ${person.name}.` },
+        },
+      );
+    });
+}
+
+const isBy =
+  (personId: string) =>
+  ({ post, repostedBy }: PostRow) =>
+    post.author.id === personId || repostedBy?.id === personId;
+
+/** Hides someone from your feeds and notifications. Nobody is told. */
+export function useMute() {
+  const send = useSend();
+  return (person: { id: string; name: string }, on: boolean, onDone?: () => void) =>
+    send((change, client) =>
+      change(
+        { kind: "mute", on },
+        {
+          mutationKey: keyOf(person.id),
+          scope: { id: `mute ${person.id}` },
+          mutationFn: () => api.people.mute({ id: person.id, on }),
+          onSuccess: (relation) => {
+            changePerson(client, person.id, (cached) => ({ ...cached, relation }));
+            if (on) closeRows(client, isBy(person.id), orpc.feeds.list.key());
+            else reopenRows(client, isBy(person.id));
+            onDone?.();
+          },
+          meta: { failed: `${person.name} ${on ? "didn’t get" : "is still"} muted.` },
+        },
+      ),
+    );
+}
+
+/** Neither sees the other's posts from now on, and following ends both ways. */
+export function useBlock() {
+  const send = useSend();
+  return (person: { id: string; name: string }, on: boolean, onDone?: () => void) =>
+    send((change, client) =>
+      change(
+        { kind: "block", on },
+        {
+          mutationKey: keyOf(person.id),
+          scope: { id: `block ${person.id}` },
+          mutationFn: () => api.people.block({ id: person.id, on }),
+          onSuccess: (relation) => {
+            changePerson(client, person.id, (cached) => ({ ...cached, relation }));
+            if (on) closeRows(client, isBy(person.id));
+            else reopenRows(client, isBy(person.id));
+            // Whatever of theirs is on other pages is gone, or back.
+            void client.invalidateQueries({ queryKey: orpc.key(), type: "inactive" });
+            void client.invalidateQueries({ queryKey: orpc.people.feed.key() });
+            onDone?.();
+          },
+          meta: { failed: `${person.name} ${on ? "didn’t get" : "is still"} blocked.` },
+        },
+      ),
+    );
+}
+
+export function useReportPerson() {
+  const send = useSend();
+  return (personId: string, reason: ReportReason, onDone: () => void) =>
+    send((change) =>
+      change(undefined, {
+        mutationFn: () => api.people.report({ id: personId, reason }),
+        onSuccess: onDone,
+        meta: { failed: "The report didn’t go through." },
+      }),
+    );
+}

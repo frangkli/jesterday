@@ -1,0 +1,228 @@
+import { useNavigate } from "@tanstack/react-router";
+import type { ComponentProps, ReactNode } from "react";
+
+import { cn } from "#/lib/cn.ts";
+import { formatWeekday } from "#/lib/dates.ts";
+import { plural } from "#/lib/plural.ts";
+import { useLike, useSave } from "#/lib/posts.ts";
+import type { PlainPost } from "#/shared/contract.ts";
+import { useClock } from "#/state/clock.ts";
+import { Count, formatCount } from "#/ui/count.tsx";
+import { HeartIcon, MoreIcon, ReplyIcon, RepostIcon, SaveIcon } from "#/ui/icons.tsx";
+import { createMenu, MenuTrigger } from "#/ui/menu-trigger.tsx";
+import { toast } from "#/ui/toast.ts";
+
+import { postLink } from "./row.tsx";
+
+interface ActionProps extends ComponentProps<"button"> {
+  label: string;
+  count?: number;
+  tone?: "plain" | "liked" | "reposted";
+  on?: boolean;
+  children: ReactNode;
+}
+
+const tones = {
+  plain: {
+    hover: "hover:text-ink data-popup-open:text-ink",
+    halo: "group-hover/action:bg-fill group-data-popup-open/action:bg-fill",
+    on: "text-ink",
+  },
+  liked: {
+    hover: "hover:text-liked",
+    halo: "group-hover/action:bg-liked-fill",
+    on: "text-liked",
+  },
+  reposted: {
+    hover: "hover:text-reposted data-popup-open:text-reposted",
+    halo: "group-hover/action:bg-reposted-fill group-data-popup-open/action:bg-reposted-fill",
+    on: "text-reposted",
+  },
+} as const;
+
+/**
+ * The icon sits on the text edge. The hover shape goes around the icon and its number as one
+ * thing, and the area you can press is larger than both.
+ */
+function Action({ label, count, tone = "plain", on, children, className, ...props }: ActionProps) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      className={cn(
+        "group/action relative flex h-8 items-center gap-1 text-13 transition-colors duration-140 outline-none select-none after:absolute after:-inset-x-[11px] after:-inset-y-1 max-tablet:h-9",
+        on ? tones[tone].on : "text-ink-3",
+        !on && tones[tone].hover,
+        className,
+      )}
+      {...props}
+    >
+      <span
+        className={cn(
+          "absolute -inset-x-2 top-1/2 h-7 -translate-y-1/2 rounded-lg transition-colors duration-140 group-focus-visible/action:outline-2 group-focus-visible/action:outline-focus",
+          tones[tone].halo,
+        )}
+      />
+      <span className="relative flex size-4.5 items-center justify-center transition-[scale] duration-160 ease-out group-active/action:scale-88">
+        {children}
+      </span>
+      {count !== undefined && count > 0 && <Count value={count} className="relative" />}
+    </button>
+  );
+}
+
+/** Two copies of one outline. The filled one springs in on top of the other, see `.filled`. */
+const FilledIcon = ({ on, icon: Icon }: { on: boolean; icon: typeof HeartIcon }) => (
+  <span className="relative block">
+    <Icon />
+    <Icon filled className="filled absolute inset-0" data-on={on || undefined} />
+  </span>
+);
+
+const counted = (count: number, one: string, many?: string) =>
+  plural(count, one, many).replace(String(count), formatCount(count));
+
+export function LikeAction({ post, className }: { post: PlainPost; className?: string }) {
+  const like = useLike();
+  const { liked } = post.mine;
+  return (
+    <Action
+      label={`${liked ? "Unlike" : "Like"}. ${counted(post.counts.likes, "like")}`}
+      aria-pressed={liked}
+      count={post.counts.likes}
+      tone="liked"
+      on={liked}
+      onClick={() => like(post)}
+      className={className}
+    >
+      <FilledIcon on={liked} icon={HeartIcon} />
+    </Action>
+  );
+}
+
+/** Saves a post or takes it back, and says so, whichever way it was asked. */
+export function useToggleSaved() {
+  const save = useSave();
+  const navigate = useNavigate();
+  return (post: PlainPost) => {
+    save(post);
+    if (post.mine.saved) toast("Removed from saved");
+    else toast("Saved", { label: "View", onClick: () => void navigate({ to: "/saved" }) });
+  };
+}
+
+/** Opens a post with the keyboard already in its reply box. */
+export function useReplyTo() {
+  const navigate = useNavigate();
+  return (post: PlainPost) => {
+    const field = document.querySelector<HTMLElement>(`[data-reply-field="${post.id}"]`);
+    if (field) field.focus();
+    else void navigate({ ...postLink(post), state: { reply: true } });
+  };
+}
+
+function ReplyAction({ post, hasCount }: { post: PlainPost; hasCount?: boolean }) {
+  const replyTo = useReplyTo();
+  const { replies } = post.counts;
+  return (
+    <Action
+      label={`Reply. ${counted(replies, "reply", "replies")}`}
+      count={hasCount ? replies : undefined}
+      onClick={() => replyTo(post)}
+    >
+      <ReplyIcon />
+    </Action>
+  );
+}
+
+/** What is in them is in post-menus.tsx. */
+export const repostMenu = createMenu<PlainPost>();
+export const moreMenu = createMenu<MoreOptions>();
+
+export interface MoreOptions {
+  post: PlainPost;
+  /** Where there is no button for it, saving is in here too. */
+  canSave: boolean;
+}
+
+function RepostAction({ post }: { post: PlainPost }) {
+  const clock = useClock();
+  const { repost } = post.mine;
+  const mine =
+    repost &&
+    (repost.live
+      ? "You reposted this"
+      : `Your repost goes out ${formatWeekday(new Date(repost.dueAt), clock)}`);
+  return (
+    <MenuTrigger
+      handle={repostMenu}
+      payload={post}
+      tooltip={mine ?? undefined}
+      trigger={
+        <Action
+          label={`${mine ?? "Repost"}. ${counted(post.counts.reposts, "repost")}`}
+          count={post.counts.reposts}
+          tone="reposted"
+          on={repost?.live}
+        >
+          {/* Green once it is on its way. The number stays grey until it has gone up. */}
+          <RepostIcon className={cn(repost && "text-reposted")} />
+        </Action>
+      }
+    />
+  );
+}
+
+const MoreAction = ({ post, canSave = false }: { post: PlainPost; canSave?: boolean }) => (
+  <MenuTrigger
+    handle={moreMenu}
+    payload={{ post, canSave }}
+    trigger={
+      <Action label="More">
+        <MoreIcon />
+      </Action>
+    }
+  />
+);
+
+export function PostActions({ post, className }: { post: PlainPost; className?: string }) {
+  const { saved } = post.mine;
+  const toggleSaved = useToggleSaved();
+  return (
+    <div className={cn("flex items-center", className)}>
+      {/* Each one starts a column, so the icons line up from post to post. */}
+      <div className="-ml-[1.5px] grid grid-cols-[repeat(3,80px)] justify-items-start max-tablet:grid-cols-[repeat(3,68px)] max-[359px]:grid-cols-[repeat(3,56px)]">
+        <ReplyAction post={post} hasCount />
+        <RepostAction post={post} />
+        <LikeAction post={post} />
+      </div>
+      <div className="-mr-0.5 ml-auto flex gap-5.5">
+        <Action
+          label={saved ? "Remove from saved" : "Save"}
+          aria-pressed={saved}
+          on={saved}
+          onClick={() => toggleSaved(post)}
+        >
+          <FilledIcon on={saved} icon={SaveIcon} />
+        </Action>
+        <MoreAction post={post} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * For a reply: answer or like, beside the name instead of under the words, so a conversation is
+ * mostly words. The hearts stand in one column, whatever their numbers.
+ */
+export function ReplyActions({ post, className }: { post: PlainPost; className?: string }) {
+  return (
+    <div className={cn("-mr-0.5 flex shrink-0 items-center gap-5 max-[359px]:gap-3", className)}>
+      <ReplyAction post={post} />
+      <span className="w-10">
+        <LikeAction post={post} />
+      </span>
+      <MoreAction post={post} canSave />
+    </div>
+  );
+}

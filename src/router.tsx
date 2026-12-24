@@ -1,20 +1,37 @@
-import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 
+import { createQueryClient } from "./lib/query-client.ts";
 import { transitionTypes, watchTransitions } from "./lib/transitions.ts";
 import { routeTree } from "./routeTree.gen";
+import { ErrorPage, NotFoundPage, PendingPage } from "./shell/page-error.tsx";
+import { watchFocus } from "./state/focus.ts";
+import { forgetLayers, pageKey, watchLayers } from "./state/layers.ts";
 
 export function getRouter() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
+  const isBrowser = typeof window !== "undefined";
+  if (isBrowser) forgetLayers();
+  const queryClient = createQueryClient();
   const router = createRouter({
     routeTree,
     context: { queryClient },
     defaultPreload: "intent",
+    // What a loader asks for is cached by Query, which knows how old it is.
+    defaultPreloadStaleTime: 0,
+    defaultPendingMs: 200,
+    defaultPendingMinMs: 300,
+    defaultPendingComponent: PendingPage,
+    defaultErrorComponent: ErrorPage,
+    defaultNotFoundComponent: NotFoundPage,
     scrollRestoration: true,
+    getScrollRestorationKey: pageKey,
     defaultViewTransition: { types: transitionTypes },
   });
-  watchTransitions(router);
+  if (isBrowser) {
+    watchLayers(router);
+    watchFocus(router);
+    watchTransitions(router);
+  }
   setupRouterSsrQueryIntegration({ router, queryClient });
   return router;
 }

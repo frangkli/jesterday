@@ -1,1 +1,526 @@
 @import "tailwindcss";
+
+@font-face {
+  font-family: "Hanken Grotesk";
+  src: url("./assets/fonts/hanken-grotesk.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  src: url("./assets/fonts/hanken-grotesk-ext.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --page: #ffffff;
+  --raised: #ffffff;
+  --floating: #ffffff;
+  --scrim: rgb(18 18 23 / 0.18);
+  --page-dimmed: color-mix(in srgb, #ffffff, rgb(18 18 23) 18%);
+
+  /* Text. Every step passes 4.5:1 on the page except faint, which is only for things you can't use. */
+  --ink: #1a1a1c;
+  --ink-2: #58585d;
+  --ink-3: #6d6d73;
+  --faint: #b9b9be;
+
+  /* Overlays */
+  --fill: rgb(22 22 30 / 0.045);
+  --fill-strong: rgb(22 22 30 / 0.08);
+  --line: rgb(22 22 30 / 0.09);
+  --ring: rgb(22 22 30 / 0.09);
+  --ring-strong: rgb(22 22 30 / 0.14);
+  --photo-edge: rgb(0 0 0 / 0.08);
+
+  /* Focus is easy to find without being the darkest thing on the page. */
+  --focus: #8a8a92;
+  --field-focus: rgb(22 22 30 / 0.34);
+
+  /* Poll results. Your own answer is a step darker. */
+  --track: #f7f7f8;
+  --share: #e9e9eb;
+  --share-mine: #d9d9dd;
+
+  /* Main button */
+  --solid: #1d1d20;
+  --solid-hover: #333337;
+  --on-solid: #ffffff;
+
+  /* Colours that mean something */
+  --liked: #d92c48;
+  --liked-fill: rgb(217 44 72 / 0.08);
+  --danger: #d12c46;
+  --danger-hover: #ba2039;
+  --reposted: #15803f;
+  --reposted-fill: rgb(21 128 63 / 0.09);
+
+  --shadow-raised:
+    0 0 0 1px var(--ring), 0 1px 1px rgb(22 22 30 / 0.025), 0 2px 4px -1px rgb(22 22 30 / 0.03),
+    0 8px 16px -8px rgb(22 22 30 / 0.06);
+  --shadow-raised-focus:
+    0 0 0 1px rgb(22 22 30 / 0.16), 0 1px 1px rgb(22 22 30 / 0.03),
+    0 4px 8px -2px rgb(22 22 30 / 0.05), 0 16px 32px -12px rgb(22 22 30 / 0.12);
+  --shadow-control: inset 0 0 0 1px var(--ring-strong), 0 1px 1.5px rgb(22 22 30 / 0.05);
+  --shadow-solid: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 1px 2px rgb(22 22 30 / 0.18);
+  --shadow-floating:
+    0 0 0 1px rgb(22 22 30 / 0.08), 0 1px 1px rgb(22 22 30 / 0.02),
+    0 4px 8px -2px rgb(22 22 30 / 0.05), 0 12px 24px -6px rgb(22 22 30 / 0.09),
+    0 28px 48px -16px rgb(22 22 30 / 0.1);
+  --shadow-dialog:
+    0 0 0 1px rgb(22 22 30 / 0.07), 0 4px 8px -2px rgb(22 22 30 / 0.05),
+    0 20px 40px -8px rgb(22 22 30 / 0.14), 0 48px 80px -24px rgb(22 22 30 / 0.2);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --page: #111112;
+  --raised: #1a1a1b;
+  --floating: #222223;
+  --scrim: rgb(4 4 5 / 0.6);
+  --page-dimmed: color-mix(in srgb, #111112, rgb(4 4 5) 60%);
+
+  --ink: #ececed;
+  --ink-2: #aaaaae;
+  --ink-3: #98989d;
+  --faint: #535356;
+
+  --fill: rgb(255 255 255 / 0.055);
+  --fill-strong: rgb(255 255 255 / 0.1);
+  --line: rgb(255 255 255 / 0.085);
+  --ring: rgb(255 255 255 / 0.1);
+  --ring-strong: rgb(255 255 255 / 0.15);
+  --photo-edge: rgb(255 255 255 / 0.1);
+
+  --focus: #85858d;
+  --field-focus: rgb(255 255 255 / 0.36);
+
+  --track: #19191b;
+  --share: #28282a;
+  --share-mine: #3a3a3e;
+
+  --solid: #ececed;
+  --solid-hover: #ffffff;
+  --on-solid: #161617;
+
+  --liked: #ff5d76;
+  --liked-fill: rgb(255 93 118 / 0.13);
+  --danger: #d4344d;
+  --danger-hover: #e04159;
+  --reposted: #4cc27a;
+  --reposted-fill: rgb(76 194 122 / 0.13);
+
+  /* On dark, height is shown by a lighter surface and a lit edge. The shadow only separates. */
+  --shadow-raised: 0 0 0 1px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.03);
+  --shadow-raised-focus:
+    0 0 0 1px rgb(255 255 255 / 0.15), inset 0 1px 0 rgb(255 255 255 / 0.04),
+    0 16px 32px -12px rgb(0 0 0 / 0.5);
+  --shadow-control: inset 0 0 0 1px var(--ring-strong), inset 0 2px 0 rgb(255 255 255 / 0.03);
+  --shadow-solid: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-floating:
+    0 0 0 1px rgb(255 255 255 / 0.09), inset 0 1px 0 rgb(255 255 255 / 0.05),
+    0 12px 24px -6px rgb(0 0 0 / 0.45), 0 28px 56px -12px rgb(0 0 0 / 0.5);
+  --shadow-dialog:
+    0 0 0 1px rgb(255 255 255 / 0.09), inset 0 1px 0 rgb(255 255 255 / 0.04),
+    0 32px 80px -16px rgb(0 0 0 / 0.7);
+}
+
+/*
+ * A menu that opens from a dialog is one layer higher than either is on its own, so it takes the
+ * next step up: a lighter surface on dark, a firmer edge on light.
+ */
+.stacked {
+  --shadow-floating:
+    0 0 0 1px rgb(22 22 30 / 0.11), 0 1px 2px rgb(22 22 30 / 0.06),
+    0 4px 8px -2px rgb(22 22 30 / 0.06), 0 12px 24px -6px rgb(22 22 30 / 0.1),
+    0 28px 48px -16px rgb(22 22 30 / 0.12);
+}
+[data-theme="dark"] .stacked {
+  --floating: #2a2a2c;
+  --ink-3: #a6a6ab;
+  --faint: #636367;
+  --fill: rgb(255 255 255 / 0.07);
+  --fill-strong: rgb(255 255 255 / 0.12);
+  --line: rgb(255 255 255 / 0.1);
+  --shadow-floating:
+    0 0 0 1px rgb(255 255 255 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.05),
+    0 12px 24px -6px rgb(0 0 0 / 0.5), 0 28px 56px -12px rgb(0 0 0 / 0.55);
+}
+
+@theme inline {
+  --font-sans: "Hanken Grotesk", -apple-system, "Segoe UI", sans-serif;
+
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-page: var(--page);
+  --color-raised: var(--raised);
+  --color-floating: var(--floating);
+  --color-scrim: var(--scrim);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-faint: var(--faint);
+  --color-fill: var(--fill);
+  --color-fill-strong: var(--fill-strong);
+  --color-line: var(--line);
+  --color-focus: var(--focus);
+  --color-track: var(--track);
+  --color-share: var(--share);
+  --color-share-mine: var(--share-mine);
+  --color-ring-strong: var(--ring-strong);
+  --color-solid: var(--solid);
+  --color-solid-hover: var(--solid-hover);
+  --color-on-solid: var(--on-solid);
+  --color-liked: var(--liked);
+  --color-liked-fill: var(--liked-fill);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-reposted: var(--reposted);
+  --color-reposted-fill: var(--reposted-fill);
+
+  --shadow-*: initial;
+  --shadow-raised: var(--shadow-raised);
+  --shadow-raised-focus: var(--shadow-raised-focus);
+  --shadow-control: var(--shadow-control);
+  --shadow-solid: var(--shadow-solid);
+  --shadow-floating: var(--shadow-floating);
+  --shadow-dialog: var(--shadow-dialog);
+
+  --text-*: initial;
+  --text-11: 11px;
+  --text-11--line-height: 14px;
+  --text-13: 13px;
+  --text-13--line-height: 18px;
+  --text-14: 14px;
+  --text-14--line-height: 20px;
+  --text-15: 15px;
+  --text-15--line-height: 22px;
+  --text-16: 16px;
+  --text-16--line-height: 24px;
+  --text-18: 18px;
+  --text-18--line-height: 26px;
+  --text-18--letter-spacing: -0.012em;
+  --text-22: 22px;
+  --text-22--line-height: 28px;
+  --text-22--letter-spacing: -0.018em;
+
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-strong: 580;
+
+  --ease-*: initial;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-soft: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  /* The spring `pop` from src/lib/motion.ts, over 400ms. */
+  --ease-pop: linear(
+    0,
+    0.139,
+    0.423,
+    0.709,
+    0.925,
+    1.051,
+    1.102,
+    1.102,
+    1.077,
+    1.045,
+    1.018,
+    1,
+    0.991,
+    0.989,
+    0.99,
+    0.994,
+    0.997,
+    0.999,
+    1.001,
+    1,
+    1
+  );
+
+  --breakpoint-*: initial;
+  --breakpoint-tablet: 720px;
+  --breakpoint-desk: 1096px;
+  --breakpoint-wide: 1260px;
+}
+
+@layer base {
+  html {
+    background: var(--page);
+    transition: background-color 200ms var(--ease-soft);
+    scrollbar-color: var(--faint) transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+  @media (min-width: 720px) {
+    html {
+      scrollbar-gutter: stable;
+    }
+  }
+  /* The scrollbar's own strip takes this colour, so a dialog dims it along with the page. */
+  html:has(.scrim[data-open]) {
+    background: var(--page-dimmed);
+  }
+  body {
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 22px;
+    letter-spacing: -0.004em;
+    color: var(--ink);
+    background: var(--page);
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button,
+  [role="button"],
+  summary {
+    cursor: default;
+    touch-action: manipulation;
+  }
+  a,
+  button {
+    -webkit-touch-callout: none;
+  }
+  ::selection {
+    background: rgb(30 100 235 / 0.18);
+  }
+  [data-theme="dark"] ::selection {
+    background: rgb(110 160 255 / 0.34);
+  }
+  input,
+  textarea {
+    caret-color: var(--ink);
+  }
+  ::placeholder {
+    color: var(--ink-3);
+    opacity: 1;
+  }
+  :focus {
+    outline: none;
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /*
+   * The columns of every page. The composer dialog and the toast use them too, so they open over
+   * the feed. The left edge is rounded, because a column on half a pixel blurs every line in it.
+   */
+  .page-grid {
+    --columns: 100%;
+    display: grid;
+    padding-left: round(down, max(var(--edge, 0px), (100% - var(--columns)) / 2), 1px);
+    padding-right: var(--edge, 0px);
+  }
+  @media (min-width: 720px) {
+    .page-grid {
+      --edge: 16px;
+      --columns: 684px;
+      grid-template-columns: 56px minmax(0, 600px);
+      column-gap: 28px;
+    }
+  }
+  @media (min-width: 1096px) {
+    .page-grid {
+      --columns: 1040px;
+      grid-template-columns: 56px minmax(0, 600px) 288px;
+      column-gap: 48px;
+    }
+  }
+  @media (min-width: 1260px) {
+    .page-grid {
+      --columns: 1208px;
+      grid-template-columns: 208px 600px 288px;
+      column-gap: 56px;
+    }
+  }
+
+  /* Boxes you type in. Focus darkens the line that is already there. */
+  .field {
+    border-radius: 8px;
+    background: var(--raised);
+    box-shadow: inset 0 0 0 1px var(--ring-strong);
+    outline: none;
+    transition: box-shadow 140ms var(--ease-soft);
+  }
+  .field:focus {
+    box-shadow: inset 0 0 0 1px var(--field-focus);
+  }
+  .field[aria-invalid="true"] {
+    box-shadow: inset 0 0 0 1px var(--danger);
+  }
+
+  /* Grows what you can press without growing what you see. */
+  .hit {
+    position: relative;
+  }
+  .hit::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 40px);
+    height: max(100%, 40px);
+    transform: translate(-50%, -50%);
+  }
+
+  /* Every pressed control gives by the same small amount. */
+  .press {
+    transition:
+      scale 160ms var(--ease-out),
+      background-color 120ms var(--ease-soft),
+      color 120ms var(--ease-soft),
+      box-shadow 160ms var(--ease-soft),
+      opacity 120ms var(--ease-soft);
+  }
+  .press:active:not(:disabled, [data-disabled], [aria-disabled="true"]) {
+    scale: 0.97;
+    transition-duration: 60ms, 60ms, 60ms, 60ms, 60ms;
+  }
+
+  /* Menus, cards and dialogs grow out of the thing that opened them. */
+  .pop {
+    transform-origin: var(--transform-origin);
+    transition:
+      scale 180ms var(--ease-out),
+      translate 180ms var(--ease-out),
+      opacity 140ms var(--ease-soft);
+  }
+  .pop[data-starting-style],
+  .pop[data-ending-style] {
+    opacity: 0;
+    scale: 0.96;
+  }
+  .pop[data-ending-style] {
+    transition-duration: 120ms;
+  }
+  .pop[data-instant] {
+    transition-duration: 0ms;
+  }
+
+  /* Comes up from the bottom of a phone as one solid piece, and follows a finger that pulls it. */
+  .sheet {
+    --sheet-away: calc(100% + 24px);
+    translate: 0 var(--drawer-swipe-movement-y, 0px);
+    transition: translate 420ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .sheet[data-starting-style],
+  .sheet[data-ending-style] {
+    translate: 0 var(--sheet-away);
+  }
+  .sheet[data-ending-style] {
+    transition-duration: 260ms;
+  }
+  .sheet[data-swiping] {
+    transition-duration: 0ms;
+  }
+
+  /*
+   * A post in a list, picked out by the keyboard. It is filled instead of framed, and the lines
+   * above and below it step back, so it reads as one row and not as a box around one.
+   */
+  .row:focus-visible {
+    outline: none;
+    background: var(--fill);
+  }
+  .row:focus-visible::after,
+  :has(+ * > .row:focus-visible) > .row::after {
+    opacity: 0;
+  }
+
+  /* The filled copy of a heart or a bookmark, over its outline. */
+  .filled {
+    opacity: 0;
+    scale: 0.4;
+    transition:
+      scale 240ms linear,
+      opacity 120ms var(--ease-soft);
+  }
+  .filled[data-on] {
+    opacity: 1;
+    scale: 1;
+    transition:
+      scale 400ms var(--ease-pop),
+      opacity 60ms;
+  }
+
+  .photo-edge::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px var(--photo-edge);
+    pointer-events: none;
+  }
+
+  .skeleton {
+    background: var(--fill-strong);
+    animation: skeleton 1.4s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes skeleton {
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* From a feed to a post and back only the opened post moves. The rest of the page swaps at once. */
+:root {
+  view-transition-name: none;
+}
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(post),
+::view-transition-old(post),
+::view-transition-new(post) {
+  animation-duration: 180ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Out of sight on the other page: nothing to travel to, so it doesn't fade either. */
+::view-transition-old(post):only-child,
+::view-transition-new(post):only-child {
+  animation: none;
+}
+
+/* Things stop moving. Changes of colour and short fades stay. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-property: opacity, color, background-color, box-shadow !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+  [data-starting-style],
+  [data-ending-style] {
+    translate: none !important;
+    scale: 1 !important;
+  }
+  .press:active:not(:disabled, [data-disabled], [aria-disabled="true"]) {
+    scale: 1;
+  }
+  .sheet {
+    transition: opacity 120ms !important;
+  }
+  .sheet[data-starting-style],
+  .sheet[data-ending-style] {
+    opacity: 0;
+  }
+}

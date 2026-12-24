@@ -1,17 +1,33 @@
 import type { AnyRouter, ParsedLocation } from "@tanstack/react-router";
 
-type Move = { fromLocation?: ParsedLocation; toLocation: ParsedLocation };
+import { pageKey } from "#/state/layers.ts";
+
+interface Move {
+  fromLocation?: ParsedLocation;
+  toLocation: ParsedLocation;
+}
 
 /** The post on either end of a move between a list and that post's page. */
 const postOf = ({ fromLocation, toLocation }: Move) =>
   [toLocation, fromLocation]
-    .map((location) => /^\/post\/(.+)/.exec(location?.pathname ?? "")?.[1])
+    .map((location) => /^\/[^/]+\/post\/([^/]+)$/.exec(location?.pathname ?? "")?.[1])
     .find(Boolean);
 
-/** Gives one card the name that lets the browser move it between the two pages. */
+const cards = () => document.querySelectorAll<HTMLElement>("[data-post]");
+
+const isOnScreen = (card: HTMLElement) => {
+  const { top, bottom } = card.getBoundingClientRect();
+  return bottom > 0 && top < innerHeight;
+};
+
+/**
+ * Gives one card the name that lets the browser move it between the two pages. A list can hold the
+ * same post twice, as itself and as a repost, so it is the one that was pressed.
+ */
 function nameCard(postId: string | undefined) {
-  for (const card of document.querySelectorAll<HTMLElement>("[data-post]"))
-    card.style.viewTransitionName = card.dataset.post === postId ? "post" : "";
+  const same = [...cards()].filter((card) => card.dataset.post === postId && isOnScreen(card));
+  const chosen = same.find((card) => card.contains(document.activeElement)) ?? same[0];
+  for (const card of cards()) card.style.viewTransitionName = card === chosen ? "post" : "";
 }
 
 let swiped = false;
@@ -19,7 +35,9 @@ let swiped = false;
 /** For the router's defaultViewTransition. `false` means no animation. */
 export function transitionTypes(move: Move) {
   const postId = postOf(move);
-  const skip = swiped || !postId || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const samePage = move.fromLocation && pageKey(move.fromLocation) === pageKey(move.toLocation);
+  const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const skip = swiped || samePage || isStill || !postId;
   swiped = false;
   if (skip) return false;
   nameCard(postId);
@@ -27,11 +45,11 @@ export function transitionTypes(move: Move) {
 }
 
 export function watchTransitions(router: AnyRouter) {
-  if (typeof window === "undefined") return;
   // A swipe back is already animated by the browser. The router does not check this itself.
   const onPop = (event: PopStateEvent) => {
     swiped = event.hasUAVisualTransition;
   };
-  window.addEventListener("popstate", onPop, { capture: true });
+  addEventListener("popstate", onPop, { capture: true });
+  // After the page has scrolled back to where it was, which another listener does first.
   router.subscribe("onRendered", (move) => nameCard(postOf(move)));
 }

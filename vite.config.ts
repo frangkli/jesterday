@@ -35,6 +35,7 @@ export default defineConfig({
     categories: { correctness: "error", suspicious: "error", perf: "error" },
     rules: {
       "react/react-in-jsx-scope": "off", // The new JSX transform needs no import.
+      "react/jsx-no-constructed-context-values": "off", // The React Compiler keeps them.
       "import/no-unassigned-import": "off", // CSS imports.
       "import/no-named-as-default-member": "off", // pg.Pool is how pg documents it.
       "eslint/no-underscore-dangle": ["error", { allow: ["_default"] }], // What zod/mini calls it.

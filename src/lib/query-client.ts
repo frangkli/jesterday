@@ -1,0 +1,39 @@
+import { ORPCError } from "@orpc/client";
+import { MutationCache, QueryClient } from "@tanstack/react-query";
+
+import { toast } from "#/ui/toast.ts";
+
+declare module "@tanstack/react-query" {
+  interface Register {
+    mutationMeta: {
+      /** Said when it fails, such as "That didn’t get saved." */
+      failed?: string;
+    };
+  }
+}
+
+/** The server answered, and asking again would get the same answer. */
+const isFinal = (error: unknown) => error instanceof ORPCError && error.status < 500;
+
+/** What to tell someone. The server's own words when it refused, otherwise ours. */
+export const explain = (error: unknown, fallback: string) =>
+  isFinal(error) && error instanceof ORPCError && error.message ? error.message : fallback;
+
+export const createQueryClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 30_000,
+        // Long enough to read something and come back to the same place.
+        gcTime: 60 * 60_000,
+        // The server renders without what failed, and the browser asks again.
+        retry: (failures, error) => !import.meta.env.SSR && failures < 2 && !isFinal(error),
+      },
+    },
+    mutationCache: new MutationCache({
+      onError: (error, _variables, _result, { meta }) => {
+        if (meta?.failed)
+          toast(explain(error, `${meta.failed} Check your connection.`), undefined, "note");
+      },
+    }),
+  });

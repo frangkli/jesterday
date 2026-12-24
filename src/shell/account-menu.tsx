@@ -1,0 +1,97 @@
+import { useNavigate } from "@tanstack/react-router";
+import type { ReactElement } from "react";
+
+import { local } from "#/lib/local.ts";
+import { useMe } from "#/lib/me.ts";
+import { useIsPhone } from "#/lib/use-media.ts";
+import { useCompose } from "#/state/compose.tsx";
+import { setTheme, type Theme, useTheme } from "#/state/theme.ts";
+import {
+  DisplayIcon,
+  KeyboardIcon,
+  ListsIcon,
+  LogOutIcon,
+  MoonIcon,
+  SettingsIcon,
+  SmallPersonIcon,
+  SmallSaveIcon,
+  SunIcon,
+} from "#/ui/icons.tsx";
+import { Kbd } from "#/ui/kbd.tsx";
+import { MenuChoice, MenuItem, MenuSeparator, SharedMenu } from "#/ui/menu.tsx";
+
+import { accountMenu } from "./account-button.tsx";
+import { LocalTools } from "./local-tools.tsx";
+
+const THEMES = [
+  { value: "light", label: "Light", icon: <SunIcon /> },
+  { value: "dark", label: "Dark", icon: <MoonIcon /> },
+  { value: "system", label: "Same as device", icon: <DisplayIcon /> },
+] as const satisfies { value: Theme; label: string; icon: ReactElement }[];
+
+/** Opens from the foot of the navigation, or on a phone from the top of your own profile. */
+export function AccountMenu() {
+  const navigate = useNavigate();
+  const isPhone = useIsPhone();
+  const theme = useTheme();
+  const { person, features } = useMe();
+  const { setShortcutsOpen } = useCompose();
+  if (!person) return null;
+  const { handle } = person;
+  return (
+    <SharedMenu
+      handle={accountMenu}
+      side={isPhone ? "bottom" : "top"}
+      align={isPhone ? "end" : "start"}
+      className="w-56"
+    >
+      {() => (
+        <>
+          <MenuItem
+            icon={<SmallPersonIcon />}
+            onClick={() => void navigate({ to: "/$handle", params: { handle } })}
+            className="max-tablet:hidden"
+          >
+            Profile
+          </MenuItem>
+          <MenuItem
+            icon={<SmallSaveIcon />}
+            onClick={() => void navigate({ to: "/saved" })}
+            className="tablet:hidden"
+          >
+            Saved
+          </MenuItem>
+          <MenuItem icon={<ListsIcon />} onClick={() => void navigate({ to: "/lists" })}>
+            Lists
+          </MenuItem>
+          <MenuItem icon={<SettingsIcon />} onClick={() => void navigate({ to: "/settings" })}>
+            Settings
+          </MenuItem>
+          <MenuItem
+            icon={<KeyboardIcon />}
+            onClick={() => setShortcutsOpen(true)}
+            detail={<Kbd>?</Kbd>}
+            className="max-tablet:hidden"
+          >
+            Keyboard shortcuts
+          </MenuItem>
+          <MenuSeparator />
+          <MenuChoice value={theme} onChange={setTheme} options={THEMES} />
+          <MenuSeparator />
+          {features.local && (
+            <>
+              <LocalTools />
+              <MenuSeparator />
+              <MenuItem
+                icon={<LogOutIcon />}
+                onClick={() => void local({ action: "sign-out" }, "/")}
+              >
+                Log out
+              </MenuItem>
+            </>
+          )}
+        </>
+      )}
+    </SharedMenu>
+  );
+}

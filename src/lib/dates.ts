@@ -1,0 +1,155 @@
+import { MONTHS } from "./days.ts";
+
+/** Every date people read is written here, so it always says the same thing in the same words. */
+
+/** When and where the reader is. The server and the browser get the same one, so they agree. */
+export interface Clock {
+  now: Date;
+  timeZone: string;
+}
+
+const MINUTE = 60_000;
+const DAY = 86_400_000;
+const NBSP = "\u00A0";
+
+const WEEKDAYS = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
+
+const formats = new Map<string, Intl.DateTimeFormat>();
+
+function formatFor(timeZone: string) {
+  const known = formats.get(timeZone);
+  if (known) return known;
+  const format = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+  });
+  formats.set(timeZone, format);
+  return format;
+}
+
+/** A date whose UTC fields say what a clock on the wall says in that time zone. */
+function onTheWall(date: Date, timeZone: string) {
+  const fields: Record<string, number> = {};
+  for (const { type, value } of formatFor(timeZone).formatToParts(date))
+    fields[type] = Number(value);
+  const { year = 0, month = 1, day, hour, minute } = fields;
+  return new Date(Date.UTC(year, month - 1, day, hour, minute));
+}
+
+/**
+ * A month from now where the reader is. `defaultDue` only knows the zone of the machine it runs on,
+ * and while the first HTML is written that is the server's.
+ */
+export function monthFromNow({ now, timeZone }: Clock) {
+  const wall = onTheWall(now, timeZone);
+  const [year, month] = [wall.getUTCFullYear(), wall.getUTCMonth() + 1];
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  wall.setUTCDate(1);
+  wall.setUTCMonth(month, Math.min(onTheWall(now, timeZone).getUTCDate(), lastDay));
+  // What a clock there says at that moment in UTC tells how far apart the two are.
+  return new Date(2 * wall.getTime() - onTheWall(wall, timeZone).getTime());
+}
+
+/** Calendar days from now, where the reader is. */
+function daysAway(date: Date, { now, timeZone }: Clock) {
+  const [then, today] = [onTheWall(date, timeZone), onTheWall(now, timeZone)];
+  return Math.floor(then.getTime() / DAY) - Math.floor(today.getTime() / DAY);
+}
+
+/** The year is left out until it could be mistaken for another one. */
+const needsYear = (date: Date, clock: Clock) => Math.abs(daysAway(date, clock)) > 330;
+
+/** "Jan 23", or "Jan 23, 2028" */
+export function formatDay(date: Date, clock: Clock) {
+  const wall = onTheWall(date, clock.timeZone);
+  const day = `${MONTHS[wall.getUTCMonth()]?.slice(0, 3)}${NBSP}${wall.getUTCDate()}`;
+  return needsYear(date, clock) ? `${day},${NBSP}${wall.getUTCFullYear()}` : day;
+}
+
+/** "Sat, Jan 23" */
+export function formatWeekday(date: Date, clock: Clock) {
+  const weekday = WEEKDAYS[onTheWall(date, clock.timeZone).getUTCDay()]?.slice(0, 3);
+  return `${weekday},${NBSP}${formatDay(date, clock)}`;
+}
+
+/** The day in as few words as stay clear: "Sat, Jan 23", or "Dec 23, 2027" without the weekday. */
+export const formatDayShort = (date: Date, clock: Clock) =>
+  needsYear(date, clock) ? formatDay(date, clock) : formatWeekday(date, clock);
+
+/** "Saturday, January 23, 2027" */
+export function formatLong(date: Date, { timeZone }: Clock) {
+  const wall = onTheWall(date, timeZone);
+  const [weekday, month] = [WEEKDAYS[wall.getUTCDay()], MONTHS[wall.getUTCMonth()]];
+  return `${weekday}, ${month}${NBSP}${wall.getUTCDate()}, ${wall.getUTCFullYear()}`;
+}
+
+/** "March 2026" */
+export function formatMonth(date: Date, { timeZone }: Clock) {
+  const wall = onTheWall(date, timeZone);
+  return `${MONTHS[wall.getUTCMonth()]} ${wall.getUTCFullYear()}`;
+}
+
+/** "9:07 PM" */
+export function formatTime(date: Date, { timeZone }: Clock) {
+  const wall = onTheWall(date, timeZone);
+  const hours = wall.getUTCHours();
+  const minutes = String(wall.getUTCMinutes()).padStart(2, "0");
+  return `${hours % 12 || 12}:${minutes}${NBSP}${hours < 12 ? "AM" : "PM"}`;
+}
+
+/** "Saturday, January 23, 2027 at 9:07 PM" */
+export const formatFull = (date: Date, clock: Clock) =>
+  `${formatLong(date, clock)} at ${formatTime(date, clock)}`;
+
+/** "9 AM", "9:07 PM" */
+export const formatShortTime = (date: Date, clock: Clock) =>
+  formatTime(date, clock).replace(":00", "");
+
+/** "now", "4m", "3h", "2d", then the date. */
+export function formatAge(date: Date, clock: Clock) {
+  const minutes = Math.floor((clock.now.getTime() - date.getTime()) / MINUTE);
+  if (minutes < 1) return "now";
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)}h`;
+  if (minutes < 10_080) return `${Math.floor(minutes / 1440)}d`;
+  return formatDay(date, clock);
+}
+
+/** "in 7 days", "in 6 weeks", "in 5 months". Weeks are used until months are close enough. */
+export function formatDistance(date: Date, clock: Clock) {
+  const days = daysAway(date, clock);
+  if (days < 1) return "today";
+  if (days < 14) return days === 1 ? "tomorrow" : `in ${days} days`;
+  const months = Math.round(days / 30.44);
+  const isWholeMonth =
+    onTheWall(date, clock.timeZone).getUTCDate() ===
+    onTheWall(clock.now, clock.timeZone).getUTCDate();
+  if (days < 60 && !isWholeMonth) return `in ${Math.round(days / 7)} weeks`;
+  if (months < 12) return months === 1 ? "in 1 month" : `in ${months} months`;
+  return months === 12 ? "in 1 year" : `in ${months} months`;
+}
+
+/** What is left of something that ends: "2 days left", "5 minutes left" */
+export function formatLeft(end: Date, { now }: Clock) {
+  const minutes = Math.max(1, Math.ceil((end.getTime() - now.getTime()) / MINUTE));
+  const [count, unit] =
+    minutes < 60
+      ? [minutes, "minute"]
+      : minutes < 1440
+        ? [Math.floor(minutes / 60), "hour"]
+        : [Math.floor(minutes / 1440), "day"];
+  return `${count} ${unit}${count === 1 ? "" : "s"} left`;
+}
