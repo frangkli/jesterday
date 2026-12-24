@@ -5,7 +5,8 @@ import { nitro } from "nitro/vite";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
-  server: { port: 3000 },
+  // Tailscale, for trying it on a phone. Vite turns away every other name but localhost.
+  server: { port: 3000, allowedHosts: [".ts.net"] },
   resolve: { tsconfigPaths: true },
   // Only imported once someone adds a video. Finding it then would reload the page in their hands.
   optimizeDeps: { include: ["mediabunny"] },
