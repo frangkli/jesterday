@@ -61,7 +61,7 @@ export function ProfileHeader({ handle }: { handle: string }) {
             shape="wide"
             className="mt-4 aspect-3/1 w-full rounded-xl max-tablet:-mx-4 max-tablet:mt-0 max-tablet:w-[calc(100%+32px)] max-tablet:rounded-none"
           >
-            <span className="photo-edge relative block size-full rounded-[inherit]">
+            <span className="photo-edge relative block size-full rounded-[inherit] bg-fill">
               <img
                 src={banner}
                 alt=""

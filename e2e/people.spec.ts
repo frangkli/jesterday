@@ -137,8 +137,18 @@ test("a pinned list is a tab on Home, in the order you give it", async ({ page, 
   await expect(grip).toBeFocused();
   await saved;
   await open(page, "/");
-  const tabs = await page.getByRole("main").getByRole("tab").allTextContents();
-  expect(tabs.at(-2)).toBe(name);
+  const tabs = () => page.getByRole("main").getByRole("tab").allTextContents();
+  expect((await tabs()).at(-2)).toBe(name);
+
+  await open(page, "/lists");
+  await grip.hover();
+  await page.mouse.down();
+  await page.mouse.move(600, 0, { steps: 10 });
+  const pulled = page.waitForResponse("**/api/v1/pinned-lists");
+  await page.mouse.up();
+  await pulled;
+  await open(page, "/");
+  expect((await tabs()).slice(0, 3)).toEqual(["For you", "Following", name]);
   await page.getByRole("tab", { name }).click();
   await expect(postsOf(page).first().getByText("ليلى منصور").first()).toBeVisible();
 

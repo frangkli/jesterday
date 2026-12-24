@@ -26,26 +26,31 @@ const offsetOf = (element: Element) =>
     ? new DOMMatrixReadOnly(getComputedStyle(element).transform).m42
     : 0;
 
-/** Lets an element glide into its place from somewhere above or below it. */
-async function glideHome(element: HTMLElement, from: number) {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+const moving = new WeakMap<HTMLElement, unknown>();
+const OVER = { position: "relative", zIndex: "1", background: "var(--page)" };
+
+/**
+ * Lets an element glide into its place from somewhere above or below it. What comes up passes over
+ * what makes way for it, and so does what a finger just let go of.
+ */
+async function glideHome(element: HTMLElement, from: number, isOver = from > 0) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    element.style.removeProperty("transform");
+    return;
+  }
+  if (isOver) Object.assign(element.style, OVER);
   // Something that comes from far away enters at the edge of the screen.
   const start = Math.min(Math.max(from, -innerHeight), innerHeight);
-  await animate(
+  const movement = animate(
     element,
     { transform: [`translateY(${start}px)`, "translateY(0px)"] },
     { ...settle, type: spring },
   );
-  element.style.transform = "";
-}
-
-/** The finger is gone. It stays over the others until it has landed. */
-async function letGo(row: HTMLElement) {
-  const { transform } = row.style;
-  row.style.transform = "";
-  row.style.zIndex = "10";
-  await glideHome(row, new DOMMatrixReadOnly(transform).m42);
-  row.style.zIndex = "";
+  moving.set(element, movement);
+  await movement;
+  if (moving.get(element) !== movement) return;
+  for (const property of ["transform", "position", "z-index", "background"])
+    element.style.removeProperty(property);
 }
 
 interface GlidingProps {
@@ -115,29 +120,36 @@ export function useSorting(box: Box, ids: string[], onSort: (ids: string[]) => v
 
   /** Keeps the row under the finger, wherever its place in the list is by now. */
   const follow = useEffectEvent(() => {
-    if (!hold.current) return 0;
+    if (!hold.current) return { top: 0, bottom: 0 };
     const { row, top, by } = hold.current;
     const last = rowsOf(box)[ids.length - 1] ?? row;
     const lowest = last.offsetTop + last.offsetHeight - row.offsetHeight;
     const y = Math.min(Math.max(top + by, rowsOf(box)[0]?.offsetTop ?? 0), lowest);
     row.style.transform = `translateY(${y - row.offsetTop}px)`;
-    return y + row.offsetHeight / 2;
+    return { top: y, bottom: y + row.offsetHeight };
   });
 
   const onMove = useEffectEvent(({ clientY }: globalThis.PointerEvent) => {
     if (!hold.current || !heldId) return;
     hold.current.by = clientY - hold.current.fingerY;
-    const middle = follow();
+    const { top, bottom } = follow();
+    const place = shown.indexOf(heldId);
+    // It changes places with another one when its edge in that direction passes the middle of it.
     const above = rowsOf(box)
       .slice(0, ids.length)
       .filter((row) => row.dataset.key !== heldId)
-      .filter((row) => row.offsetTop + row.offsetHeight / 2 < middle);
+      .filter(
+        (row, index) => row.offsetTop + row.offsetHeight / 2 < (index < place ? top : bottom),
+      );
     const next = orderWith(heldId, above.length);
     if (!isSame(next, shown)) setOrder(next);
   });
 
   const onEnd = useEffectEvent(() => {
-    if (hold.current) void letGo(hold.current.row);
+    if (hold.current) {
+      const { row } = hold.current;
+      void glideHome(row, new DOMMatrixReadOnly(row.style.transform).m42, true);
+    }
     hold.current = null;
     setHeldId(null);
     if (order && !isSame(order, ids)) onSort(order);
