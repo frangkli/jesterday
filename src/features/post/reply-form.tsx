@@ -101,7 +101,8 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
       toast("Something didn’t upload. Try it again or remove it.", undefined, "note");
       return;
     }
-    const answer = { id: newId(), text: text.trim(), media: files, noLink: link === closedLink };
+    const noLink = link !== null && link === closedLink;
+    const answer = { id: newId(), text: text.trim(), media: files, noLink };
     reply(post, answer, (error) => {
       // What was written comes back, unless there is something new by then.
       updateReply(post.id, (now) => (now.text || now.media.length > 0 ? {} : written));
