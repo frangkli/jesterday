@@ -62,7 +62,7 @@ export function ProfileStep({ person, onDone }: { person: PersonCard; onDone: ()
           size={80}
           className={cn("transition-opacity duration-140", upload.isPending && "opacity-60")}
         />
-        <div className="flex flex-col items-start gap-2 tablet:flex-row">
+        <div className="flex flex-wrap gap-2">
           <Button onClick={() => picker.current?.click()}>
             {avatar ? "Change photo" : "Choose a photo"}
           </Button>

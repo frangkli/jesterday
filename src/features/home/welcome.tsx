@@ -111,6 +111,8 @@ function ArrivedLine({ arrival, delay }: { arrival: Arrival; delay: number }) {
   );
 }
 
+const PLACEHOLDER = "Write something";
+
 function YourLine() {
   const clock = useClock();
   const router = useRouter();
@@ -152,7 +154,8 @@ function YourLine() {
       <span className={cn(dateText, "text-ink-3")}>{first}</span>
       <div className={wordsCell}>
         <div
-          className={cn("grid grid-cols-[minmax(0,1fr)]", largeText)}
+          // As wide as the words, so they keep their shape on the way to the next page.
+          className={cn("grid w-fit max-w-full grid-cols-[minmax(0,1fr)]", largeText)}
           style={{ viewTransitionName: "line" }}
         >
           {/* The hidden copy sets the height, so the field grows with the text. */}
@@ -160,16 +163,17 @@ function YourLine() {
             aria-hidden
             className="invisible col-start-1 row-start-1 wrap-anywhere whitespace-pre-wrap"
           >
-            {words}{" "}
+            {words || PLACEHOLDER}{" "}
           </span>
           <textarea
             ref={field}
             value={words}
             rows={1}
+            cols={1}
             maxLength={MAX_WEIGHT}
             dir="auto"
-            placeholder="Write something"
-            aria-label="Write something"
+            placeholder={PLACEHOLDER}
+            aria-label={PLACEHOLDER}
             aria-describedby="your-line"
             enterKeyHint="go"
             onChange={(event) => setTyped(event.target.value)}

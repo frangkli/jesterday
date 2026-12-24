@@ -23,13 +23,17 @@ export function Steps({ step, children }: StepsProps) {
         custom={shown.way}
         variants={{
           enter: (way: number) => ({ x: way * FAR, opacity: 0 }),
-          shown: { x: 0, opacity: 1 },
-          leave: (way: number) => ({ x: way * -FAR, opacity: 0 }),
+          // The words of one are all but gone when those of the other come up in the same place.
+          shown: { x: 0, opacity: 1, transition: { x: slide, opacity: { ...quick, delay: 0.07 } } },
+          leave: (way: number) => ({
+            x: way * -FAR,
+            opacity: 0,
+            transition: { x: slide, opacity: { ...quick, duration: 0.08 } },
+          }),
         }}
         initial="enter"
         animate="shown"
         exit="leave"
-        transition={{ x: slide, opacity: quick }}
       >
         {children}
       </m.div>
