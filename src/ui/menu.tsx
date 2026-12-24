@@ -98,7 +98,7 @@ export function MenuItem({ icon, detail, danger, className, children, ...props }
       {...props}
     >
       {icon}
-      <span className="grow">{children}</span>
+      <span className="min-w-0 grow truncate">{children}</span>
       {detail && <span className="text-ink-3">{detail}</span>}
     </Base.Item>
   );
