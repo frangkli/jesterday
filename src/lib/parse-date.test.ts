@@ -4,7 +4,7 @@ import { addMonths } from "#/shared/schedule.ts";
 
 import { formatTime, formatWeekday } from "./dates.ts";
 import { dueRange } from "./days.ts";
-import { couldBeTime, parseTime, suggestDates } from "./parse-date.ts";
+import { couldBeTime, nearestTo, parseTime, suggestDates } from "./parse-date.ts";
 
 const { timeZone } = new Intl.DateTimeFormat().resolvedOptions();
 const clock = { now: new Date(2026, 11, 23, 21, 7), timeZone };
@@ -71,6 +71,9 @@ describe("suggestDates", () => {
     ["tonight", "Wed, Dec 23 (soon)"],
     ["yesterday", "Tue, Dec 22 (soon)"],
     ["june 24 2028", "Sat, Jun 24, 2028 (late)"],
+    // A week from now to the minute, and no sooner
+    ["dec 30 9:07pm", "Wed, Dec 30 9:07 PM"],
+    ["dec 30 9am", "Wed, Dec 30 9:00 AM (soon)"],
   ])("reads %s", (text, expected) => {
     expect(read(text)).toBe(expected);
   });
@@ -87,6 +90,14 @@ describe("suggestDates", () => {
       suggestDates("3", addMonths(clock.now, 1), dueRange(clock.now)).map(({ label }) => label),
     ).toEqual(["3 months", "3 weeks"]);
   });
+});
+
+it("moves the time along on the first day, when nobody named one", () => {
+  const nine = new Date(2027, 0, 23, 9);
+  const [day] = suggestDates("dec 30", nine, dueRange(clock.now));
+  expect(day?.date).toEqual(new Date(2026, 11, 30, 21, 7));
+  const [soon] = suggestDates("tomorrow", nine, dueRange(clock.now));
+  expect(soon && nearestTo(soon, dueRange(clock.now))).toEqual(new Date(2026, 11, 30, 21, 7));
 });
 
 describe("a date that fits another year better", () => {
