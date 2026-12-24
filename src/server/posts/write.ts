@@ -7,7 +7,7 @@ import { DUE_MESSAGES, dueProblem } from "#/shared/schedule.ts";
 import { isBlank, isValidText, MAX_WEIGHT, parseEntities } from "#/shared/text.ts";
 
 import { announce } from "../bus.ts";
-import type { Database } from "../db.ts";
+import { type Database, transact } from "../db.ts";
 import { forbidden, invalid } from "../errors.ts";
 import { typeOf } from "../media/file.ts";
 import { storage } from "../media/storage.ts";
@@ -38,7 +38,7 @@ export async function schedulePost(
   { id, parts, dueAt, quoteId, replyPolicy, sensitive, tagged, draftId }: NewPost,
 ): Promise<ScheduledItem> {
   await checkFiles(db, viewer, parts);
-  await db.transaction().execute(async (tx) => {
+  await transact(db, async (tx) => {
     await lockWriter(tx, viewer);
     if (await isSaved(tx, viewer, id, "post")) return;
     const due = await checkWait(tx, viewer, dueAt);
@@ -88,7 +88,9 @@ export async function scheduleRepost(
   viewer: string,
   { id, postId, dueAt }: { id: string; postId: string; dueAt: string },
 ): Promise<ScheduledItem> {
-  const saved = await db.transaction().execute(async (tx) => {
+  const saved = await transact(db, async (tx) => {
+    // Until this is saved the original can't be deleted, or it would leave the repost behind.
+    await tx.selectFrom("posts").select("id").where("id", "=", postId).forNoKeyUpdate().execute();
     await lockWriter(tx, viewer);
     if (await isSaved(tx, viewer, id, "repost")) return id;
     await findRepeatable(tx, viewer, postId);
@@ -120,7 +122,7 @@ export async function replyTo(
   const { canReply } = await requirePost(db, viewer, postId);
   if (!canReply) throw forbidden("You can’t reply to this post.");
   await checkFiles(db, viewer, [part]);
-  await db.transaction().execute(async (tx) => {
+  await transact(db, async (tx) => {
     const parent = await lockPost(tx, viewer, postId);
     if (await isSaved(tx, viewer, id, "reply")) return;
     const rootId = parent.rootId ?? parent.id;

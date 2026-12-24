@@ -3,7 +3,7 @@ import { sql } from "kysely";
 import { parseEntities } from "#/shared/text.ts";
 
 import { announce } from "../bus.ts";
-import type { Database } from "../db.ts";
+import { type Database, transact } from "../db.ts";
 import { refreshLink } from "../media/link.ts";
 import { type Notice, notify } from "../notify.ts";
 import { addCounts } from "./counts.ts";
@@ -16,8 +16,8 @@ export const BATCH = 100;
  * means two of them never hold the same post, and everything a post sets off commits with it.
  */
 export async function publishDue(db: Database, limit = BATCH) {
-  const { count, links } = await db.transaction().execute((tx) => publishBatch(tx, limit));
-  await db.transaction().execute((tx) => announceEndedPolls(tx, limit));
+  const { count, links } = await transact(db, (tx) => publishBatch(tx, limit));
+  await transact(db, (tx) => announceEndedPolls(tx, limit));
   // A page may have changed since the post was written.
   for (const link of links) refreshLink(db, link);
   return count;

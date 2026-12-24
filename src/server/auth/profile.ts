@@ -6,7 +6,7 @@ import type { Me, Profile } from "#/shared/contract.ts";
 import { newId } from "#/shared/id.ts";
 import { type HandleProblem, handleProblem, LIMITS } from "#/shared/limits.ts";
 
-import type { Database } from "../db.ts";
+import { type Database, transact } from "../db.ts";
 import { env } from "../env.ts";
 import { invalid } from "../errors.ts";
 import { copyPicture } from "../media/picture.ts";
@@ -110,7 +110,7 @@ export async function setUpProfile(db: Database, input: NewProfile) {
   const avatar = photo ? await copyPicture(photo) : null;
   const id = newId();
   try {
-    await db.transaction().execute(async (tx) => {
+    await transact(db, async (tx) => {
       await tx
         .insertInto("users")
         .values({ id, ...about, avatar })
@@ -148,7 +148,7 @@ export async function updateProfile(
   if (handle !== undefined) checkHandle(handle);
   const unused: (string | null)[] = [];
   try {
-    await db.transaction().execute(async (tx) => {
+    await transact(db, async (tx) => {
       const before = await tx
         .selectFrom("users")
         .select(["avatar", "banner"])

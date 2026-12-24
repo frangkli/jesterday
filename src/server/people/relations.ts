@@ -1,6 +1,6 @@
 import type { Relation } from "#/shared/contract.ts";
 
-import type { Database } from "../db.ts";
+import { type Database, transact } from "../db.ts";
 import { forbidden, invalid, notFound } from "../errors.ts";
 import { notify } from "../notify.ts";
 import { loadCards } from "./read.ts";
@@ -72,7 +72,7 @@ function change(
   act: (tx: Database) => Promise<void>,
 ): Promise<Relation> {
   if (id === viewer) throw invalid("You can’t do that to yourself.");
-  return db.transaction().execute(async (tx) => {
+  return transact(db, async (tx) => {
     const found = await tx
       .selectFrom("users")
       .select("id")

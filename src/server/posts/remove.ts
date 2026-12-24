@@ -1,7 +1,7 @@
 import { sql } from "kysely";
 
 import { announce } from "../bus.ts";
-import type { Database } from "../db.ts";
+import { type Database, transact } from "../db.ts";
 import { notFound } from "../errors.ts";
 import { removeFiles } from "../media/storage.ts";
 import { addCounts } from "./counts.ts";
@@ -11,7 +11,7 @@ import { addCounts } from "./counts.ts";
  * stays for the note in the feed on the day it was due.
  */
 export async function removePost(db: Database, viewer: string, id: string) {
-  const files = await db.transaction().execute(async (tx) => {
+  const files = await transact(db, async (tx) => {
     // The publisher holds reposts before it counts them on the original. Take them in that order.
     await tx
       .selectFrom("posts")
@@ -131,7 +131,7 @@ async function removeUploads(db: Database, uploads: Upload[]) {
 
 /** Takes back the viewer's repost of a post, waiting or live. Without one there is nothing to do. */
 export const removeRepost = (db: Database, viewer: string, postId: string) =>
-  db.transaction().execute((tx) => takeBack(tx, viewer, postId));
+  transact(db, (tx) => takeBack(tx, viewer, postId));
 
 async function takeBack(tx: Database, viewer: string, postId: string) {
   const repost = await tx

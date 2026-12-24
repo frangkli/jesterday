@@ -2,7 +2,7 @@ import { ORPCError } from "@orpc/server";
 
 import type { LinkCard } from "#/shared/contract.ts";
 
-import type { Database } from "../db.ts";
+import { type Database, transact } from "../db.ts";
 import { toJson } from "../posts/parts.ts";
 import { readPage } from "./page.ts";
 import { copyPicture } from "./picture.ts";
@@ -75,7 +75,7 @@ function countLookup(viewer: string) {
 
 async function lookUp(db: Database, address: string, via?: Internet) {
   const card = await makeCard(address, via);
-  const old = await db.transaction().execute(async (tx) => {
+  const old = await transact(db, async (tx) => {
     const before = await tx
       .selectFrom("linkCards")
       .select("card")

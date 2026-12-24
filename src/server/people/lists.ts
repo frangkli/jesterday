@@ -2,7 +2,7 @@ import { sql } from "kysely";
 
 import type { List, PersonCard } from "#/shared/contract.ts";
 
-import type { Database } from "../db.ts";
+import { type Database, transact } from "../db.ts";
 import { forbidden, invalid, notFound } from "../errors.ts";
 import { oneLine } from "../text.ts";
 import { loadPeople, notBlocked, pageOfPeople, type Viewer } from "./read.ts";
@@ -47,17 +47,22 @@ async function toLists(db: Database, rows: Row[]): Promise<List[]> {
     db,
     rows.map((row) => row.ownerId),
   );
-  return rows.map((row) => ({
-    id: row.id,
-    owner: owners.get(row.ownerId)!,
-    name: row.name,
-    description: row.description,
-    private: row.private,
-    members: row.members,
-    followers: row.followers,
-    mine: { following: row.following, pinned: row.pinnedAt !== null },
-    has: row.has,
-  }));
+  return rows.flatMap((row) => {
+    const owner = owners.get(row.ownerId);
+    // Whoever deletes their account at this moment takes their lists with them.
+    if (!owner) return [];
+    return {
+      id: row.id,
+      owner,
+      name: row.name,
+      description: row.description,
+      private: row.private,
+      members: row.members,
+      followers: row.followers,
+      mine: { following: row.following, pinned: row.pinnedAt !== null },
+      has: row.has,
+    };
+  });
 }
 
 /** Yours and the ones you follow, pinned first. */
@@ -99,7 +104,7 @@ function tidy(list: ListFields): ListFields {
 
 /** The client picks the id, so sending the same list twice still makes one. */
 export async function createList(db: Database, viewer: string, list: ListFields): Promise<List> {
-  await db.transaction().execute(async (tx) => {
+  await transact(db, async (tx) => {
     await tx
       .insertInto("lists")
       .values({ ...tidy(list), ownerId: viewer })
@@ -118,7 +123,7 @@ export async function createList(db: Database, viewer: string, list: ListFields)
 export async function updateList(db: Database, viewer: string, list: ListFields): Promise<List> {
   const { id, ...fields } = tidy(list);
   await requireOwn(db, viewer, id);
-  await db.transaction().execute(async (tx) => {
+  await transact(db, async (tx) => {
     await tx.updateTable("lists").set(fields).where("id", "=", id).execute();
     // Nobody else keeps a list that became private, even if it opens again.
     if (fields.private)
@@ -202,7 +207,7 @@ export async function followList(db: Database, viewer: string, id: string, on: b
 /** Pinning a list also follows it. */
 export async function pinList(db: Database, viewer: string, id: string, on: boolean) {
   await getList(db, viewer, id);
-  await db.transaction().execute(async (tx) => {
+  await transact(db, async (tx) => {
     // Holds your own row, so that two pins at once can't both be the fifth.
     await tx.selectFrom("users").where("id", "=", viewer).select("id").forNoKeyUpdate().execute();
     const pinned = await tx

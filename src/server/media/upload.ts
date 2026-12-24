@@ -5,7 +5,7 @@ import type { Media } from "#/shared/contract.ts";
 import { newId } from "#/shared/id.ts";
 import { LIMITS } from "#/shared/limits.ts";
 
-import type { Database } from "../db.ts";
+import { type Database, transact } from "../db.ts";
 import { invalid } from "../errors.ts";
 import { toMedia } from "../posts/read.ts";
 import { type FileType, isFileType, newKey } from "./file.ts";
@@ -87,7 +87,7 @@ const BATCH = 100;
 export async function removeUnusedUploads(db: Database) {
   let found: number;
   do {
-    found = await db.transaction().execute(async (tx) => {
+    found = await transact(db, async (tx) => {
       const unused = await tx
         .selectFrom("media")
         .select(["id", "key", "smallKey"])

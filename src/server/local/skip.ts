@@ -1,11 +1,11 @@
 import { sql } from "kysely";
 
-import type { Database } from "../db.ts";
+import { type Database, transact } from "../db.ts";
 import { publishDue } from "../posts/publish.ts";
 
 /** Makes everything in the database older, as if we had waited, and publishes what is due by then. */
 export async function skipDays(db: Database, days: number) {
-  const start = await db.transaction().execute(async (tx) => {
+  const start = await transact(db, async (tx) => {
     // From the catalog, so that a new table is covered without a change here.
     const { rows } = await sql<{ table: string; columns: string[] }>`
       SELECT c.table_name AS "table", array_agg(c.column_name::text) AS columns
@@ -28,7 +28,7 @@ export async function skipDays(db: Database, days: number) {
   // The publisher may be holding some of them, so ask until none is left.
   do await publishDue(db);
   while (await isAnythingDue(db));
-  await db.transaction().execute((tx) => spreadOut(tx, start));
+  await transact(db, (tx) => spreadOut(tx, start));
 }
 
 const isAnythingDue = (db: Database) =>

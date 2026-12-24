@@ -27,3 +27,29 @@ let shared: Database | undefined;
 export function db() {
   return (shared ??= connect(env().DATABASE_URL));
 }
+
+/** Errors that only say that somebody else was quicker. */
+const RACES = new Set([
+  "40P01", // We waited for each other, and Postgres ended this one.
+  "23503", // What it points at was deleted a moment ago.
+  "23505", // The same thing was saved a moment ago.
+]);
+
+/**
+ * Runs `act` in a transaction, and from the start again when somebody else was quicker. Then `act`
+ * sees what they did, and says what there is to say about it. Locks are taken in one order, so
+ * deadlocks are rare: deleting an account can cause one, because it touches everything.
+ */
+export async function transact<Result>(
+  database: Database,
+  act: (tx: Database) => Promise<Result>,
+): Promise<Result> {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await database.transaction().execute(act);
+    } catch (error) {
+      const isRace = error instanceof pg.DatabaseError && RACES.has(error.code ?? "");
+      if (!isRace || tries === 5) throw error;
+    }
+  }
+}
