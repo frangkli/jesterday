@@ -38,6 +38,18 @@ export function Menu({ trigger, children, tooltip, ...popup }: MenuProps) {
   );
 }
 
+/** Where a button is, and where it was once it is gone: what a menu does can take its button away. */
+function placeOf(button: Element) {
+  let last = button.getBoundingClientRect();
+  return {
+    contextElement: button,
+    getBoundingClientRect: () => {
+      if (button.isConnected) last = button.getBoundingClientRect();
+      return last;
+    },
+  };
+}
+
 interface SharedMenuProps<Payload> extends PopupProps {
   handle: MenuHandle<Payload>;
   children: (payload: Payload | undefined) => ReactNode;
@@ -54,13 +66,22 @@ export function SharedMenu<Payload>({
 }: SharedMenuProps<Payload>) {
   const isPhone = useIsPhone();
   const [isOpen, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<ReturnType<typeof placeOf>>();
   useLayer(isOpen && isPhone, () => handle.close());
   const popup = useFloating(cn(popupClass, className));
   return (
-    <Base.Root handle={handle} modal={isPhone} onOpenChange={setOpen}>
+    <Base.Root
+      handle={handle}
+      modal={isPhone}
+      onOpenChange={(next, { trigger }) => {
+        setOpen(next);
+        if (next && trigger) setAnchor(placeOf(trigger));
+      }}
+    >
       {({ payload }) => (
         <Base.Portal>
           <Base.Positioner
+            anchor={anchor}
             side={side}
             align={align}
             sideOffset={sideOffset}

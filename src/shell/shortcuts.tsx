@@ -32,7 +32,7 @@ const isOnScreen = (element: Element) => {
  * Selects the post before or after wherever the keyboard is. When that has been scrolled out of
  * sight, it starts again with the first post on screen instead of jumping back there.
  */
-function step(by: 1 | -1) {
+function step(by: 1 | -1, isHeld: boolean) {
   const rows = [...document.querySelectorAll<HTMLElement>("[data-row][data-post]")];
   const from = document.querySelector("main :focus");
   const follows = (row: Element) =>
@@ -44,7 +44,7 @@ function step(by: 1 | -1) {
     next =
       by > 0 ? rows.find(follows) : rows.findLast((row) => !follows(row) && !row.contains(from));
   next?.focus({ preventScroll: true, focusVisible: true });
-  next?.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
+  next?.scrollIntoView({ block: "nearest", behavior: isHeld ? "instant" : scrollBehavior() });
 }
 
 const click = (selector: string, within: ParentNode | null = document) =>
@@ -72,8 +72,8 @@ export function useShortcuts() {
       const post = findPost(client, current?.dataset.post ?? "");
       const save = post && (() => toggleSaved(post));
       const actions: Record<string, (() => void) | undefined | false> = {
-        j: () => step(1),
-        k: () => step(-1),
+        j: () => step(1, event.repeat),
+        k: () => step(-1, event.repeat),
         n: me !== null && (() => compose.open()),
         g: () => {
           chordAt.current = event.timeStamp;
