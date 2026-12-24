@@ -70,12 +70,15 @@ export async function removePost(db: Database, viewer: string, id: string) {
   await removeUploads(db, files);
 }
 
+/** Not the start of the transaction: it may have waited for the publisher, and feeds compare the two. */
+const now = sql<Date>`clock_timestamp()`;
+
 /** Empties a post and forgets everyone who had to do with it. Returns its uploads, now unused. */
 async function wipe(tx: Database, id: string) {
   await tx
     .updateTable("posts")
     .set({
-      deletedAt: sql<Date>`now()`,
+      deletedAt: now,
       parts: "[]",
       quoteId: null,
       sensitive: false,
@@ -133,7 +136,7 @@ export const removeRepost = (db: Database, viewer: string, postId: string) =>
 async function takeBack(tx: Database, viewer: string, postId: string) {
   const repost = await tx
     .updateTable("posts")
-    .set({ deletedAt: sql<Date>`now()` })
+    .set({ deletedAt: now })
     .where("authorId", "=", viewer)
     .where("repostOfId", "=", postId)
     .where("deletedAt", "is", null)

@@ -3,8 +3,8 @@ import { sql } from "kysely";
 import type { Gone, Post } from "#/shared/contract.ts";
 
 import { type Database, exact, readCursor, writeCursor } from "../db.ts";
+import { isWanted, loadReader } from "../feeds/rules.ts";
 import type { Viewer } from "../people/read.ts";
-import { isWelcome } from "./lists.ts";
 import { findPost, isGone, loadPosts, requirePost } from "./read.ts";
 
 const PAGE = 20;
@@ -81,6 +81,7 @@ async function pageOfReplies(
     cursor,
   }: { id: string; authorId: string; sort: Sort; cursor?: string | undefined },
 ) {
+  const reader = await loadReader(db, viewer);
   const from = readCursor(cursor);
   const [, rankBefore, idBefore] = /^(\d+):(.{16})$/.exec(from?.id ?? "") ?? [];
   const likes = sql`(
@@ -102,8 +103,7 @@ async function pageOfReplies(
     SELECT id, rank, ${exact("reply.asOf")} AS as_of FROM (
       SELECT posts.id, ${rank} AS rank, clock.as_of
       FROM posts, (SELECT ${from?.at ?? sql`now()`}::timestamptz AS as_of) AS clock
-      WHERE parent_id = ${id} AND published_at <= clock.as_of AND deleted_at IS NULL
-        AND ${isWelcome(viewer, "posts.authorId")}
+      WHERE parent_id = ${id} AND published_at <= clock.as_of AND ${isWanted(reader, "posts")}
     ) AS reply
     WHERE ${rankBefore ? sql`(rank, id) < (${rankBefore}::numeric, ${idBefore})` : sql`true`}
     ORDER BY rank DESC, id DESC
