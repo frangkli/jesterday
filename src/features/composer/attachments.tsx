@@ -282,7 +282,7 @@ const clock = (seconds: number) =>
 export const isFilm = ({ kind, url }: Attachment["shown"]) =>
   kind === "gif" && url.endsWith(".mp4");
 
-function Picture({ one: { shown, alt } }: { one: Attachment }) {
+function Picture({ one: { shown, saved, alt } }: { one: Attachment }) {
   if (isFilm(shown))
     return (
       <video src={shown.url} aria-label={alt} autoPlay muted loop playsInline className={fill} />
@@ -290,14 +290,14 @@ function Picture({ one: { shown, alt } }: { one: Attachment }) {
   return (
     <>
       <img src={shown.poster ?? shown.small} alt="" draggable={false} className={fill} />
-      {shown.kind === "video" && (
+      {shown.kind === "video" && saved && (
         <span className="absolute inset-0 flex items-center justify-center">
           <span className="flex size-11 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md">
             <PlayIcon />
           </span>
-          {shown.seconds !== null && (
+          {saved.seconds !== null && (
             <span className="absolute right-2 bottom-2 rounded-[5px] bg-black/60 px-1.5 text-11 leading-5 font-medium text-white tabular-nums">
-              {clock(shown.seconds)}
+              {clock(saved.seconds)}
             </span>
           )}
         </span>

@@ -165,19 +165,24 @@ export const hasChanges = (draft: Draft) =>
  */
 
 const VERSION = "draft-1";
+/** However long a page takes to go away, it is less than this. */
+const RELOAD_MS = 1000;
 let place = "";
 const nameOf = (id: string) => `${place}${id}`;
 const locks = new Map<string, () => void>();
 
-/** False when another tab has it. */
-function lock(name: string) {
+/** False when another tab has it, and still does after `patience`. */
+function lock(name: string, patience?: number) {
   // Only secure pages have locks. Without them every tab is on its own.
   if (locks.has(name) || !("locks" in navigator)) return Promise.resolve(true);
+  const options = patience ? { signal: AbortSignal.timeout(patience) } : { ifAvailable: true };
   return new Promise<boolean>((resolve) => {
-    void navigator.locks.request(name, { ifAvailable: true }, (held) => {
-      resolve(held !== null);
-      if (held) return new Promise<void>((release) => locks.set(name, release));
-    });
+    navigator.locks
+      .request(name, options, (held) => {
+        resolve(held !== null);
+        if (held) return new Promise<void>((release) => locks.set(name, release));
+      })
+      .catch(() => resolve(false));
   });
 }
 
@@ -326,9 +331,14 @@ export async function restoreDrafts(personId: string) {
   const mine = `${VERSION} ${personId} `;
   if (place === mine) return;
   place = mine;
-  const last = sessionStorage.getItem(VERSION);
   const kept = readKept().map(({ draft }) => draft);
-  for (const draft of [...kept.filter(({ id }) => id === last), ...kept])
+  // Its own first. Right after a reload, the page from before may not have let go of it yet.
+  const last = kept.find(({ id }) => id === sessionStorage.getItem(VERSION));
+  if (last && (await lock(nameOf(last.id), RELOAD_MS))) {
+    set([last]);
+    return;
+  }
+  for (const draft of kept)
     if (await lock(nameOf(draft.id))) {
       set([draft]);
       return;

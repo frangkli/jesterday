@@ -12,6 +12,7 @@ import {
 import { addFiles } from "#/features/composer/add-files.ts";
 import { Attachments } from "#/features/composer/attachments.tsx";
 import { DescribeDialog, type Describing } from "#/features/composer/describe-dialog.tsx";
+import { GifDialog } from "#/features/composer/gif-dialog.tsx";
 import { LinkPreview } from "#/features/composer/link-preview.tsx";
 import { Remaining } from "#/features/composer/small.tsx";
 import { WritingField } from "#/features/composer/writing-field.tsx";
@@ -36,7 +37,7 @@ import { AutoHeight } from "#/ui/auto-height.tsx";
 import { Avatar } from "#/ui/avatar.tsx";
 import { Button, IconButton } from "#/ui/button.tsx";
 import { createDialog } from "#/ui/dialog-handle.ts";
-import { PhotoIcon } from "#/ui/icons.tsx";
+import { GifIcon, PhotoIcon } from "#/ui/icons.tsx";
 import { toast } from "#/ui/toast.ts";
 import { Tooltip } from "#/ui/tooltip.tsx";
 
@@ -52,7 +53,7 @@ interface ReplyFormProps {
 
 /** Replies are the one thing here that isn't scheduled, so the button says so. */
 export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
-  const { person: me } = useMe();
+  const { person: me, features } = useMe();
   const { setAnswering } = useCompose();
   const navigate = useNavigate();
   const reply = useReply();
@@ -60,6 +61,7 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
   const [isFocused, setFocused] = useState(false);
   const [isWaiting, setWaiting] = useState(false);
   const [describer] = useState(() => createDialog<Describing>());
+  const [gifs] = useState(() => createDialog<true>());
   const field = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const isOnPage = place === "page";
@@ -209,6 +211,17 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
           <PhotoIcon />
         </IconButton>
       </Tooltip>
+      {features.klipyKey && (
+        <Tooltip label="GIF">
+          <IconButton
+            label="Add a GIF"
+            disabled={media.length > 0 || isWaiting}
+            onClick={() => gifs.openWithPayload(true)}
+          >
+            <GifIcon />
+          </IconButton>
+        </Tooltip>
+      )}
       <span className="ml-auto flex items-center gap-3">
         {remaining <= NEARLY_FULL && <Remaining value={remaining} />}
         <Button
@@ -231,12 +244,15 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
     },
     ...drop,
   };
-  const describe = (
-    <DescribeDialog
-      handle={describer}
-      media={media}
-      onDescribe={(key, alt) => update({ media: withAttachment(media, key, { alt }) })}
-    />
+  const dialogs = (
+    <>
+      <DescribeDialog
+        handle={describer}
+        media={media}
+        onDescribe={(key, alt) => update({ media: withAttachment(media, key, { alt }) })}
+      />
+      <GifDialog handle={gifs} onPick={(gif) => update({ media: [gif] })} />
+    </>
   );
 
   if (!isOnPage) {
@@ -259,7 +275,7 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
         <div className="flex items-center p-1.5 max-tablet:border-t max-tablet:border-line max-tablet:py-2 max-tablet:pr-4 max-tablet:pb-[max(8px,env(safe-area-inset-bottom))]">
           {tools}
         </div>
-        {describe}
+        {dialogs}
       </form>
     );
   }
@@ -285,7 +301,7 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
           </m.div>
         </div>
       </AutoHeight>
-      {describe}
+      {dialogs}
     </form>
   );
 }

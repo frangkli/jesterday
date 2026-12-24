@@ -40,13 +40,15 @@ import { AutoHeight } from "#/ui/auto-height.tsx";
 import { Avatar } from "#/ui/avatar.tsx";
 import { IconButton } from "#/ui/button.tsx";
 import { createDialog } from "#/ui/dialog-handle.ts";
-import { PhotoIcon, PlusIcon, PollIcon } from "#/ui/icons.tsx";
+import { GifIcon, PhotoIcon, PlusIcon, PollIcon } from "#/ui/icons.tsx";
 import { toast } from "#/ui/toast.ts";
 import { Tooltip } from "#/ui/tooltip.tsx";
 
 import { addFiles } from "./add-files.ts";
 import { ComposerPart } from "./composer-part.tsx";
 import { DescribeDialog, type Describing } from "./describe-dialog.tsx";
+import { DraftsButton } from "./drafts-button.tsx";
+import { GifDialog } from "./gif-dialog.tsx";
 import { ReplyPolicyMenu } from "./reply-policy.tsx";
 import { ScheduleControl } from "./schedule-control.tsx";
 import { Rail, Remaining, TagsAndWarning } from "./small.tsx";
@@ -80,7 +82,7 @@ export function Composer({
   if (!paused && held !== current) setHeld(current);
   const draft = paused ? held : current;
 
-  const { person: me } = useMe();
+  const { person: me, features } = useMe();
   const compose = useCompose();
   const clock = useClock();
   const post = usePost();
@@ -97,6 +99,7 @@ export function Composer({
   const [isWaiting, setWaiting] = useState(false);
   const [describer] = useState(() => createDialog<Describing>());
   const [tagger] = useState(() => createDialog<true>());
+  const [gifs] = useState(() => createDialog<true>());
   const root = useRef<HTMLDivElement>(null);
   const files = useRef<HTMLInputElement>(null);
 
@@ -376,6 +379,17 @@ export function Composer({
                 <PhotoIcon />
               </IconButton>
             </Tooltip>
+            {features.klipyKey && (
+              <Tooltip label="GIF">
+                <IconButton
+                  label="Add a GIF"
+                  disabled={part.media.length > 0 || part.poll !== null || isWaiting}
+                  onClick={() => gifs.openWithPayload(true)}
+                >
+                  <GifIcon />
+                </IconButton>
+              </Tooltip>
+            )}
             <Tooltip label="Poll">
               <IconButton
                 label={part.poll ? "Remove the poll" : "Add a poll"}
@@ -404,6 +418,8 @@ export function Composer({
       </AnimatePresence>
       <div className="ml-auto flex min-w-0 items-center gap-3">
         {place !== "screen" && left}
+        {/* The dialog has it at the top. */}
+        {isInline && active && nothingWritten && <DraftsButton />}
         <ScheduleControl
           value={sentFor ?? due}
           onChange={(date) =>
@@ -444,6 +460,7 @@ export function Composer({
         media={parts.flatMap(({ media }) => media)}
         onDescribe={(key, alt) => updateAttachment(key, { alt })}
       />
+      <GifDialog handle={gifs} onPick={(gif) => updatePart(part.key, { media: [gif] })} />
       <TagDialog
         handle={tagger}
         tagged={tagged}
