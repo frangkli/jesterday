@@ -1,11 +1,29 @@
+import { type InfiniteData, replaceEqualDeep } from "@tanstack/react-query";
+
 import { orpc } from "./api.ts";
 
 /** What pages ask the server for. A route's loader and its components use the same one. */
+
+type Pages = InfiniteData<unknown, string | undefined>;
+
+/**
+ * Query puts the next page behind the ones there were when it started to fetch it. What happened to
+ * those in the meantime, such as a like or a post that was put away, would be undone by that.
+ */
+function keepChanges(before: unknown, after: unknown): unknown {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Only used for lists in pages.
+  const [old, next] = [before as Pages | undefined, after as Pages];
+  const isNextPage = old !== undefined && next.pages.length === old.pages.length + 1;
+  return isNextPage
+    ? { ...next, pages: [...old.pages, ...next.pages.slice(-1)] }
+    : replaceEqualDeep(before, after);
+}
 
 /** For every list that comes in pages. */
 export const pages = {
   initialPageParam: undefined as string | undefined,
   getNextPageParam: ({ next }: { next: string | null }) => next ?? undefined,
+  structuralSharing: keepChanges,
 };
 
 /**
