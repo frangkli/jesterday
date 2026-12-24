@@ -26,7 +26,9 @@ A social site like X with one twist: posts, quotes and reposts go out later, nev
 
 - `vp run check` must pass: format, lint and types. Never use `tsrs --fast`, it can miss errors.
 - `/api/v1` only grows. Never rename, remove or tighten something in `src/shared/contract.ts`.
+- A new route needs an input in `test/routes.ts` and, if it reads or is about a post, a line in `test/leaks.test.ts`. Tests fail until it has them.
 - Dates cross the API as ISO text. The server decides what time it is.
+- Transactions go through `transact` in `src/server/db.ts`. Lock posts before people, newer posts before older ones, and people by id.
 - A change on its way to the server is laid over the cached data, not written into it. See `src/lib/posts.ts`.
 - Something that several server processes must know goes through `announce` in `src/server/bus.ts`, inside the transaction.
 - Colours, sizes and timings come from `src/styles.css` and `src/lib/motion.ts`.

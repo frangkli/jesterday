@@ -151,13 +151,14 @@ export async function setConversationMuted(db: Database, viewer: string, id: str
 /** Counts each post once per call, and never your own. */
 export async function countViews(db: Database, viewer: string, ids: string[]) {
   // Locked in one order first, so two pages that show the same posts can't block each other.
-  const count = sql`
+  await transact(db, (tx) =>
+    sql`
     WITH seen AS (
       SELECT id FROM posts
       WHERE id = ANY(${ids}) AND author_id <> ${viewer} AND kind <> 'repost'
         AND published_at IS NOT NULL AND deleted_at IS NULL
       ORDER BY id DESC FOR NO KEY UPDATE
     )
-    UPDATE posts SET views = views + 1 FROM seen WHERE posts.id = seen.id`;
-  await transact(db, (tx) => count.execute(tx));
+    UPDATE posts SET views = views + 1 FROM seen WHERE posts.id = seen.id`.execute(tx),
+  );
 }
