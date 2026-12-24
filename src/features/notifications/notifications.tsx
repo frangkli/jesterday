@@ -9,11 +9,10 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import { FeedSkeleton, More, Pages } from "#/features/feed/feed.tsx";
-import { NewButton } from "#/features/feed/new-posts.tsx";
+import { goToTop, NewButton } from "#/features/feed/new-posts.tsx";
 import { Rows } from "#/features/feed/rows.tsx";
 import { api, orpc } from "#/lib/api.ts";
 import { refreshMe, useMe } from "#/lib/me.ts";
-import { scrollBehavior } from "#/lib/motion.ts";
 import { notificationsQuery } from "#/lib/queries.ts";
 import { useIsAtTop } from "#/lib/use-is-at-top.ts";
 import type { Notification } from "#/shared/contract.ts";
@@ -115,7 +114,7 @@ function NewNotices({ tab }: { tab: Tab }) {
       count={isAtTop ? 0 : data.count}
       people={data.people}
       // Being at the top is what brings them in.
-      onPress={() => scrollTo({ top: 0, behavior: scrollBehavior() })}
+      onPress={goToTop}
     />
   );
 }

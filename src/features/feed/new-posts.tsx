@@ -25,7 +25,8 @@ export function useRefreshFeed() {
   return (name: string) => refresh(client, name);
 }
 
-function goToTop() {
+/** For when something new is about to open there. */
+export function goToTop() {
   if (scrollY === 0) return;
   // New posts open on the way. The browser would keep what was being read in its place, and stop short.
   const { style } = document.documentElement;

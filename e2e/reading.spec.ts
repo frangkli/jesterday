@@ -49,6 +49,23 @@ const choose = async (page: Page, id: string, button: string | RegExp, item: str
   await rowOf(page, id).getByRole("button", { name: button }).first().click();
   await page.getByRole("menuitem", { name: item }).click();
 };
+/** Turns the wheel, and waits until the page is still again. */
+async function scroll(page: Page, by: number) {
+  const top = () => page.evaluate(() => scrollY);
+  let last = await top();
+  await page.mouse.move(600, 500);
+  await page.mouse.wheel(0, by);
+  await expect.poll(top).not.toBe(last);
+  await expect
+    .poll(async () => {
+      const before = last;
+      last = await top();
+      return last - before;
+    })
+    .toBe(0);
+  return last;
+}
+
 const selected = (page: Page) =>
   page.evaluate(() => document.activeElement?.closest<HTMLElement>("[data-row]")?.dataset.post);
 
@@ -69,9 +86,7 @@ test("new posts wait at the top, and further down behind a button", async ({ pag
   await page.keyboard.press(".");
   await expect(postsOf(page).first()).toHaveAttribute("data-post", one);
 
-  await page.mouse.move(600, 500);
-  await page.mouse.wheel(0, 1500);
-  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1000);
+  await scroll(page, 1000);
   const two = await goOut(marta, unique("While they are further down"));
   await expect(show).toBeInViewport();
   await show.click();
@@ -87,10 +102,7 @@ test("someone who comes back after hours finds what is new, and their place", as
   const marta = await as(context, "martaruiz");
   await page.clock.install();
   await open(page, "/?feed=following");
-  await page.mouse.move(600, 500);
-  await page.mouse.wheel(0, 1500);
-  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1000);
-  const place = await page.evaluate(() => scrollY);
+  const place = await scroll(page, 1500);
   const turn = (isHidden: boolean) =>
     page.evaluate((hidden) => {
       Object.defineProperty(document, "hidden", { value: hidden, configurable: true });
@@ -194,17 +206,8 @@ test("one selection goes through a feed with the keyboard", async ({ page }) => 
   await expect.poll(() => selected(page)).toBe(two);
 
   // Scrolled out of sight, it starts again with what is on screen.
-  await page.mouse.move(600, 500);
-  for (let turn = 0; turn < 8; turn++) await page.mouse.wheel(0, 500);
+  await scroll(page, 4000);
   await expect(rowOf(page, two!)).not.toBeInViewport();
-  let last = 0;
-  await expect
-    .poll(async () => {
-      const before = last;
-      last = await page.evaluate(() => scrollY);
-      return last - before;
-    })
-    .toBe(0);
   await page.keyboard.press("j");
   await expect(page.locator("[data-row]:focus")).toBeInViewport();
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(2000);
