@@ -22,22 +22,25 @@ const TABS = [
 ] as const satisfies { value: What; label: string; to: string }[];
 
 export function ListPeopleHeader({ id }: { id: string }) {
-  const { name } = useList(id);
+  const { name, private: isPrivate } = useList(id);
   const { pathname } = useLocation();
   return (
     <>
       <TitleHeader title={name} back />
-      <div className="max-tablet:px-4">
-        <Tabs
-          value={pathname.endsWith("/followers") ? "followers" : "members"}
-          tabs={TABS.map(({ value, label, to }) => ({
-            value,
-            label,
-            link: <Link to={to} params={{ listId: id }} replace />,
-          }))}
-          className="border-b border-line"
-        />
-      </div>
+      {/* Nobody else can follow a private one. */}
+      {!isPrivate && (
+        <div className="max-tablet:px-4">
+          <Tabs
+            value={pathname.endsWith("/followers") ? "followers" : "members"}
+            tabs={TABS.map(({ value, label, to }) => ({
+              value,
+              label,
+              link: <Link to={to} params={{ listId: id }} replace />,
+            }))}
+            className="border-b border-line"
+          />
+        </div>
+      )}
     </>
   );
 }

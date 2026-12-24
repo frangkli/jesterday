@@ -141,7 +141,7 @@ function ListRow({ list, hasGrips, grip }: ListRowProps) {
     .filter(Boolean)
     .join(" · ");
   return (
-    <div className="group/list relative -mx-2 flex items-center gap-1 rounded-lg bg-page pr-1 hover:bg-[color-mix(in_srgb,var(--page),var(--ink)_4%)] in-data-held:shadow-floating max-tablet:mx-0">
+    <div className="group/list relative -mx-2 flex items-center gap-1 rounded-lg bg-page pr-1 transition-shadow duration-160 hover:bg-[color-mix(in_srgb,var(--page),var(--ink)_4%)] in-data-held:shadow-floating max-tablet:mx-0">
       <Link
         to="/lists/$listId"
         params={{ listId: id }}
