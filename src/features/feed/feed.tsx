@@ -18,10 +18,12 @@ import {
 } from "react";
 
 import type { ShownRow } from "#/lib/cache.ts";
+import { isSelective } from "#/lib/queries.ts";
 import type { FeedPage } from "#/shared/contract.ts";
 import { Button } from "#/ui/button.tsx";
 import { Empty } from "#/ui/empty.tsx";
 
+import { Selective } from "./fold.tsx";
 import { FeedEntry } from "./post.tsx";
 import { Rows } from "./rows.tsx";
 
@@ -61,12 +63,12 @@ function Posts({ name, query, empty, end }: FeedProps) {
   const rows: ShownRow[] = posts.data.pages.flatMap((page) => page.rows);
   if (rows.length === 0) return empty;
   return (
-    <>
+    <Selective value={isSelective(query.queryKey)}>
       <Rows name={name} items={rows} keyOf={({ key }) => key} row={FeedEntry} />
       <More query={posts} skeleton={<FeedSkeleton count={2} />}>
         {end && <p className="py-10 text-center text-14 text-ink-3">{end}</p>}
       </More>
-    </>
+    </Selective>
   );
 }
 

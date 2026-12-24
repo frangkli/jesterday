@@ -1,132 +1,196 @@
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { DateMenu } from "#/features/composer/date-menu.tsx";
+import { REPLY_POLICIES } from "#/features/post/reply-policy.ts";
 import { formatWeekday } from "#/lib/dates.ts";
 import { useMe } from "#/lib/me.ts";
-import { useMute } from "#/lib/people.ts";
-import { useDeletePost, usePending, useRepost, useUnrepost } from "#/lib/posts.ts";
-import type { PlainPost } from "#/shared/contract.ts";
+import { useBlock, useFollow, useMute, usePendingPerson } from "#/lib/people.ts";
+import {
+  useHidePost,
+  useMuteConversation,
+  usePending,
+  usePin,
+  useReplyPolicy,
+  useRepost,
+} from "#/lib/posts.ts";
+import { profileQuery } from "#/lib/queries.ts";
+import type { Person, PlainPost, Profile } from "#/shared/contract.ts";
 import { defaultDue } from "#/shared/schedule.ts";
 import { useClock } from "#/state/clock.ts";
-import { Confirm } from "#/ui/dialog.tsx";
+import { useCompose } from "#/state/compose.tsx";
+import { ask } from "#/ui/ask.ts";
 import {
+  BellOffIcon,
+  EyeOffIcon,
+  FollowIcon,
   LinkIcon,
   MuteIcon,
+  PinIcon,
+  QuoteIcon,
+  ShareIcon,
   SmallCalendarIcon,
   SmallCloseIcon,
+  SmallReplyIcon,
   SmallRepostIcon,
   SmallSaveIcon,
   SmallTrashIcon,
 } from "#/ui/icons.tsx";
-import { MenuItem, MenuSeparator, SharedMenu } from "#/ui/menu.tsx";
+import { MenuChoice, MenuItem, MenuSeparator, SharedMenu, SubMenu } from "#/ui/menu.tsx";
 import { toast } from "#/ui/toast.ts";
 
-import { type MoreOptions, moreMenu, repostMenu, useToggleSaved } from "./post-actions.tsx";
+import { useAskToDelete, useAskToUnrepost } from "./deletion.tsx";
+import { type Fold, foldPost } from "./fold.tsx";
+import {
+  type MoreOptions,
+  moreMenu,
+  type RepostOptions,
+  repostMenu,
+  useToggleSaved,
+} from "./post-actions.tsx";
 import { postLink } from "./row.tsx";
 
 /** The menus under every post, once for the whole page. */
 export function PostMenus() {
-  const [deleting, setDeleting] = useState<PlainPost | null>(null);
-  const [asking, setAsking] = useState(false);
-  const remove = useDeletePost();
+  const [choosing, setChoosing] = useState<RepostOptions | null>(null);
+  const [isChoosing, setIsChoosing] = useState(false);
   return (
     <>
       <SharedMenu handle={repostMenu} alignOffset={-8} className="min-w-64">
-        {(post) => post && <RepostItems post={post} />}
-      </SharedMenu>
-      <SharedMenu handle={moreMenu} align="end" alignOffset={-8}>
         {(options) =>
           options && (
-            <MoreItems
-              {...options}
-              onDelete={() => {
-                setDeleting(options.post);
-                setAsking(true);
+            <RepostItems
+              post={options.post}
+              onChooseDay={() => {
+                setChoosing(options);
+                setIsChoosing(true);
               }}
             />
           )
         }
       </SharedMenu>
-      <Confirm
-        open={asking}
-        onOpenChange={setAsking}
-        title={deleting?.kind === "reply" ? "Delete this reply?" : "Delete this post?"}
-        body={
-          deleting?.kind === "reply"
-            ? "It goes from the conversation, with its likes."
-            : "People will see that you deleted something, on the day it went out."
-        }
-        confirm="Delete"
-        onConfirm={() => deleting && remove(deleting, () => toast("Deleted"))}
-      />
+      <SharedMenu handle={moreMenu} align="end" alignOffset={-8}>
+        {(options) => options && <MoreItems {...options} />}
+      </SharedMenu>
+      {choosing && (
+        <RepostDay
+          key={choosing.post.id}
+          {...choosing}
+          open={isChoosing}
+          onOpenChange={setIsChoosing}
+        />
+      )}
     </>
   );
 }
 
-function RepostItems({ post: opened }: { post: PlainPost }) {
-  const { mine, ...post } = usePending(opened);
+/** Schedules a repost and says when it goes out. */
+function useRepostOn() {
   const clock = useClock();
   const navigate = useNavigate();
-  const schedule = useRepost();
-  const takeBack = useUnrepost();
-  const day = (date: Date) => formatWeekday(date, clock);
-  const view = { label: "View", onClick: () => void navigate({ to: "/scheduled" }) };
-
-  if (mine.repost) {
-    const { live, dueAt } = mine.repost;
-    return (
-      <>
-        {!live && (
-          <>
-            <MenuItem
-              icon={<SmallCalendarIcon />}
-              detail={day(new Date(dueAt))}
-              onClick={view.onClick}
-            >
-              Repost goes out
-            </MenuItem>
-            <MenuSeparator />
-          </>
-        )}
-        <MenuItem
-          icon={<SmallCloseIcon />}
-          danger
-          onClick={() =>
-            takeBack({ ...post, mine }, () => toast(live ? "Repost deleted" : "Repost cancelled"))
-          }
-        >
-          {live ? "Delete your repost" : "Cancel it"}
-        </MenuItem>
-      </>
+  const repost = useRepost();
+  return (post: PlainPost, due: Date) =>
+    repost(post, due, () =>
+      toast(`Repost goes out ${formatWeekday(due, clock)}`, {
+        label: "View",
+        onClick: () => void navigate({ to: "/scheduled" }),
+      }),
     );
-  }
+}
+
+interface RepostItemsProps {
+  post: PlainPost;
+  onChooseDay: () => void;
+}
+
+function RepostItems({ post: opened, onChooseDay }: RepostItemsProps) {
+  const post = usePending(opened);
+  const { repost } = post.mine;
+  const clock = useClock();
+  const navigate = useNavigate();
+  const compose = useCompose();
+  const repostOn = useRepostOn();
+  const askToUnrepost = useAskToUnrepost();
   const due = defaultDue(clock.now);
   return (
-    <MenuItem
-      icon={<SmallRepostIcon />}
-      detail={day(due)}
-      onClick={() =>
-        schedule({ ...post, mine }, due, () => toast(`Repost goes out ${day(due)}`, view))
-      }
-    >
-      Repost
-    </MenuItem>
+    <>
+      {!repost && (
+        <>
+          <MenuItem
+            icon={<SmallRepostIcon />}
+            detail={formatWeekday(due, clock)}
+            onClick={() => repostOn(post, due)}
+          >
+            Repost
+          </MenuItem>
+          <MenuItem icon={<SmallCalendarIcon />} onClick={onChooseDay}>
+            Repost on another day
+          </MenuItem>
+        </>
+      )}
+      {repost && !repost.live && (
+        <MenuItem
+          icon={<SmallCalendarIcon />}
+          detail={formatWeekday(new Date(repost.dueAt), clock)}
+          onClick={() => void navigate({ to: "/scheduled" })}
+        >
+          Repost goes out
+        </MenuItem>
+      )}
+      <MenuItem icon={<QuoteIcon />} onClick={() => compose.open({ quote: post })}>
+        Quote
+      </MenuItem>
+      {repost && (
+        <>
+          <MenuSeparator />
+          <MenuItem icon={<SmallCloseIcon />} danger onClick={() => askToUnrepost(post)}>
+            {repost.live ? "Delete your repost" : "Cancel your repost"}
+          </MenuItem>
+        </>
+      )}
+    </>
   );
 }
 
-function MoreItems({ post: opened, canSave, onDelete }: MoreOptions & { onDelete: () => void }) {
+interface RepostDayProps extends RepostOptions {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+/** Another day for a repost, chosen as it is for a post. */
+function RepostDay({ post, button, ...menu }: RepostDayProps) {
+  const [day, setDay] = useState(() => defaultDue(new Date()));
+  const repostOn = useRepostOn();
+  return (
+    <DateMenu
+      {...menu}
+      value={day}
+      onChange={setDay}
+      onDone={(due) => repostOn(post, due)}
+      doneLabel="Repost"
+      anchor={button}
+      align="start"
+      below={{ side: 4, align: -8 }}
+      above={{ side: 4, align: -8 }}
+      // The post it belongs to is still above it, so it may lie over the button.
+      mayCover
+      returnTo={() => button.current}
+    />
+  );
+}
+
+function MoreItems({ post: opened, canSave, folds }: MoreOptions) {
   const post = usePending(opened);
   const { person: me } = useMe();
-  const { author } = post;
   const router = useRouter();
   const toggleSaved = useToggleSaved();
-  const mute = useMute();
-  const isMine = author.id === me?.id;
+  const isMine = post.author.id === me?.id;
+  const url = () => new URL(router.buildLocation(postLink(post)).href, location.origin).href;
 
   const copy = async () => {
-    const { href } = router.buildLocation(postLink(post));
     try {
-      await navigator.clipboard.writeText(new URL(href, location.origin).href);
+      await navigator.clipboard.writeText(url());
       toast("Link copied");
     } catch {
       toast("The link didn’t get copied", undefined, "note");
@@ -138,7 +202,16 @@ function MoreItems({ post: opened, canSave, onDelete }: MoreOptions & { onDelete
       <MenuItem icon={<LinkIcon />} onClick={() => void copy()}>
         Copy link
       </MenuItem>
-      {canSave && (
+      {"share" in navigator && (
+        <MenuItem
+          icon={<ShareIcon />}
+          // Closing what the device shows is not a failure.
+          onClick={() => void navigator.share({ url: url() }).catch(() => {})}
+        >
+          Share
+        </MenuItem>
+      )}
+      {canSave && me && (
         <MenuItem
           icon={<SmallSaveIcon filled={post.mine.saved} />}
           onClick={() => toggleSaved(post)}
@@ -147,26 +220,152 @@ function MoreItems({ post: opened, canSave, onDelete }: MoreOptions & { onDelete
         </MenuItem>
       )}
       {me && <MenuSeparator />}
-      {isMine && (
-        <MenuItem icon={<SmallTrashIcon />} danger onClick={onDelete}>
-          Delete
-        </MenuItem>
-      )}
-      {me && !isMine && (
-        <MenuItem
-          icon={<MuteIcon />}
-          onClick={() =>
-            mute(author, true, () =>
-              toast(`Muted ${author.name}`, {
-                label: "Undo",
-                onClick: () => mute(author, false),
-              }),
-            )
-          }
-        >
-          Mute @{author.handle}
-        </MenuItem>
-      )}
+      {me && (isMine ? <OwnItems post={post} /> : <OthersItems post={post} folds={folds} />)}
     </>
+  );
+}
+
+function OwnItems({ post }: { post: PlainPost }) {
+  const pin = usePin();
+  const setReplyPolicy = useReplyPolicy();
+  const askToDelete = useAskToDelete();
+  const { pinned } = post.mine;
+  return (
+    <>
+      {post.kind === "post" && (
+        <>
+          <MenuItem
+            icon={<PinIcon />}
+            onClick={() => pin(post, () => toast(pinned ? "Unpinned" : "Pinned to your profile"))}
+          >
+            {pinned ? "Unpin from your profile" : "Pin to your profile"}
+          </MenuItem>
+          <SubMenu
+            icon={<SmallReplyIcon />}
+            label="Who can reply"
+            detail={REPLY_POLICIES.find(({ value }) => value === post.replyPolicy)?.label ?? ""}
+          >
+            <MenuChoice
+              value={post.replyPolicy}
+              onChange={(replyPolicy) => setReplyPolicy(post, replyPolicy)}
+              options={REPLY_POLICIES}
+            />
+          </SubMenu>
+        </>
+      )}
+      <MuteConversation post={post} />
+      <MenuSeparator />
+      <MenuItem icon={<SmallTrashIcon />} danger onClick={() => askToDelete(post)}>
+        Delete
+      </MenuItem>
+    </>
+  );
+}
+
+function MuteConversation({ post }: { post: PlainPost }) {
+  const muteConversation = useMuteConversation();
+  const { muted } = post.mine;
+  return (
+    <MenuItem
+      icon={<BellOffIcon />}
+      onClick={() =>
+        muteConversation(post, () =>
+          toast(
+            muted
+              ? "You’ll hear about this conversation again"
+              : "You won’t hear about this conversation",
+          ),
+        )
+      }
+    >
+      {muted ? "Unmute conversation" : "Mute conversation"}
+    </MenuItem>
+  );
+}
+
+function OthersItems({ post, folds }: { post: PlainPost; folds: boolean }) {
+  const { author } = post;
+  // Fetched when the mouse came to the button. Until it is here, nobody is followed or muted.
+  const { data: profile } = useQuery(profileQuery(author.handle));
+  const hide = useHidePost();
+  const mute = useMute();
+  const block = useBlock();
+  const isMuted = profile?.relation?.muting ?? false;
+
+  /** Says what happened where the post was, or in a toast when it is still there. */
+  const say = (fold: Fold) =>
+    folds ? foldPost(post.id, fold) : toast(fold.words, { label: "Undo", onClick: fold.undo });
+
+  return (
+    <>
+      {folds && post.kind === "post" && (
+        <MenuItem
+          icon={<EyeOffIcon />}
+          onClick={() => {
+            hide(post, true);
+            say({ words: "You won’t see this post again", undo: () => hide(post, false) });
+          }}
+        >
+          Not interested
+        </MenuItem>
+      )}
+      <FollowItem author={author} profile={profile} />
+      <MenuItem
+        icon={<MuteIcon />}
+        onClick={() => {
+          mute(author, !isMuted);
+          if (isMuted) toast(`Unmuted ${author.name}`);
+          else say({ words: `Muted ${author.name}`, undo: () => mute(author, false) });
+        }}
+      >
+        {isMuted ? "Unmute" : "Mute"} @{author.handle}
+      </MenuItem>
+      <MuteConversation post={post} />
+      <MenuSeparator />
+      <MenuItem
+        icon={<SmallCloseIcon />}
+        danger
+        onClick={() =>
+          ask({
+            title: `Block ${author.name}?`,
+            body: "Neither of you will see the other’s posts, and you stop following each other. They can tell when they open your profile.",
+            confirm: "Block",
+            onConfirm: () => {
+              block(author, true);
+              say({ words: `Blocked ${author.name}`, undo: () => block(author, false) });
+            },
+          })
+        }
+      >
+        Block @{author.handle}
+      </MenuItem>
+    </>
+  );
+}
+
+function FollowItem({ author, profile }: { author: Person; profile: Profile | undefined }) {
+  if (!profile)
+    return (
+      <MenuItem icon={<FollowIcon />} disabled>
+        Follow @{author.handle}
+      </MenuItem>
+    );
+  return <KnownFollowItem profile={profile} />;
+}
+
+function KnownFollowItem({ profile }: { profile: Profile }) {
+  const person = usePendingPerson(profile);
+  const follow = useFollow();
+  const isFollowing = person.relation?.following;
+  return (
+    <MenuItem
+      icon={<FollowIcon />}
+      onClick={() => {
+        follow(person);
+        toast(`${isFollowing ? "No longer following" : "Following"} ${person.name}`);
+      }}
+    >
+      {isFollowing ? "Unfollow" : "Follow"} @{person.handle}
+    </MenuItem>
   );
 }

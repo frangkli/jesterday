@@ -13,9 +13,10 @@ const postOf = ({ fromLocation, toLocation }: Move) =>
     .map((location) => /^\/[^/]+\/post\/([^/]+)$/.exec(location?.pathname ?? "")?.[1])
     .find(Boolean);
 
-/** Opening a dialog or a photo changes the address, but it is still the same page. */
+/** Opening a dialog or a photo, or another order of the replies, is still the same page. */
 const isSamePage = ({ fromLocation, toLocation }: Move) =>
-  fromLocation !== undefined && pageKey(fromLocation) === pageKey(toLocation);
+  fromLocation !== undefined &&
+  (pageKey(fromLocation) === pageKey(toLocation) || fromLocation.pathname === toLocation.pathname);
 
 const cards = () => document.querySelectorAll<HTMLElement>("[data-post]");
 

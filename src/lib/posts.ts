@@ -18,12 +18,14 @@ import {
   markDeleted,
   markRepostDeleted,
   note,
+  type PostRow,
+  reopenRows,
   type ShownRow,
 } from "./cache.ts";
 import { usePendingChanges, useSend } from "./changes.ts";
 import { readMe, refreshMe } from "./me.ts";
 import { useIsClosing } from "./people.ts";
-import { savedQuery, scheduledQuery } from "./queries.ts";
+import { savedQuery, scheduledQuery, selectiveKeys } from "./queries.ts";
 
 type Mine = PlainPost["mine"];
 type Change =
@@ -34,7 +36,7 @@ type Change =
   | { kind: "pin" | "mute"; on: boolean }
   | { kind: "policy"; replyPolicy: ReplyPolicy }
   | { kind: "reply"; reply: PendingReply; replies: number }
-  | { kind: "delete" | "hide" };
+  | { kind: "delete" | "hide" | "show" };
 
 const keyOf = (postId: string) => ["post", postId] as const;
 
@@ -60,6 +62,7 @@ function withChange<Shown extends PlainPost>(post: Shown, change: Change): Shown
       return count({ replies: change.replies });
     case "delete":
     case "hide":
+    case "show":
       return post;
   }
 }
@@ -72,15 +75,18 @@ const withVote = ({ parts }: PlainPost, choice: number) =>
 export const usePending = <Shown extends PlainPost>(post: Shown): Shown =>
   usePendingChanges<Change>(keyOf(post.id)).reduce(withChange, post);
 
-/** The same for its row in a feed, which a deletion turns into a note, before the server has answered. */
-export function usePendingRow(row: ShownRow): ShownRow {
+/**
+ * The same for its row in a list, which a deletion turns into a note, before the server has answered.
+ * What someone hides or mutes only goes from a list that is selective.
+ */
+export function usePendingRow(row: ShownRow, isSelective: boolean): ShownRow {
   const post = row.kind === "post" ? row.post : undefined;
   const change = usePendingChanges<Change>(keyOf(post?.id ?? "")).findLast(
     ({ kind }) => kind === "delete" || kind === "hide",
   );
-  const isClosing = useIsClosing(post?.author.id ?? "");
+  const isClosing = useIsClosing(post?.author.id ?? "", isSelective);
   if (row.kind !== "post") return row;
-  if (isClosing || change?.kind === "hide") return closed(row);
+  if (isClosing || (change?.kind === "hide" && isSelective)) return closed(row);
   if (change?.kind === "delete") return row.repostedBy ? closed(row) : note(row);
   return row;
 }
@@ -240,24 +246,23 @@ export function useDeletePost() {
     );
 }
 
-/** "Not interested": closes it in your feeds. */
+/** "Not interested": closes it in your feeds, or brings it back. */
 export function useHidePost() {
   const send = useSend();
-  return (post: PlainPost, onDone?: () => void) =>
-    send((change, client) =>
+  return (post: PlainPost, on: boolean) =>
+    send((change, client) => {
+      const isIt = (row: PostRow) => row.post.id === post.id;
       change(
-        { kind: "hide" },
+        { kind: on ? "hide" : "show" },
         {
           mutationKey: keyOf(post.id),
-          mutationFn: () => api.posts.hide({ id: post.id, on: true }),
-          onSuccess: () => {
-            closeRows(client, (row) => row.post.id === post.id, orpc.feeds.list.key());
-            onDone?.();
-          },
-          meta: { failed: "The post is still in your feed." },
+          scope: { id: `hide ${post.id}` },
+          mutationFn: () => api.posts.hide({ id: post.id, on }),
+          onSuccess: () => (on ? closeRows(client, isIt, selectiveKeys) : reopenRows(client, isIt)),
+          meta: { failed: on ? "The post is still in your feed." : "The post is still hidden." },
         },
-      ),
-    );
+      );
+    });
 }
 
 export function usePin() {

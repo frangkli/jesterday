@@ -1,9 +1,11 @@
+import { AltCard } from "#/features/feed/alt-card.tsx";
 import { PostMenus } from "#/features/feed/post-menus.tsx";
 import { ListDialogs } from "#/features/lists/list-dialogs.tsx";
 import { HoverCardHost } from "#/features/people/hover-card.tsx";
 import { PersonMenus } from "#/features/people/person-menus.tsx";
 import { ProfileEditor } from "#/features/people/profile-editor.tsx";
 import { ProfilePhotoViewer } from "#/features/people/profile-photo-viewer.tsx";
+import { AskHost } from "#/ui/dialog.tsx";
 import { Toaster } from "#/ui/toaster.tsx";
 import { TooltipHost } from "#/ui/tooltip-host.tsx";
 
@@ -22,6 +24,8 @@ export default function Overlays() {
       <ProfilePhotoViewer />
       <ProfileEditor />
       <ListDialogs />
+      <AltCard />
+      <AskHost />
       <AccountMenu />
       <HoverCardHost />
       <TooltipHost />

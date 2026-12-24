@@ -1,12 +1,12 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { type QueryClient, useSuspenseQuery } from "@tanstack/react-query";
 
 import type { PersonCard, Relation, ReportReason } from "#/shared/contract.ts";
 
 import { api, orpc } from "./api.ts";
-import { changePerson, closeRows, type PostRow, reopenRows } from "./cache.ts";
+import { changePerson, closeRows, leaveOut, type PostRow, reopenRows } from "./cache.ts";
 import { usePendingChanges, useSend } from "./changes.ts";
 import { readMe } from "./me.ts";
-import { feedQuery, mutedWordsQuery } from "./queries.ts";
+import { feedQuery, mutedWordsQuery, selectiveKeys } from "./queries.ts";
 
 type Change = { on: boolean } & (
   | { kind: "follow"; followers: number }
@@ -36,9 +36,14 @@ export const usePendingPerson = <Shown extends PersonCard>(person: Shown): Shown
 export const isApart = ({ relation }: PersonCard) =>
   relation !== null && (relation.blocking || relation.blockedBy);
 
-/** True while someone is being muted or blocked, so their posts can close at once. */
-export const useIsClosing = (personId: string) =>
-  usePendingChanges<Change>(keyOf(personId)).some(({ kind, on }) => kind !== "follow" && on);
+/**
+ * True while someone is being blocked, or muted, so their posts can close at once. Muting only does
+ * that in lists that leave out muted people.
+ */
+export const useIsClosing = (personId: string, isSelective: boolean) =>
+  usePendingChanges<Change>(keyOf(personId)).some(
+    ({ kind, on }) => on && (kind === "block" || (kind === "mute" && isSelective)),
+  );
 
 /** Follows someone, or stops. Quick taps reach the server in order. */
 export function useFollow() {
@@ -75,6 +80,20 @@ const isBy =
   ({ post, repostedBy }: PostRow) =>
     post.author.id === personId || repostedBy?.id === personId;
 
+/** Closes someone's posts where they are on screen, or brings them back. */
+function putAway(client: QueryClient, personId: string, on: boolean, why: "mute" | "block") {
+  const [replies, pages] = [orpc.posts.replies.key(), orpc.posts.get.key()];
+  if (on) {
+    closeRows(client, isBy(personId), why === "mute" ? selectiveKeys : undefined);
+    leaveOut(client, personId, "missing", replies);
+    // A muted person's posts can still be opened.
+    if (why === "block") leaveOut(client, personId, "blocked", pages);
+    return;
+  }
+  reopenRows(client, isBy(personId));
+  for (const queryKey of [replies, pages]) void client.invalidateQueries({ queryKey });
+}
+
 /** Hides someone from your feeds and notifications. Nobody is told. */
 export function useMute() {
   const send = useSend();
@@ -88,8 +107,7 @@ export function useMute() {
           mutationFn: () => api.people.mute({ id: person.id, on }),
           onSuccess: (relation) => {
             changePerson(client, person.id, (cached) => ({ ...cached, relation }));
-            if (on) closeRows(client, isBy(person.id), orpc.feeds.list.key());
-            else reopenRows(client, isBy(person.id));
+            putAway(client, person.id, on, "mute");
             onDone?.();
           },
           meta: { failed: `${person.name} ${on ? "didn’t get" : "is still"} muted.` },
@@ -111,8 +129,7 @@ export function useBlock() {
           mutationFn: () => api.people.block({ id: person.id, on }),
           onSuccess: (relation) => {
             changePerson(client, person.id, (cached) => ({ ...cached, relation }));
-            if (on) closeRows(client, isBy(person.id));
-            else reopenRows(client, isBy(person.id));
+            putAway(client, person.id, on, "block");
             // Whatever of theirs is on other pages is gone, or back.
             void client.invalidateQueries({ queryKey: orpc.key(), type: "inactive" });
             void client.invalidateQueries({ queryKey: orpc.people.feed.key() });

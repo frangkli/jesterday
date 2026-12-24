@@ -18,10 +18,24 @@ type Send = <Variables, Answer>(
   options: MutationOptions<Answer, Error, Variables>,
 ) => void;
 
+/**
+ * Leads someone who is signed out to the sign-in page, and from there back here or to `next`. False
+ * when they are signed in.
+ */
+export function useSignInFirst() {
+  const client = useQueryClient();
+  const router = useRouter();
+  return (next = router.latestLocation.href) => {
+    if (readMe(client)?.person) return false;
+    void router.navigate({ to: "/sign-in", search: { next } });
+    return true;
+  };
+}
+
 /** Sends a change, or leads to the sign-in page. Give changes to one thing the same `scope`. */
 export function useSend(): (change: (send: Send, client: QueryClient) => void) => void {
   const client = useQueryClient();
-  const router = useRouter();
+  const signInFirst = useSignInFirst();
   const send: Send = (variables, options) => {
     // Failures are reported in one place, in query-client.ts.
     client
@@ -31,8 +45,7 @@ export function useSend(): (change: (send: Send, client: QueryClient) => void) =
       .catch(() => {});
   };
   return (change) => {
-    if (readMe(client)?.person) change(send, client);
-    else void router.navigate({ to: "/sign-in", search: { next: router.latestLocation.href } });
+    if (!signInFirst()) change(send, client);
   };
 }
 

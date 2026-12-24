@@ -65,6 +65,8 @@ export function Row({ children, post, label, className }: RowProps) {
         rest.current = undefined;
       }}
       className={cn(
+        // How far a strip of photos may go beyond the text: as wide as the header, or as the phone.
+        "[--bleed-left:52px] max-tablet:[--bleed-left:68px] max-tablet:[--bleed-right:16px]",
         "row relative -mx-3 flex scroll-mt-16 scroll-mb-24 gap-3 rounded-xl px-3 pt-4 pb-2 max-tablet:mx-0 max-tablet:rounded-none max-tablet:px-4 max-tablet:pt-3.5",
         // The line starts where the text starts and stops where it stops.
         "after:absolute after:right-3 after:bottom-0 after:left-16 after:h-px after:bg-line max-tablet:after:right-4 max-tablet:after:left-17",
