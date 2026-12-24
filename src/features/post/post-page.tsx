@@ -9,7 +9,7 @@ import { PersonAvatar } from "#/features/people/person-link.tsx";
 import { isGone } from "#/lib/cache.ts";
 import { usePending } from "#/lib/posts.ts";
 import { postQuery, type ReplySort } from "#/lib/queries.ts";
-import type { Gone, PlainPost, Post } from "#/shared/contract.ts";
+import type { Gone, Post } from "#/shared/contract.ts";
 import { MissingPage } from "#/shell/page-error.tsx";
 import { TitleHeader } from "#/shell/page-header.tsx";
 import { START_HERE, STARTS_HERE } from "#/state/start.ts";
@@ -90,13 +90,7 @@ function EarlierPost({ post: cached }: { post: Post }) {
 }
 
 /** The post and its replies, for beside an open photo. */
-export function PostBesidePhoto({ post: opened }: { post: PlainPost }) {
-  const { data } = useSuspenseQuery(postQuery(opened.id));
-  if (isGone(data.post)) return null;
-  return <BesidePhoto post={data.post} />;
-}
-
-function BesidePhoto({ post: cached }: { post: Post }) {
+export function PostBesidePhoto({ post: cached }: { post: Post }) {
   const post = usePending(cached);
   const [sort, setSort] = useState<ReplySort>("relevant");
   return (

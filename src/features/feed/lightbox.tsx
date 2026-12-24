@@ -1,6 +1,6 @@
 import { createContext, type ReactNode, use, useState } from "react";
 
-import type { Media, PlainPost } from "#/shared/contract.ts";
+import type { Media, Post } from "#/shared/contract.ts";
 import { useLayer } from "#/state/layers.ts";
 
 export interface Box {
@@ -11,7 +11,7 @@ export interface Box {
 }
 
 interface Opening {
-  post: PlainPost;
+  post: Post;
   /** The id of the photo to start with. */
   photo: string;
   thumbnail?: HTMLElement;
@@ -48,7 +48,7 @@ export function useLightbox() {
 }
 
 /** Every photo of a post in order, whichever part it is in. Their addresses count from 1. */
-export const photosOf = ({ parts }: PlainPost) =>
+export const photosOf = ({ parts }: Post) =>
   parts.flatMap(({ media }) => media.filter(({ kind }) => kind === "image"));
 
 const boxOf = (element: Element): Box => {

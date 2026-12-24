@@ -72,7 +72,7 @@ export function PostAge({ post, at }: { post: PlainPost; at: string }) {
 }
 
 interface PartBodyProps {
-  post: PlainPost;
+  post: Post;
   part: Part;
   /** Beside an open photo it would be there twice. */
   hasMedia: boolean;

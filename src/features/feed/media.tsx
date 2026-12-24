@@ -4,7 +4,7 @@ import { type ReactNode, useRef, useState } from "react";
 
 import { cn } from "#/lib/cn.ts";
 import { scrollBehavior } from "#/lib/motion.ts";
-import type { Media, PlainPost } from "#/shared/contract.ts";
+import type { Media, Post } from "#/shared/contract.ts";
 import { Button } from "#/ui/button.tsx";
 import { ChevronLeftIcon, ChevronRightIcon } from "#/ui/icons.tsx";
 
@@ -21,7 +21,7 @@ interface MediaGridProps {
   /** Up to twenty photos, or one GIF, or one video. */
   media: Media[];
   /** The post they belong to, which is beside a photo when it is open. */
-  post: PlainPost;
+  post: Post;
   className?: string;
   /** Hides them until someone asks, because the writer said they may be upsetting. */
   isCovered?: boolean;
@@ -75,7 +75,7 @@ export function MediaGrid({ media, post, className, isCovered = false }: MediaGr
   );
 }
 
-function Item({ item, post }: { item: Media; post: PlainPost }) {
+function Item({ item, post }: { item: Media; post: Post }) {
   switch (item.kind) {
     case "image":
       return <Photo photo={item} post={post} />;
@@ -193,7 +193,7 @@ const StripButton = ({ label, isHidden, onClick, children }: StripButtonProps) =
   </button>
 );
 
-function Photo({ photo, post }: { photo: Media; post: PlainPost }) {
+function Photo({ photo, post }: { photo: Media; post: Post }) {
   const lightbox = useLightbox();
   return (
     <>

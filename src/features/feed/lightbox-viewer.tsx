@@ -19,12 +19,13 @@ import { cn } from "#/lib/cn.ts";
 import { photo as spring, settle } from "#/lib/motion.ts";
 import { usePending } from "#/lib/posts.ts";
 import { postQuery } from "#/lib/queries.ts";
-import type { Media, PlainPost } from "#/shared/contract.ts";
+import type { Media, Post } from "#/shared/contract.ts";
 import { Avatar } from "#/ui/avatar.tsx";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "#/ui/icons.tsx";
 
 import type { Box, Showing } from "./lightbox.tsx";
 import { LikeAction } from "./post-actions.tsx";
+import { GonePost } from "./post.tsx";
 import { postLink } from "./row.tsx";
 import { useCamera } from "./use-camera.ts";
 
@@ -107,8 +108,10 @@ interface StageProps {
 }
 
 function Stage({ showing, returnTo, onStep, onClose, onReturnFocus }: StageProps) {
-  const { photos, index, post, from } = showing;
+  const { photos, index, post: opened, from } = showing;
   const photo = photos[index];
+  // The page brought enough to start with. The rest follows, and so does what changes meanwhile.
+  const { data: { post } = { post: opened } } = useQuery(postQuery(opened.id));
   const isPresent = useIsPresent();
   const isStill = useReducedMotion();
   const room = useRoom();
@@ -174,7 +177,7 @@ function Stage({ showing, returnTo, onStep, onClose, onReturnFocus }: StageProps
         if (key === "-") camera.zoomBy(1 / 1.6);
       }}
     >
-      <Dialog.Title className="sr-only">{photo.alt || `Photo by ${post.author.name}`}</Dialog.Title>
+      <Dialog.Title className="sr-only">{photo.alt || `Photo by ${opened.author.name}`}</Dialog.Title>
       <m.div style={{ opacity: veil }} className="absolute inset-0">
         <m.div
           className="absolute inset-0 bg-page"
@@ -266,7 +269,7 @@ function Stage({ showing, returnTo, onStep, onClose, onReturnFocus }: StageProps
                 </p>
               )
             ) : (
-              <Caption post={post}>{photos.length > 1 && position}</Caption>
+              <Caption post={isGone(post) ? opened : post}>{photos.length > 1 && position}</Caption>
             )}
           </div>
         </m.div>
@@ -281,7 +284,7 @@ function Stage({ showing, returnTo, onStep, onClose, onReturnFocus }: StageProps
             className="absolute inset-y-0 right-0 overflow-y-auto overscroll-contain border-l border-line bg-page px-5 pb-8"
             style={{ width: PANEL }}
           >
-            <PostBesidePhoto post={post} />
+            {isGone(post) ? <GonePost {...post} /> : <PostBesidePhoto post={post} />}
           </m.aside>
         )}
       </m.div>
@@ -344,10 +347,8 @@ function Slide(props: SlideProps) {
 }
 
 /** Whose photo it is, where there is no room for the whole post. It leads back to it. */
-function Caption({ post: opened, children }: { post: PlainPost; children: ReactNode }) {
-  // From the cache, so a like given here shows here.
-  const { data } = useQuery(postQuery(opened.id));
-  const post = usePending(data && !isGone(data.post) ? data.post : opened);
+function Caption({ post: cached, children }: { post: Post; children: ReactNode }) {
+  const post = usePending(cached);
   const { author, parts } = post;
   return (
     <div className="absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+12px)] mx-auto flex h-11 max-w-150 items-center justify-between gap-6 px-4 text-14">
