@@ -1,0 +1,90 @@
+import { orpc } from "./api.ts";
+
+/** What pages ask the server for. A route's loader and its components use the same one. */
+
+/** For every list that comes in pages. */
+export const pages = {
+  initialPageParam: undefined as string | undefined,
+  getNextPageParam: ({ next }: { next: string | null }) => next ?? undefined,
+};
+
+/**
+ * `for-you`, `following`, or `list:` and an id. Never fetched again by itself, because that would
+ * move what someone is reading. New posts wait behind a button, see `useNewPosts`.
+ */
+export const feedQuery = (name: string) =>
+  orpc.feeds.list.infiniteOptions({
+    ...pages,
+    input: (cursor: string | undefined) => ({ name, cursor }),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
+export const postQuery = (id: string) => orpc.posts.get.queryOptions({ input: { id } });
+
+export type ReplySort = "relevant" | "recent" | "likes";
+export const repliesQuery = (id: string, sort: ReplySort) =>
+  orpc.posts.replies.infiniteOptions({
+    ...pages,
+    input: (cursor: string | undefined) => ({ id, sort, cursor }),
+  });
+
+export const quotesQuery = (id: string) =>
+  orpc.posts.quotes.infiniteOptions({
+    ...pages,
+    input: (cursor: string | undefined) => ({ id, cursor }),
+  });
+
+export const postPeopleQuery = (id: string, what: "likes" | "reposts") =>
+  orpc.posts.people.infiniteOptions({
+    ...pages,
+    input: (cursor: string | undefined) => ({ id, what, cursor }),
+  });
+
+export const savedQuery = orpc.posts.saved.infiniteOptions({
+  ...pages,
+  input: (cursor: string | undefined) => ({ cursor }),
+});
+
+export const scheduledQuery = orpc.scheduled.list.queryOptions();
+
+export const profileQuery = (handle: string) => orpc.people.get.queryOptions({ input: { handle } });
+
+export type ProfileTab = "posts" | "replies" | "reposts" | "media" | "likes";
+export const personFeedQuery = (handle: string, tab: ProfileTab) =>
+  orpc.people.feed.infiniteOptions({
+    ...pages,
+    input: (cursor: string | undefined) => ({ handle, tab, cursor }),
+  });
+
+export type Connection = "followers" | "following" | "known";
+export const connectionsQuery = (handle: string, what: Connection) =>
+  orpc.people.connections.infiniteOptions({
+    ...pages,
+    input: (cursor: string | undefined) => ({ handle, what, cursor }),
+  });
+
+/** Stays as it is while someone goes down the list, or people would vanish as they are followed. */
+export const suggestedQuery = orpc.people.suggested.queryOptions({ staleTime: 10 * 60_000 });
+
+export const searchPostsQuery = (q: string, sort: "top" | "latest" | "media") =>
+  orpc.search.posts.infiniteOptions({
+    ...pages,
+    input: (cursor: string | undefined) => ({ q, sort, cursor }),
+  });
+
+export const searchPeopleQuery = (q: string) =>
+  orpc.search.people.infiniteOptions({
+    ...pages,
+    input: (cursor: string | undefined) => ({ q, cursor }),
+  });
+
+export const trendsQuery = orpc.search.trends.queryOptions({ staleTime: 10 * 60_000 });
+
+export const notificationsQuery = (tab: "all" | "mentions") =>
+  orpc.notifications.list.infiniteOptions({
+    ...pages,
+    input: (cursor: string | undefined) => ({ tab, cursor }),
+  });
+
+export const listsQuery = orpc.lists.all.queryOptions({ input: {} });
+export const listQuery = (id: string) => orpc.lists.get.queryOptions({ input: { id } });

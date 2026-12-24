@@ -264,7 +264,7 @@ export function weightedLength(text: string): number {
 
 /** Server-side gate for a post's text. A post with media may be empty: check that separately. */
 export function isValidText(text: string): boolean {
-  if (text.length > MAX_TEXT_UNITS || /[\uFFFE\uFEFF\uFFFF]/.test(text) || !text.isWellFormed())
+  if (text.length > MAX_TEXT_UNITS || /[\0\uFFFE\uFEFF\uFFFF]/.test(text) || !text.isWellFormed())
     return false;
   const weight = weightedLength(text);
   return weight > 0 && weight <= MAX_WEIGHT;

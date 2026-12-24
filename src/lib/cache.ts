@@ -1,0 +1,138 @@
+import type { QueryClient } from "@tanstack/react-query";
+
+import type { FeedRow, Gone, PersonCard, PlainPost, Post } from "#/shared/contract.ts";
+
+/** What a change makes of one thing. Null takes it out of the list it is in. */
+type Change = (node: object) => object | null;
+
+/**
+ * Runs `change` on every object inside `value`, from the outside in. Whatever stays the same is
+ * still the same object, so only what changed is drawn again.
+ */
+export function walk(value: unknown, change: Change): unknown {
+  if (typeof value !== "object" || value === null) return value;
+  if (Array.isArray(value)) {
+    const items: unknown[] = value;
+    const next = items
+      .map((item) => walk(item, change))
+      .filter((item, index) => item !== null || items[index] === null);
+    return next.length === items.length && next.every((item, index) => item === items[index])
+      ? items
+      : next;
+  }
+  const next = change(value);
+  const children = Object.entries(next ?? {}).flatMap(([key, child]) => {
+    const changed = walk(child, change);
+    return changed === child ? [] : [[key, changed]];
+  });
+  return children.length === 0 ? next : { ...next, ...Object.fromEntries(children) };
+}
+
+/**
+ * Changes something everywhere it is cached, whichever page brought it: feeds, post pages, quotes,
+ * search, notifications. `under` limits it to queries whose key starts like that.
+ */
+export function changeCached(client: QueryClient, change: Change, under?: readonly unknown[]) {
+  for (const { queryKey, state } of client.getQueryCache().findAll({ queryKey: under })) {
+    const next = walk(state.data, change);
+    // It is not newer than it was, so it still gets fetched again when its time comes.
+    if (next !== state.data)
+      client.setQueryData(queryKey, next, { updatedAt: state.dataUpdatedAt });
+  }
+}
+
+export const isPost = (node: object): node is PlainPost => "parts" in node && "counts" in node;
+/** Not one that is only quoted. */
+const isWhole = (node: object): node is Post => isPost(node) && "quote" in node;
+/** Deleting puts this in the place of a post, also where the server would never send it. */
+export const isGone = (post: PlainPost | Gone): post is Gone => "gone" in post;
+const isCard = (node: object): node is PersonCard => "relation" in node && "followers" in node;
+
+export function changePost(
+  client: QueryClient,
+  id: string,
+  change: (post: PlainPost) => PlainPost,
+) {
+  changeCached(client, (node) => (isPost(node) && node.id === id ? change(node) : node));
+}
+
+/** A post that some page already brought, so its own page can open before the server answers. */
+export function findPost(client: QueryClient, id: string): Post | undefined {
+  let found: Post | undefined;
+  changeCached(client, (node) => {
+    if (isWhole(node) && node.id === id) found = node;
+    return node;
+  });
+  return found;
+}
+
+export function changePerson(
+  client: QueryClient,
+  id: string,
+  change: (person: PersonCard) => PersonCard,
+) {
+  changeCached(client, (node) => (isCard(node) && node.id === id ? change(node) : node));
+}
+
+/** A feed row that closed while the reader was there. The next fetch leaves it out. */
+export interface ClosedRow {
+  kind: "closed";
+  key: string;
+  /** For undoing it. A function, so changes to what is cached don't look inside. */
+  was: () => PostRow;
+}
+export type ShownRow = FeedRow | ClosedRow;
+export type PostRow = Extract<FeedRow, { kind: "post" }>;
+
+const isPostRow = (node: object): node is PostRow =>
+  "kind" in node && node.kind === "post" && "repostedBy" in node;
+
+export const closed = (row: PostRow): ClosedRow => ({
+  kind: "closed",
+  key: row.key,
+  was: () => row,
+});
+
+/** Closes every post row in these queries that matches, in place, so nothing else jumps. */
+export function closeRows(
+  client: QueryClient,
+  matches: (row: PostRow) => boolean,
+  under?: readonly unknown[],
+) {
+  changeCached(client, (node) => (isPostRow(node) && matches(node) ? closed(node) : node), under);
+}
+
+const isClosedRow = (node: object): node is ClosedRow => "kind" in node && node.kind === "closed";
+
+/** Opens them again. */
+export function reopenRows(client: QueryClient, matches: (row: PostRow) => boolean) {
+  changeCached(client, (node) => (isClosedRow(node) && matches(node.was()) ? node.was() : node));
+}
+
+export const note = ({ key, post, repostedBy }: PostRow): FeedRow => ({
+  kind: "deleted",
+  key,
+  author: repostedBy ?? post.author,
+  what: repostedBy ? "repost" : "post",
+  count: 1,
+  dueAt: (repostedBy && post.mine.repost?.dueAt) ?? post.dueAt,
+  wasLive: true,
+});
+
+/** Turns a deleted post into the note that takes its place, wherever it is on screen. */
+export function markDeleted(client: QueryClient, id: string) {
+  const gone: Gone = { id, gone: "deleted" };
+  changeCached(client, (node) => {
+    if (isPostRow(node) && node.post.id === id)
+      // Its reposts go along with it, without a note of their own.
+      return node.repostedBy ? closed(node) : note(node);
+    return isPost(node) && node.id === id ? gone : node;
+  });
+}
+
+/** The same for a repost of yours. Other people's have ids that nobody else gets to know. */
+export function markRepostDeleted(client: QueryClient, postId: string, myId: string) {
+  changeCached(client, (node) =>
+    isPostRow(node) && node.post.id === postId && node.repostedBy?.id === myId ? note(node) : node,
+  );
+}

@@ -1,0 +1,138 @@
+import { readdir, readFile } from "node:fs/promises";
+
+import { sql } from "kysely";
+import { afterAll, beforeAll, expect, test } from "vite-plus/test";
+
+import type { Media } from "#/shared/contract.ts";
+import { newId } from "#/shared/id.ts";
+
+import { createWorld, type World } from "../../../test/world.ts";
+import { realType, typeOf } from "./file.ts";
+import { allowedBytes, receive } from "./folder.ts";
+import { storage } from "./storage.ts";
+import { removeUnusedUploads } from "./upload.ts";
+
+const photo = new Uint8Array(await readFile("sample/photos/birds.webp"));
+let world: World;
+let ann: string;
+beforeAll(async () => {
+  world = await createWorld();
+  ann = await world.person("ann");
+});
+afterAll(() => world.end());
+
+const start = (more: { kind?: Media["kind"]; type?: string; bytes?: number; seconds?: number }) =>
+  world.as(ann).media.start({
+    kind: "image",
+    type: "image/webp",
+    bytes: photo.length,
+    width: 9,
+    height: 6,
+    ...more,
+  });
+const keyOf = (address: string) => address.split("/").at(-1)!.split("?")[0]!;
+/** What the upload route does. */
+async function send(address: string, body: Uint8Array) {
+  const key = keyOf(address);
+  const bytes = allowedBytes(key, new URL(address, "http://here"));
+  if (bytes === null) throw new Error("refused");
+  async function* pieces() {
+    for (let at = 0; at < body.length; at += 7) yield body.subarray(at, at + 7);
+  }
+  await receive(key, { type: typeOf(key)!, bytes }, pieces());
+}
+const read = (url: string, range?: string) => {
+  const key = keyOf(url);
+  const headers = new Headers(range ? { range } : {});
+  return storage().serve(key, typeOf(key)!, new Request("http://here", { headers }));
+};
+
+test("an upload arrives whole, and a player can ask for a part of it", async () => {
+  const { media, put } = await start({});
+  expect(await storage().has(keyOf(media.url))).toBe(false);
+  expect((await read(media.url)).status).toBe(404);
+  await send(put, photo);
+
+  const whole = await read(media.url);
+  expect(whole.status).toBe(200);
+  expect(whole.headers.get("content-type")).toBe("image/webp");
+  expect(new Uint8Array(await whole.arrayBuffer())).toEqual(photo);
+
+  const cases: [range: string, status: number, answer: string, bytes: Uint8Array][] = [
+    ["bytes=0-1", 206, `bytes 0-1/${photo.length}`, photo.subarray(0, 2)],
+    ["bytes=100-", 206, `bytes 100-${photo.length - 1}/${photo.length}`, photo.subarray(100)],
+    [
+      "bytes=-5",
+      206,
+      `bytes ${photo.length - 5}-${photo.length - 1}/${photo.length}`,
+      photo.subarray(-5),
+    ],
+    [`bytes=${photo.length}-`, 416, `bytes */${photo.length}`, new Uint8Array()],
+  ];
+  for (const [range, status, answer, bytes] of cases) {
+    const part = await read(media.url, range);
+    expect([range, part.status, part.headers.get("content-range")]).toEqual([
+      range,
+      status,
+      answer,
+    ]);
+    expect(new Uint8Array(await part.arrayBuffer())).toEqual(bytes);
+  }
+});
+
+test("what was not announced is refused, and leaves nothing behind", async () => {
+  const files = () => readdir(process.env.MEDIA_DIR!);
+  const before = await files();
+  const { put } = await start({});
+  await expect(send(put, new Uint8Array([...photo, 0]))).rejects.toThrow("bigger");
+  await expect(send(put, photo.subarray(0, 50))).rejects.toThrow("smaller");
+  await expect(send(put, new TextEncoder().encode("<script>alert(1)</script>"))).rejects.toThrow(
+    "type",
+  );
+  await expect(send(put.replace("bytes=", "bytes=9"), photo)).rejects.toThrow("refused");
+  const other = await start({});
+  await expect(send(put.replace(keyOf(put), keyOf(other.put)), photo)).rejects.toThrow("refused");
+  expect(await files()).toEqual(before);
+});
+
+test("kinds, sizes and the number of uploads have limits", async () => {
+  await expect(start({ kind: "video", type: "image/webp" })).rejects.toThrow("can’t be posted");
+  await expect(start({ bytes: 26 * 1024 * 1024 })).rejects.toThrow("25 MB");
+  await expect(start({ kind: "video", type: "video/mp4", seconds: 200 })).rejects.toThrow(
+    "140 seconds",
+  );
+  const bob = await world.person("bob");
+  await sql`
+    INSERT INTO media (id, owner_id, kind, type, key, bytes, width, height)
+    SELECT n, ${bob}, 'image', 'image/webp', n, 1, 1, 1 FROM generate_series(1, 300) AS n`.execute(
+    world.db,
+  );
+  await expect(
+    world.as(bob).media.start({ kind: "image", type: "image/webp", bytes: 9, width: 9, height: 6 }),
+  ).rejects.toThrow("in an hour");
+});
+
+test("uploads nobody used for a day are cleaned up, but not those in a draft", async () => {
+  const [left, drafted, fresh] = [await start({}), await start({}), await start({})];
+  for (const { put } of [left, drafted, fresh]) await send(put, photo);
+  await sql`UPDATE media SET created_at = now() - interval '25 hours' WHERE id = ANY(${[left.media.id, drafted.media.id]})`.execute(
+    world.db,
+  );
+  const body = { parts: [{ text: "", media: [drafted.media], poll: null }] };
+  await world.db
+    .insertInto("drafts")
+    .values({ id: newId(), userId: ann, body: JSON.stringify(body) })
+    .execute();
+  await removeUnusedUploads(world.db);
+  const kept = [left, drafted, fresh].map(({ media }) => storage().has(keyOf(media.url)));
+  expect(await Promise.all(kept)).toEqual([false, true, true]);
+});
+
+test("the first bytes say what a file is", () => {
+  const bytes = (text: string) => Uint8Array.from(text, (letter) => letter.charCodeAt(0));
+  expect(realType(bytes("\u00FF\u00D8\u00FF\u00E0..............."))).toBe("image/jpeg");
+  expect(realType(bytes("\0\0\0\u0020ftypisom........"))).toBe("video/mp4");
+  expect(realType(bytes("\0\0\0\u0020ftypavif........"))).toBe("image/avif");
+  expect(realType(bytes("\0\0\0\u0020ftypheic........"))).toBeNull();
+  expect(realType(bytes("<svg xmlns='http://www"))).toBeNull();
+});

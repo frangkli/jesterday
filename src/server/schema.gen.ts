@@ -159,6 +159,7 @@ export interface Posts {
   views: ColumnType<number, number | undefined, number>;
   search: string | null;
   hasMedia: ColumnType<boolean, boolean | undefined, boolean>;
+  hot: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
 }
 
 export interface Reports {

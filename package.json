@@ -3,11 +3,14 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#/*": "./src/*"
+  },
   "scripts": {
     "dev": "vp run db && vp dev --host",
     "check": "vp check && tsrs",
-    "db": "docker compose up -d --wait && node --env-file=.env.development scripts/migrate.ts && node --env-file=.env.development scripts/seed.ts",
-    "db:types": "node --env-file=.env.development scripts/types.ts",
+    "db": "docker compose up -d --wait && node --env-file=.env.development --env-file-if-exists=.env.development.local scripts/migrate.ts && node --env-file=.env.development --env-file-if-exists=.env.development.local scripts/seed.ts",
+    "db:types": "node --env-file=.env.development --env-file-if-exists=.env.development.local scripts/types.ts",
     "build": "vp build",
     "start": "node .output/server/index.mjs",
     "test:e2e": "vp build && playwright test"
@@ -26,6 +29,7 @@
     "@tanstack/react-router-ssr-query": "1.167.4",
     "@tanstack/react-start": "1.170.3",
     "aws4fetch": "1.0.20",
+    "htmlparser2": "12.0.0",
     "kysely": "0.29.10",
     "mediabunny": "1.66.8",
     "motion": "15.0.3",

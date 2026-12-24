@@ -1,0 +1,67 @@
+import type { ErrorComponentProps, NotFoundRouteProps } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
+
+import { FeedSkeleton } from "#/features/feed/feed.tsx";
+import type { Missing } from "#/lib/load.ts";
+import { Empty } from "#/ui/empty.tsx";
+
+import { TitleHeader } from "./page-header.tsx";
+
+const WHY = {
+  missing: {
+    title: "This page doesn’t exist",
+    words: "It may have been deleted, or the link may have a mistake in it.",
+  },
+  deleted: {
+    title: "This post was deleted",
+    words: "All that’s left is a note in the feed, on the day it was due.",
+  },
+  blocked: {
+    title: "You can’t see this post",
+    words: "You blocked its author, or they blocked you.",
+  },
+} as const satisfies Record<Missing, { title: string; words: string }>;
+
+export function MissingPage({ why }: { why: Missing }) {
+  const { title, words } = WHY[why];
+  return (
+    <>
+      <TitleHeader title={why === "missing" ? "Not found" : "Post"} back />
+      <Empty title={title}>{words}</Empty>
+    </>
+  );
+}
+
+/** For an address that leads nowhere, and for what the reader may not see. */
+export const NotFoundPage = ({ data }: NotFoundRouteProps) => (
+  <MissingPage why={data === "deleted" || data === "blocked" ? data : "missing"} />
+);
+
+export function ErrorPage({ reset }: ErrorComponentProps) {
+  const router = useRouter();
+  return (
+    <>
+      <TitleHeader title="Something went wrong" back />
+      <Empty
+        title="This page didn’t load"
+        action={{
+          label: "Try again",
+          onClick: () => {
+            reset();
+            void router.invalidate();
+          },
+        }}
+      >
+        Check your connection. Anything you’ve scheduled is safe and will still go out.
+      </Empty>
+    </>
+  );
+}
+
+/** While a page is on its way and it takes long enough to notice. */
+export const PendingPage = () => (
+  <>
+    <TitleHeader title={<span className="skeleton block h-2.5 w-24 rounded-full" />} />
+    <FeedSkeleton />
+  </>
+);

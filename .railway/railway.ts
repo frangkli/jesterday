@@ -22,7 +22,8 @@ export default defineRailway(() => {
       DATABASE_URL: db.env.DATABASE_URL, // Private network.
       RAILPACK_PRUNE_DEPS: "1",
       CLERK_SECRET_KEY: preserve(),
-      VITE_CLERK_PUBLISHABLE_KEY: preserve(),
+      CLERK_PUBLISHABLE_KEY: preserve(),
+      CLERK_JWT_KEY: preserve(),
     },
   });
 

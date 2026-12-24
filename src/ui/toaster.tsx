@@ -1,0 +1,48 @@
+import { Toast } from "@base-ui/react/toast";
+
+import { cn } from "#/lib/cn.ts";
+
+import { CheckIcon } from "./icons.tsx";
+import { manager } from "./toast.ts";
+
+export function Toaster() {
+  return (
+    <Toast.Provider limit={1} toastManager={manager}>
+      <Toast.Portal>
+        {/* Centred on the feed, not on the window. */}
+        <Toast.Viewport className="page-grid pointer-events-none fixed inset-x-0 bottom-[max(24px,env(safe-area-inset-bottom))] z-50 h-12 max-tablet:bottom-[calc(88px+env(safe-area-inset-bottom))]">
+          <div className="relative flex justify-center tablet:col-start-2">
+            <Toasts />
+          </div>
+        </Toast.Viewport>
+      </Toast.Portal>
+    </Toast.Provider>
+  );
+}
+
+function Toasts() {
+  const { toasts } = Toast.useToastManager();
+  return toasts.map((shown) => (
+    <Toast.Root
+      key={shown.id}
+      toast={shown}
+      // Page shortcuts stop for dialogs, but a line about what just happened is not one.
+      data-toast
+      swipeDirection={["down", "left", "right"]}
+      className={cn(
+        "pointer-events-auto absolute bottom-0 flex h-12 w-max max-w-[calc(100vw-24px)] items-center gap-2.5 rounded-[14px] bg-floating pl-4 shadow-floating outline-none select-none",
+        "translate-x-(--toast-swipe-movement-x) translate-y-(--toast-swipe-movement-y)",
+        "transition-[translate,opacity,scale] duration-360 ease-out data-swiping:duration-0",
+        "data-starting-style:translate-y-4 data-starting-style:scale-95 data-starting-style:opacity-0",
+        "data-ending-style:translate-y-2 data-ending-style:scale-97 data-ending-style:opacity-0 data-ending-style:duration-180",
+        shown.actionProps ? "pr-1.5" : "pr-4",
+      )}
+    >
+      {shown.type === "done" && <CheckIcon className="shrink-0 text-ink" />}
+      <Toast.Title className="truncate text-14 text-ink" />
+      {shown.actionProps && (
+        <Toast.Action className="press hit ml-1.5 h-9 shrink-0 rounded-lg px-3 text-14 font-medium text-ink hover:bg-fill" />
+      )}
+    </Toast.Root>
+  ));
+}

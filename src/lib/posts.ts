@@ -1,0 +1,432 @@
+import {
+  type InfiniteData,
+  type QueryClient,
+  useMutationState,
+  useQueryClient,
+} from "@tanstack/react-query";
+
+import type { Counts, PlainPost, Post, ReplyPolicy, ReportReason } from "#/shared/contract.ts";
+import { newId } from "#/shared/id.ts";
+
+import { api, orpc } from "./api.ts";
+import {
+  changeCached,
+  changePost,
+  closed,
+  closeRows,
+  isPost,
+  markDeleted,
+  markRepostDeleted,
+  note,
+  type ShownRow,
+} from "./cache.ts";
+import { usePendingChanges, useSend } from "./changes.ts";
+import { readMe, refreshMe } from "./me.ts";
+import { useIsClosing } from "./people.ts";
+import { savedQuery, scheduledQuery } from "./queries.ts";
+
+type Mine = PlainPost["mine"];
+type Change =
+  | { kind: "like"; on: boolean; likes: number }
+  | { kind: "save"; on: boolean; saves: number }
+  | { kind: "vote"; choice: number }
+  | { kind: "repost"; repost: Mine["repost"] }
+  | { kind: "pin" | "mute"; on: boolean }
+  | { kind: "policy"; replyPolicy: ReplyPolicy }
+  | { kind: "reply"; reply: PendingReply; replies: number }
+  | { kind: "delete" | "hide" };
+
+const keyOf = (postId: string) => ["post", postId] as const;
+
+function withChange<Shown extends PlainPost>(post: Shown, change: Change): Shown {
+  const count = (counts: Partial<Counts>) => ({ ...post, counts: { ...post.counts, ...counts } });
+  const mine = (changed: Partial<Mine>) => ({ mine: { ...post.mine, ...changed } });
+  switch (change.kind) {
+    case "like":
+      return { ...count({ likes: change.likes }), ...mine({ liked: change.on }) };
+    case "save":
+      return { ...count({ saves: change.saves }), ...mine({ saved: change.on }) };
+    case "vote":
+      return { ...post, parts: withVote(post, change.choice) };
+    case "repost":
+      return { ...post, ...mine({ repost: change.repost }) };
+    case "pin":
+      return { ...post, ...mine({ pinned: change.on }) };
+    case "mute":
+      return { ...post, ...mine({ muted: change.on }) };
+    case "policy":
+      return { ...post, replyPolicy: change.replyPolicy };
+    case "reply":
+      return count({ replies: change.replies });
+    case "delete":
+    case "hide":
+      return post;
+  }
+}
+
+/** The results are the server's to tell, so until it answers only the choice shows. */
+const withVote = ({ parts }: PlainPost, choice: number) =>
+  parts.map((part) => (part.poll ? { ...part, poll: { ...part.poll, choice } } : part));
+
+/** The post as its reader should see it now, with what they just did to it. */
+export const usePending = <Shown extends PlainPost>(post: Shown): Shown =>
+  usePendingChanges<Change>(keyOf(post.id)).reduce(withChange, post);
+
+/** The same for its row in a feed, which a deletion turns into a note, before the server has answered. */
+export function usePendingRow(row: ShownRow): ShownRow {
+  const post = row.kind === "post" ? row.post : undefined;
+  const change = usePendingChanges<Change>(keyOf(post?.id ?? "")).findLast(
+    ({ kind }) => kind === "delete" || kind === "hide",
+  );
+  const isClosing = useIsClosing(post?.author.id ?? "");
+  if (row.kind !== "post") return row;
+  if (isClosing || change?.kind === "hide") return closed(row);
+  if (change?.kind === "delete") return row.repostedBy ? closed(row) : note(row);
+  return row;
+}
+
+export const useIsDeleting = (postId: string) =>
+  usePendingChanges<Change>(keyOf(postId)).some(({ kind }) => kind === "delete");
+
+/** Likes a post, or takes it back. Quick taps reach the server in order. */
+export function useLike() {
+  const send = useSend();
+  return (post: PlainPost) =>
+    send((change, client) => {
+      const on = !post.mine.liked;
+      change(
+        { kind: "like", on, likes: post.counts.likes + (on ? 1 : -1) },
+        {
+          mutationKey: keyOf(post.id),
+          scope: { id: `like ${post.id}` },
+          mutationFn: () => api.posts.like({ id: post.id, on }),
+          onSuccess: (counts) =>
+            changePost(client, post.id, (cached) => ({
+              ...cached,
+              counts,
+              mine: { ...cached.mine, liked: on },
+            })),
+          meta: { failed: on ? "Your like didn’t go through." : "The like is still there." },
+        },
+      );
+    });
+}
+
+export function useSave() {
+  const send = useSend();
+  return (post: PlainPost) =>
+    send((change, client) => {
+      const on = !post.mine.saved;
+      change(
+        { kind: "save", on, saves: post.counts.saves + (on ? 1 : -1) },
+        {
+          mutationKey: keyOf(post.id),
+          scope: { id: `save ${post.id}` },
+          mutationFn: () => api.posts.save({ id: post.id, on }),
+          onSuccess: (counts) => {
+            changePost(client, post.id, (cached) => ({
+              ...cached,
+              counts,
+              mine: { ...cached.mine, saved: on },
+            }));
+            // Its place in the list of saved posts is the server's to say.
+            void client.invalidateQueries({ queryKey: savedQuery.queryKey, refetchType: "none" });
+          },
+          meta: { failed: on ? "That didn’t get saved." : "It’s still in your saved posts." },
+        },
+      );
+    });
+}
+
+export function useVote() {
+  const send = useSend();
+  return (post: PlainPost, choice: number) =>
+    send((change, client) =>
+      change(
+        { kind: "vote", choice },
+        {
+          mutationKey: keyOf(post.id),
+          mutationFn: () => api.posts.vote({ id: post.id, choice }),
+          onSuccess: (poll) =>
+            changePost(client, post.id, (cached) => ({
+              ...cached,
+              parts: cached.parts.map((part) => (part.poll ? { ...part, poll } : part)),
+            })),
+          meta: { failed: "Your vote didn’t go through." },
+        },
+      ),
+    );
+}
+
+const refreshScheduled = (client: QueryClient) =>
+  Promise.all([refreshMe(client), client.invalidateQueries({ queryKey: scheduledQuery.queryKey })]);
+
+/** Schedules a repost. `onDone` runs once it is certain, for the words that say so. */
+export function useRepost() {
+  const send = useSend();
+  return (post: PlainPost, dueAt: Date, onDone?: () => void) =>
+    send((change, client) => {
+      const repost = { id: newId(), dueAt: dueAt.toISOString(), live: false };
+      change(
+        { kind: "repost", repost },
+        {
+          mutationKey: keyOf(post.id),
+          scope: { id: `repost ${post.id}` },
+          mutationFn: () =>
+            api.posts.repost({ postId: post.id, id: repost.id, dueAt: repost.dueAt }),
+          onSuccess: (item) => {
+            changePost(client, post.id, (cached) => ({
+              ...cached,
+              mine: { ...cached.mine, repost: { ...repost, id: item.id, dueAt: item.dueAt } },
+            }));
+            void refreshScheduled(client);
+            onDone?.();
+          },
+          meta: { failed: "The repost didn’t get scheduled." },
+        },
+      );
+    });
+}
+
+/** Takes back your repost, waiting or already out. */
+export function useUnrepost() {
+  const send = useSend();
+  return (post: PlainPost, onDone?: () => void) =>
+    send((change, client) => {
+      const { repost } = post.mine;
+      if (!repost) return;
+      const author = readMe(client)?.person;
+      change(
+        { kind: "repost", repost: null },
+        {
+          mutationKey: keyOf(post.id),
+          scope: { id: `repost ${post.id}` },
+          mutationFn: () => api.posts.unrepost({ postId: post.id }),
+          onSuccess: () => {
+            if (author) markRepostDeleted(client, post.id, author.id);
+            changePost(client, post.id, (cached) => ({
+              ...cached,
+              mine: { ...cached.mine, repost: null },
+            }));
+            void refreshScheduled(client);
+            onDone?.();
+          },
+          meta: { failed: "The repost is still there." },
+        },
+      );
+    });
+}
+
+/** Deletes a post of yours, or a reply. Where it was, a note takes its place. */
+export function useDeletePost() {
+  const send = useSend();
+  return (post: PlainPost, onDone?: () => void) =>
+    send((change, client) =>
+      change(
+        { kind: "delete" },
+        {
+          mutationKey: keyOf(post.id),
+          mutationFn: () => api.posts.remove({ id: post.id }),
+          onSuccess: () => {
+            markDeleted(client, post.id);
+            if (post.publishedAt === null) void refreshScheduled(client);
+            onDone?.();
+          },
+          meta: { failed: "The post is still there." },
+        },
+      ),
+    );
+}
+
+/** "Not interested": closes it in your feeds. */
+export function useHidePost() {
+  const send = useSend();
+  return (post: PlainPost, onDone?: () => void) =>
+    send((change, client) =>
+      change(
+        { kind: "hide" },
+        {
+          mutationKey: keyOf(post.id),
+          mutationFn: () => api.posts.hide({ id: post.id, on: true }),
+          onSuccess: () => {
+            closeRows(client, (row) => row.post.id === post.id, orpc.feeds.list.key());
+            onDone?.();
+          },
+          meta: { failed: "The post is still in your feed." },
+        },
+      ),
+    );
+}
+
+export function usePin() {
+  const send = useSend();
+  return (post: PlainPost, onDone?: () => void) =>
+    send((change, client) => {
+      const on = !post.mine.pinned;
+      change(
+        { kind: "pin", on },
+        {
+          mutationKey: keyOf(post.id),
+          mutationFn: () => api.posts.pin({ id: post.id, on }),
+          onSuccess: () => {
+            // There is one at most, so pinning this one lets go of the other.
+            changeCached(client, (node) => (isPost(node) ? withPin(node, post.id, on) : node));
+            void client.invalidateQueries({ queryKey: orpc.people.feed.key() });
+            onDone?.();
+          },
+          meta: { failed: on ? "The post didn’t get pinned." : "The post is still pinned." },
+        },
+      );
+    });
+}
+
+function withPin(post: PlainPost, id: string, on: boolean): PlainPost {
+  const pinned = on && post.id === id;
+  return post.mine.pinned === pinned ? post : { ...post, mine: { ...post.mine, pinned } };
+}
+
+/** Stops notifications about a conversation, or starts them again. */
+export function useMuteConversation() {
+  const send = useSend();
+  return (post: PlainPost, onDone?: () => void) =>
+    send((change, client) => {
+      const on = !post.mine.muted;
+      change(
+        { kind: "mute", on },
+        {
+          mutationKey: keyOf(post.id),
+          mutationFn: () => api.posts.mute({ id: post.id, on }),
+          onSuccess: () => {
+            changePost(client, post.id, (cached) => ({
+              ...cached,
+              mine: { ...cached.mine, muted: on },
+            }));
+            onDone?.();
+          },
+          meta: { failed: "That didn’t get saved." },
+        },
+      );
+    });
+}
+
+export function useReplyPolicy() {
+  const send = useSend();
+  return (post: PlainPost, replyPolicy: ReplyPolicy) =>
+    send((change, client) =>
+      change(
+        { kind: "policy", replyPolicy },
+        {
+          mutationKey: keyOf(post.id),
+          mutationFn: () => api.posts.policy({ id: post.id, replyPolicy }),
+          onSuccess: () => changePost(client, post.id, (cached) => ({ ...cached, replyPolicy })),
+          meta: { failed: "Who can reply didn’t change." },
+        },
+      ),
+    );
+}
+
+export function useReportPost() {
+  const send = useSend();
+  return (postId: string, reason: ReportReason, onDone: () => void) =>
+    send((change) =>
+      change(undefined, {
+        mutationFn: () => api.posts.report({ id: postId, reason }),
+        onSuccess: onDone,
+        meta: { failed: "The report didn’t go through." },
+      }),
+    );
+}
+
+/* Replies are the one thing that goes out at once. */
+
+export interface PendingReply {
+  id: string;
+  text: string;
+  media: { id: string; alt: string }[];
+}
+
+type Replies = InfiniteData<Awaited<ReturnType<typeof api.posts.replies>>>;
+
+const repliesOf = (postId: string) => orpc.posts.replies.key({ input: { id: postId } });
+
+/** Your own reply comes first, whatever the order, because you are looking for it. */
+function addReply(client: QueryClient, parentId: string, post: Post) {
+  client.setQueriesData<Replies>({ queryKey: repliesOf(parentId) }, (replies) => {
+    const [first, ...others] = replies?.pages ?? [];
+    if (!replies || !first) return replies;
+    if (replies.pages.some(({ items }) => items.some((item) => item.post.id === post.id)))
+      return replies;
+    const items = [{ post, below: [], more: 0 }, ...first.items];
+    return { ...replies, pages: [{ ...first, items }, ...others] };
+  });
+}
+
+/** `onError` gets the reply back, so nothing written is lost. */
+export function useReply() {
+  const send = useSend();
+  return (
+    post: PlainPost,
+    { text, media }: Pick<PendingReply, "text" | "media">,
+    onError: () => void,
+  ) =>
+    send((change, client) => {
+      const reply = { id: newId(), text, media };
+      const replies = post.counts.replies + 1;
+      change(
+        { kind: "reply", reply, replies },
+        {
+          mutationKey: keyOf(post.id),
+          scope: { id: `reply ${post.id}` },
+          mutationFn: () => api.posts.reply({ postId: post.id, ...reply }),
+          onSuccess: (saved) => {
+            addReply(client, post.id, saved);
+            // A live event may have counted it already.
+            changePost(client, post.id, ({ counts, ...cached }) => ({
+              ...cached,
+              counts: { ...counts, replies: Math.max(counts.replies, replies) },
+            }));
+          },
+          onError,
+          meta: { failed: "Your reply didn’t go out." },
+        },
+      );
+    });
+}
+
+/** Replies of yours on their way to the server, as posts, newest first. */
+export function usePendingReplies(post: PlainPost): Post[] {
+  const client = useQueryClient();
+  const sent = useMutationState({
+    filters: { mutationKey: keyOf(post.id), status: "pending" },
+    select: ({ state }) => ({
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The key picks our own type.
+      change: state.variables as Change,
+      at: state.submittedAt,
+    }),
+  });
+  const author = readMe(client)?.person;
+  if (!author) return [];
+  return sent.toReversed().flatMap(({ change, at }) => {
+    if (change.kind !== "reply") return [];
+    const now = new Date(at).toISOString();
+    return [
+      {
+        id: change.reply.id,
+        author,
+        kind: "reply",
+        parts: [{ text: change.reply.text, media: [], poll: null, link: null }],
+        writtenAt: now,
+        dueAt: now,
+        publishedAt: now,
+        replyTo: { id: post.id, rootId: post.replyTo?.rootId ?? post.id, author: post.author },
+        replyPolicy: post.replyPolicy,
+        canReply: true,
+        sensitive: false,
+        tagged: [],
+        counts: { replies: 0, reposts: 0, quotes: 0, likes: 0, saves: 0, views: 0 },
+        mine: { liked: false, saved: false, repost: null, pinned: false, muted: false },
+        quote: null,
+      },
+    ];
+  });
+}
