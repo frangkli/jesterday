@@ -1,5 +1,5 @@
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 
 import { watchLive } from "#/shared/client.ts";
 import type { LiveEvent } from "#/shared/contract.ts";
@@ -104,8 +104,9 @@ function takeIn(client: QueryClient, event: LiveEvent, askFresh: () => void) {
 }
 
 /** Keeps everything on the page current. Mount once, for someone who is signed in. */
-export function useLiveUpdates() {
+export function useLiveUpdates(onPublished?: (event: LiveEvent) => void) {
   const client = useQueryClient();
+  const tell = useEffectEvent((event: LiveEvent) => onPublished?.(event));
   useEffect(() => {
     const fresh = throttle(
       () => void client.invalidateQueries({ queryKey: orpc.feeds.fresh.key() }),
@@ -122,6 +123,7 @@ export function useLiveUpdates() {
           // The page was written a moment ago, so its first connection has nothing to catch up on.
           if (event.kind === "resync" && performance.now() < NEW_PAGE_MS) return;
           takeIn(client, event, fresh.start);
+          if (event.kind === "published") tell(event);
         },
         connection.signal,
       );

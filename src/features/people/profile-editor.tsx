@@ -97,7 +97,7 @@ function Editor({ handle, onDone }: { handle: string; onDone: () => void }) {
   const shownAvatar = avatar === undefined ? before.avatar : (avatar?.url ?? null);
   const shownBanner = banner === undefined ? before.banner : (banner?.url ?? null);
   return (
-    <div className="relative flex min-h-0 grow flex-col overflow-hidden">
+    <div className="relative flex min-h-0 grow flex-col overflow-hidden tablet:rounded-b-2xl">
       <m.form
         onSubmit={submit}
         inert={cropping !== null}

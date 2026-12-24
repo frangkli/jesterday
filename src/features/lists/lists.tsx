@@ -1,11 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { useRef } from "react";
 
-import { useListChanges, useLists } from "#/lib/lists.ts";
+import { Pages } from "#/features/feed/feed.tsx";
+import { useJoinedLists, useListChanges, useLists } from "#/lib/lists.ts";
 import { useMe } from "#/lib/me.ts";
 import { plural } from "#/lib/plural.ts";
 import type { List } from "#/shared/contract.ts";
 import { TitleHeader } from "#/shell/page-header.tsx";
+import { ask } from "#/ui/ask.ts";
 import { Button, IconButton } from "#/ui/button.tsx";
 import { Empty } from "#/ui/empty.tsx";
 import { Gliding, useSorting } from "#/ui/gliding.tsx";
@@ -67,7 +69,60 @@ export function Lists() {
           Pinned lists are beside your home feed, in this order.
         </p>
       )}
+      <Pages name="joined" failed="The other lists didn’t load" skeleton={null}>
+        <Joined />
+      </Pages>
     </>
+  );
+}
+
+/** Where others put you. Nobody asks first, so there is a way out. */
+function Joined() {
+  const lists = useJoinedLists();
+  const { person: me } = useMe();
+  const { setMember } = useListChanges();
+  const box = useRef<HTMLUListElement>(null);
+  if (lists.length === 0 || !me) return null;
+  return (
+    <section className="pt-[30px]">
+      <h2 className="mb-1 text-14 font-strong max-tablet:px-4">Lists you’re in</h2>
+      <Gliding box={box}>
+        <ul ref={box} className="max-tablet:px-2">
+          {lists.map((list) => (
+            <li
+              key={list.id}
+              data-key={list.id}
+              className="-mx-2 flex items-center gap-2 rounded-lg pr-2 hover:bg-fill max-tablet:mx-0"
+            >
+              <Link
+                to="/lists/$listId"
+                params={{ listId: list.id }}
+                className="min-w-0 grow rounded-lg px-2 py-2"
+              >
+                <span dir="auto" className="block truncate text-15 font-medium">
+                  {list.name}
+                </span>
+                <span className="block truncate text-14 text-ink-2">By {list.owner.name}</span>
+              </Link>
+              <Button
+                size={32}
+                aria-label={`Leave ${list.name}`}
+                onClick={() =>
+                  ask({
+                    title: `Leave “${list.name}”?`,
+                    body: `${list.owner.name} can add you again.`,
+                    confirm: "Leave",
+                    onConfirm: () => setMember(list, me, false),
+                  })
+                }
+              >
+                Leave
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </Gliding>
+    </section>
   );
 }
 

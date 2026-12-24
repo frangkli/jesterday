@@ -106,6 +106,8 @@ export const listsQuery = orpc.lists.all.queryOptions({ input: {} });
 /** Your lists, each with whether this person is in it. */
 export const listsWithQuery = (personId: string) =>
   orpc.lists.all.queryOptions({ input: { personId } });
+/** Those that other people put you in. */
+export const joinedListsQuery = orpc.lists.joined.queryOptions();
 export const listQuery = (id: string) => orpc.lists.get.queryOptions({ input: { id } });
 export const listPeopleQuery = (id: string, what: "members" | "followers") =>
   orpc.lists.people.infiniteOptions({

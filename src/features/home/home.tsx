@@ -1,11 +1,11 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Suspense } from "react";
 
 import { InlineComposer } from "#/features/composer/inline-composer.tsx";
 import { Feed } from "#/features/feed/feed.tsx";
 import { NewPosts, useRefreshFeed } from "#/features/feed/new-posts.tsx";
-import { feedQuery, listsQuery } from "#/lib/queries.ts";
+import { useLists } from "#/lib/lists.ts";
+import { feedQuery } from "#/lib/queries.ts";
 import { PageHeader } from "#/shell/page-header.tsx";
 import { Empty } from "#/ui/empty.tsx";
 import { Mark } from "#/ui/logo.tsx";
@@ -43,7 +43,7 @@ export function Home({ feed }: { feed: string }) {
 
 /** Both feeds, then the lists you pinned. */
 function FeedTabs({ feed }: { feed: string }) {
-  const { data: lists } = useSuspenseQuery(listsQuery);
+  const lists = useLists();
   const refresh = useRefreshFeed();
   const pinned = lists.filter(({ mine }) => mine.pinned);
   const tab = (value: string, label: string) => ({

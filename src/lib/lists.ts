@@ -4,7 +4,8 @@ import type { List } from "#/shared/contract.ts";
 
 import { api, orpc } from "./api.ts";
 import { usePendingChanges, useSend } from "./changes.ts";
-import { feedQuery, listQuery, listsQuery, listsWithQuery } from "./queries.ts";
+import { useMe } from "./me.ts";
+import { feedQuery, joinedListsQuery, listQuery, listsQuery, listsWithQuery } from "./queries.ts";
 
 export type ListFields = Pick<List, "name" | "description" | "private">;
 
@@ -58,6 +59,18 @@ function withChange(lists: List[], change: Change, personId?: string): List[] {
   }
 }
 
+/** Those that other people put you in, without the ones you are just leaving. */
+export function useJoinedLists() {
+  const { data } = useSuspenseQuery(joinedListsQuery);
+  const { person: me } = useMe();
+  const leaving = new Set(
+    usePendingChanges<Change>(KEY).flatMap((change) =>
+      change.kind === "member" && change.personId === me?.id && !change.on ? change.id : [],
+    ),
+  );
+  return data.filter(({ id }) => !leaving.has(id));
+}
+
 const usePendingLists = (lists: List[], personId?: string) =>
   usePendingChanges<Change>(KEY).reduce(
     (shown, change) => withChange(shown, change, personId),
@@ -82,6 +95,7 @@ const refresh = (client: QueryClient) =>
   Promise.all([
     client.invalidateQueries({ queryKey: orpc.lists.all.key() }),
     client.invalidateQueries({ queryKey: orpc.lists.get.key() }),
+    client.invalidateQueries({ queryKey: orpc.lists.joined.key() }),
   ]);
 
 /** Someone came or went, so its feed starts afresh the next time it is opened. */
