@@ -174,7 +174,7 @@ describe("replies", () => {
   });
 
   test.each(["relevant", "recent", "likes"] as const)(
-    "page through %s without repeats or gaps while others reply and like",
+    "page through %s without repeats or gaps while others reply, like and delete",
     async (sort) => {
       const ids: string[] = [];
       for (let count = 0; count < 45; count++) ids.push(await reply(bob, root, `r${count}`));
@@ -193,6 +193,10 @@ describe("replies", () => {
         // The last one would jump to the top.
         await world.as(ann).posts.like({ id: ids[20]!, on: true });
         await world.as(cat).posts.like({ id: ids[20]!, on: true });
+        // One that was shown loses its likes, and stays only because of its answer.
+        if (seen.length > 20) continue;
+        await reply(cat, seen[0]!, "why");
+        await world.as(bob).posts.remove({ id: seen[0]! });
       } while (cursor);
       expect(seen).toHaveLength(45);
       expect(new Set(seen)).toEqual(new Set(ids));
