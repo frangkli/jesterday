@@ -96,6 +96,8 @@ export function LightboxProvider({ children }: { children: ReactNode }) {
   const close = () => {
     // The feed may have scrolled or resized, so ask where the photo belongs now.
     const thumbnail = thumbnailOf(away);
+    // In a strip it may have gone out of sight.
+    thumbnail?.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "instant" });
     setReturnTo(thumbnail ? boxOf(thumbnail) : null);
     setShowing(null);
   };
@@ -126,10 +128,11 @@ export function LightboxProvider({ children }: { children: ReactNode }) {
           onGone={() => setAway(null)}
           // To the photo you were looking at, with a ring only if you got here by keyboard.
           onReturnFocus={() => {
-            thumbnailOf(away)?.focus({
-              preventScroll: true,
-              focusVisible: showing?.byKeyboard ?? false,
-            });
+            const thumbnail = thumbnailOf(away);
+            // A moment later, because React ends this change by giving the keyboard back to the dialog.
+            queueMicrotask(() =>
+              thumbnail?.focus({ preventScroll: true, focusVisible: showing?.byKeyboard ?? false }),
+            );
             return false;
           }}
         />

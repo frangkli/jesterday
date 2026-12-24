@@ -36,34 +36,43 @@ export const MediaTiles = (props: MediaTilesProps) => (
   </Pages>
 );
 
-interface Tile {
+interface Shown {
   post: Post;
   media: Media[];
+}
+interface Tile extends Shown {
   /** The corners it has in common with the whole set, which are rounder than the others. */
   corners: string;
 }
 
-function Tiles({ name, query, empty }: MediaTilesProps) {
-  const list = useSuspenseInfiniteQuery(query);
-  const shown = list.data.pages.flatMap(({ rows }) =>
+/** The posts that have something to show. */
+export const shownIn = (pages: FeedPage[]): Shown[] =>
+  pages.flatMap(({ rows }) =>
     rows.flatMap((row) => {
       if (row.kind !== "post") return [];
       const media = row.post.parts.flatMap((part) => part.media);
       return media.length > 0 ? [{ post: row.post, media }] : [];
     }),
   );
-  if (shown.length === 0) return empty;
+
+export function linesOf(shown: Shown[]): Tile[][] {
   const tiles = shown.map(({ post, media }, index) => ({
     post,
     media,
     corners: cornersOf(index, shown.length),
   }));
-  const lines = Array.from({ length: Math.ceil(tiles.length / ACROSS) }, (_, line) =>
+  return Array.from({ length: Math.ceil(tiles.length / ACROSS) }, (_, line) =>
     tiles.slice(line * ACROSS, (line + 1) * ACROSS),
   );
+}
+
+function Tiles({ name, query, empty }: MediaTilesProps) {
+  const list = useSuspenseInfiniteQuery(query);
+  const lines = linesOf(shownIn(list.data.pages));
+  if (lines.length === 0) return empty;
   return (
     <div className="pt-3 max-tablet:pt-[3px]">
-      <Rows name={name} items={lines} keyOf={(line) => line[0]?.post.id ?? ""} row={Line} />
+      <Rows name={name} items={lines} keyOf={(line) => line[0]?.post.id ?? ""} row={TileLine} />
       <More query={list} skeleton={<Skeleton count={1} />} />
     </div>
   );
@@ -82,7 +91,7 @@ function cornersOf(index: number, count: number) {
 
 const lineClass = "grid grid-cols-3 gap-[3px] pb-[3px]";
 
-const Line = ({ item: line }: { item: Tile[] }) => (
+export const TileLine = ({ item: line }: { item: Tile[] }) => (
   <div className={lineClass}>
     {line.map((tile) => (
       <TileButton key={tile.post.id} {...tile} />

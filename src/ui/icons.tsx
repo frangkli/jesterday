@@ -279,12 +279,6 @@ export const LogOutIcon = icon(16, () => (
   </>
 ));
 
-export const SmallCheckListIcon = icon(16, () => (
-  <>
-    <path d="M2.75 4h7M2.75 8h4.5M2.75 12h4.5" />
-    <path d="m9.25 10.75 1.75 1.75 3-3.5" />
-  </>
-));
 export const BlockIcon = icon(16, () => (
   <>
     <circle cx="8" cy="8" r="5.5" />
@@ -296,9 +290,6 @@ export const LockIcon = icon(16, () => (
     <rect x="3.25" y="7" width="9.5" height="6.5" rx="1.75" />
     <path d="M5.25 6.75V5a2.75 2.75 0 0 1 5.5 0v1.75" />
   </>
-));
-export const PenIcon = icon(16, () => (
-  <path d="m10.9 2.9 2.2 2.2a.9.9 0 0 1 0 1.27L6.4 13.1l-3.4.75.75-3.4 6.6-6.75a.9.9 0 0 1 .55-.8Z" />
 ));
 export const GripIcon = icon(16, () => (
   <g fill="currentColor" stroke="none">
@@ -313,6 +304,9 @@ export const ClockIcon = icon(16, () => (
     <circle cx="8" cy="8" r="5.5" />
     <path d="M8 5v3.25l2 1.25" />
   </>
+));
+export const HashIcon = icon(16, () => (
+  <path d="M6.6 2.75 5 13.25M11 2.75 9.4 13.25M3.1 5.75h10.4M2.5 10.25h10.4" />
 ));
 export const SmallPlusIcon = icon(16, () => <path d="M8 3.25v9.5M3.25 8h9.5" />);
 

@@ -9,7 +9,7 @@ import { createMover, MOST_ZOOM } from "./photo-mover.ts";
 
 /** What a profile keeps of its two pictures. */
 const SIZES = {
-  round: { width: 400, height: 400 },
+  round: { width: 512, height: 512 },
   wide: { width: 1500, height: 500 },
 } as const;
 export type Shape = keyof typeof SIZES;
@@ -72,7 +72,7 @@ export function PhotoCrop({ picture, url, shape, onDone, onCancel }: PhotoCropPr
           aria-label="Position of the picture. Move it with the arrow keys, zoom with plus and minus."
           onKeyDown={onKeyDown}
           onPointerDown={mover.hold}
-          className="relative -mx-5 flex min-h-0 grow cursor-grab touch-none items-center justify-center overflow-hidden bg-track select-none focus-visible:outline-offset-[-2px] active:cursor-grabbing max-tablet:-mx-4"
+          className="[container-type:size] relative -mx-5 flex min-h-0 grow cursor-grab touch-none items-center justify-center overflow-hidden bg-track select-none focus-visible:outline-offset-[-2px] active:cursor-grabbing max-tablet:-mx-4"
         >
           <img
             ref={image}
@@ -87,7 +87,7 @@ export function PhotoCrop({ picture, url, shape, onDone, onCancel }: PhotoCropPr
             className={cn(
               "pointer-events-none relative shadow-[0_0_0_1.5px_rgb(255_255_255/0.9),0_0_0_999px_color-mix(in_srgb,var(--floating)_72%,transparent)]",
               shape === "round"
-                ? "size-68 rounded-full"
+                ? "size-[calc(min(100cqw,100cqh)-48px)] rounded-full"
                 : "mx-5 aspect-3/1 w-full rounded-xl max-tablet:mx-4",
             )}
           />

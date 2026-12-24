@@ -16,7 +16,9 @@
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-:root {
+/* The second one is for a piece of the page in its own colours, such as a preview in the settings. */
+:root,
+[data-theme="light"] {
   color-scheme: light;
 
   /* Surfaces */
@@ -428,14 +430,6 @@
   }
   .sheet[data-swiping] {
     transition-duration: 0ms;
-  }
-
-  /*
-   * A reply opened by its address starts at itself, with the conversation above it out of sight. The
-   * browser does this before it draws anything. One that can't starts at the top.
-   */
-  .start-here {
-    scroll-initial-target: nearest;
   }
 
   /*

@@ -1,14 +1,16 @@
 import { Link } from "@tanstack/react-router";
 import { useRef } from "react";
 
-import { useListChanges, useLists } from "#/lib/lists.ts";
+import { Pages } from "#/features/feed/feed.tsx";
+import { useJoinedLists, useListChanges, useLists } from "#/lib/lists.ts";
 import { useMe } from "#/lib/me.ts";
 import { plural } from "#/lib/plural.ts";
 import type { List } from "#/shared/contract.ts";
 import { TitleHeader } from "#/shell/page-header.tsx";
+import { ask } from "#/ui/ask.ts";
 import { Button, IconButton } from "#/ui/button.tsx";
 import { Empty } from "#/ui/empty.tsx";
-import { useGliding, useSorting } from "#/ui/gliding.ts";
+import { Gliding, useSorting } from "#/ui/gliding.tsx";
 import { GripIcon, LockIcon, PinIcon, SmallPlusIcon } from "#/ui/icons.tsx";
 import { Tooltip } from "#/ui/tooltip.tsx";
 
@@ -24,7 +26,6 @@ export function Lists() {
     ...order.flatMap((id) => lists.find((list) => list.id === id) ?? []),
     ...lists.filter(({ mine }) => !mine.pinned),
   ];
-  useGliding(box);
 
   const create = () => listForm.openWithPayload({});
   return (
@@ -45,33 +46,94 @@ export function Lists() {
           A list is a feed of a few people you choose. Pin one and it sits beside your home feed.
         </Empty>
       )}
-      <ul ref={box} className="relative pt-2 max-tablet:px-2">
-        {inOrder.map((list) => (
-          <li
-            key={list.id}
-            data-key={list.id}
-            data-held={list.id === heldId ? "" : undefined}
-            className="relative data-held:z-10"
-          >
-            <ListRow list={list} grip={pinned.length > 1 && list.mine.pinned && gripFor(list.id)} />
-          </li>
-        ))}
-      </ul>
+      <Gliding box={box}>
+        <ul ref={box} className="relative pt-2 max-tablet:px-2">
+          {inOrder.map((list) => (
+            <li
+              key={list.id}
+              data-key={list.id}
+              data-held={list.id === heldId ? "" : undefined}
+              className="relative data-held:z-10"
+            >
+              <ListRow
+                list={list}
+                hasGrips={pinned.length > 1}
+                grip={list.mine.pinned && gripFor(list.id)}
+              />
+            </li>
+          ))}
+        </ul>
+      </Gliding>
       {pinned.length > 0 && (
         <p className="pt-3 text-13 text-ink-3 max-tablet:px-4">
           Pinned lists are beside your home feed, in this order.
         </p>
       )}
+      <Pages name="joined" failed="The other lists didn’t load" skeleton={null}>
+        <Joined />
+      </Pages>
     </>
+  );
+}
+
+/** Where others put you. Nobody asks first, so there is a way out. */
+function Joined() {
+  const lists = useJoinedLists();
+  const { person: me } = useMe();
+  const { setMember } = useListChanges();
+  const box = useRef<HTMLUListElement>(null);
+  if (lists.length === 0 || !me) return null;
+  return (
+    <section className="pt-[30px]">
+      <h2 className="mb-1 text-14 font-strong max-tablet:px-4">Lists you’re in</h2>
+      <Gliding box={box}>
+        <ul ref={box} className="max-tablet:px-2">
+          {lists.map((list) => (
+            <li
+              key={list.id}
+              data-key={list.id}
+              className="-mx-2 flex items-center gap-2 rounded-lg pr-2 hover:bg-fill max-tablet:mx-0"
+            >
+              <Link
+                to="/lists/$listId"
+                params={{ listId: list.id }}
+                className="min-w-0 grow rounded-lg px-2 py-2"
+              >
+                <span dir="auto" className="block truncate text-15 font-medium">
+                  {list.name}
+                </span>
+                <span className="block truncate text-14 text-ink-2">By {list.owner.name}</span>
+              </Link>
+              <Button
+                size={32}
+                aria-label={`Leave ${list.name}`}
+                onClick={() =>
+                  ask({
+                    title: `Leave “${list.name}”?`,
+                    body: `${list.owner.name} can add you again.`,
+                    confirm: "Leave",
+                    onConfirm: () => setMember(list, me, false),
+                  })
+                }
+              >
+                Leave
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </Gliding>
+    </section>
   );
 }
 
 interface ListRowProps {
   list: List;
+  /** Whether pinned ones can change places. The others leave room for the grip. */
+  hasGrips: boolean;
   grip: ReturnType<ReturnType<typeof useSorting>["gripFor"]> | false;
 }
 
-function ListRow({ list, grip }: ListRowProps) {
+function ListRow({ list, hasGrips, grip }: ListRowProps) {
   const { person: me } = useMe();
   const { pin } = useListChanges();
   const { id, name, description, members, mine, owner } = list;
@@ -109,7 +171,8 @@ function ListRow({ list, grip }: ListRowProps) {
           <PinIcon filled={mine.pinned} />
         </IconButton>
       </Tooltip>
-      {grip && (
+      {hasGrips && !grip && <span className="w-6" />}
+      {hasGrips && grip && (
         <IconButton
           label={`Move ${name}. Use the arrow keys`}
           className="-ml-1 w-7! cursor-grab touch-none text-ink-3 in-data-held:cursor-grabbing"

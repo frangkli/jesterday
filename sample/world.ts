@@ -4,7 +4,7 @@ import path from "node:path";
 
 import type { Insertable } from "kysely";
 
-import { newKey } from "#/server/media/file.ts";
+import { type FileType, newKey, typeOf } from "#/server/media/file.ts";
 import { mediaUrl } from "#/server/media/url.ts";
 import { type StoredMedia, type StoredPart, toJson } from "#/server/posts/parts.ts";
 import type { DB } from "#/server/schema.gen.ts";
@@ -13,7 +13,7 @@ import { newId } from "#/shared/id.ts";
 import { type EntityType, parseEntities } from "#/shared/text.ts";
 
 import { FOLLOWED_BY_ME, ME, NEW_FOLLOWERS, PEOPLE } from "./people.ts";
-import { type PhotoName, PHOTOS } from "./photos.ts";
+import { type ClipName, CLIPS, type PhotoName, PHOTOS } from "./photos.ts";
 import {
   DRAFTS,
   LINKS,
@@ -26,10 +26,18 @@ import {
 import { between, draw, random } from "./random.ts";
 import { FIRST_NAMES, LAST_NAMES } from "./readers.ts";
 
+const TYPES: Record<string, FileType> = {
+  ".gif": "image/gif",
+  ".jpg": "image/jpeg",
+  ".mp4": "video/mp4",
+  ".webp": "image/webp",
+};
+const DELETED = "(deleted)";
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const READERS = 320;
+const READERS = 640;
 
 /** "3h" in milliseconds. */
 function span(text: string) {
@@ -74,7 +82,7 @@ export class World {
   readonly drafts: Insertable<DB["drafts"]>[] = [];
   readonly notifications: Insertable<DB["notifications"]>[] = [];
   readonly linkCards: Insertable<DB["linkCards"]>[] = [];
-  /** Photos of this folder to copy into storage, by key. */
+  /** Photos and clips of this folder to copy into storage, by key. */
   readonly files = new Map<string, string>();
 
   private readonly now: number;
@@ -113,7 +121,9 @@ export class World {
   }
 
   private keepFile(file: string) {
-    const key = newKey(file.endsWith(".jpg") ? "image/jpeg" : "image/webp");
+    const type = TYPES[path.extname(file)];
+    if (!type) throw new Error(`${file} is not a kind of file we keep`);
+    const key = newKey(type);
     this.files.set(key, path.join(import.meta.dirname, file));
     return key;
   }
@@ -254,12 +264,14 @@ export class World {
     const at = due + random() * 900;
     const isOut = due <= this.now;
     const quoted = sample.quote ? this.post(sample.quote) : null;
-    const photos = (sample.photos ?? []).map((name) => this.addPhoto(author, id, name, written));
+    const keep = (media: Omit<StoredMedia, "id">) => this.addMedia(author, id, media, written);
+    const media = (sample.photos ?? []).map((name) => keep(this.photo(name)));
+    if (sample.clip) media.push(keep(this.clip(sample.clip)));
     const minutes = sample.poll ? span(sample.poll.open) / MINUTE : 0;
     const closes = sample.poll && isOut ? at + minutes * MINUTE : null;
     const parts = [sample.text].flat().map((text, index): StoredPart => ({
       text,
-      media: index === 0 ? photos : [],
+      media: index === 0 ? media : [],
       poll: sample.poll && index === 0 ? { options: sample.poll.options, minutes } : null,
       link: [...valuesOf("url", text)].at(-1) ?? null,
     }));
@@ -279,7 +291,7 @@ export class World {
       pollClosesAt: closes === null ? null : new Date(closes),
       pollAnnounced: closes !== null && closes <= this.now,
       views: isOut ? Math.round(likes * between(9, 28) + between(20, 200)) : 0,
-      hasMedia: photos.length > 0,
+      hasMedia: media.length > 0,
     });
 
     const text = parts.map((part) => part.text).join("\n");
@@ -311,19 +323,45 @@ export class World {
     if (sample.poll) this.addVotes(post, sample.poll, closes!);
   }
 
-  private addPhoto(author: Person, postId: string, name: PhotoName, written: number): StoredMedia {
+  private photo(name: PhotoName) {
     const [, width, height, color, alt] = PHOTOS[name];
     const key = this.keepPhoto(name);
-    const photo = { id: idAt(written), kind: "image" as const, key, width, height, color };
+    return {
+      kind: "image" as const,
+      key,
+      smallKey: null,
+      width,
+      height,
+      seconds: null,
+      color,
+      alt,
+    };
+  }
+
+  private clip(name: ClipName) {
+    const [file, width, height, seconds, color, alt] = CLIPS[name];
+    const [key, smallKey] = [this.keepFile(`clips/${file}`), this.keepFile(`clips/${name}.jpg`)];
+    const kind = file.endsWith(".gif") ? ("gif" as const) : ("video" as const);
+    return { kind, key, smallKey, width, height, seconds, color, alt };
+  }
+
+  private addMedia(
+    { id: ownerId }: Person,
+    postId: string,
+    { alt, ...file }: Omit<StoredMedia, "id">,
+    written: number,
+  ): StoredMedia {
+    const id = idAt(written);
     this.media.push({
-      ...photo,
-      ownerId: author.id,
+      ...file,
+      id,
+      ownerId,
       postId,
-      type: key.endsWith(".jpg") ? "image/jpeg" : "image/webp",
-      bytes: statSync(this.files.get(key)!).size,
+      type: typeOf(file.key)!,
+      bytes: statSync(this.files.get(file.key)!).size,
       createdAt: new Date(written),
     });
-    return { ...photo, smallKey: null, seconds: null, alt };
+    return { id, ...file, alt };
   }
 
   private addReplies(root: Post, block: string) {
@@ -339,23 +377,26 @@ export class World {
       while (above.at(-1)!.indent >= indent) above.pop();
       const parent = above.at(-1)!;
       const id = idAt(at);
+      const isDeleted = text === DELETED;
       const likes = Math.floor(random() ** 3 * 24);
       const part: StoredPart = { text, media: [], poll: null, link: null };
       this.posts.push({
         id,
         authorId: author.id,
         kind: "reply",
-        parts: toJson([part]),
+        parts: toJson(isDeleted ? [] : [part]),
         parentId: parent.id,
         rootId: root.id,
         writtenAt: new Date(at),
         dueAt: new Date(at),
         publishedAt: new Date(at),
-        views: Math.round(likes * between(5, 12) + between(5, 40)),
+        deletedAt: isDeleted ? new Date(this.now) : null,
+        views: isDeleted ? 0 : Math.round(likes * between(5, 12) + between(5, 40)),
       });
+      above.push({ indent, id, author });
+      if (isDeleted) continue;
       this.tell(parent.author, "reply", author, id, at);
       this.out.push({ id, author, at, isReply: true, likes, mine: undefined });
-      above.push({ indent, id, author });
     }
   }
 
@@ -435,13 +476,7 @@ export class World {
 
   private addReactions() {
     for (const { id: postId, author, at, likes, mine } of this.out) {
-      const followers = this.followers.get(author.id)!;
-      const others = this.everyone.filter((person) => person !== author);
-      const crowd = draw(
-        others,
-        likes,
-        (person) => (followers.has(person) ? 5 : 1) * (this.writers.has(person.handle) ? 4 : 1),
-      );
+      const crowd = this.drawFans(author, likes);
       if (mine === "liked" && !crowd.includes(this.me)) crowd.push(this.me);
       const window = Math.min(this.now - at, 6 * DAY);
       const soon = () => at + random() ** 2 * window;
@@ -456,6 +491,24 @@ export class World {
       for (const { id: userId } of keepers)
         this.saves.push({ postId, userId, createdAt: new Date(soon()) });
     }
+  }
+
+  /**
+   * Who likes a post. Those who write like about one in six by people they follow, more often when it
+   * is a good one or when they are followed back, and seldom anyone else's. Readers do the rest. The
+   * first person's friends are kinder, because readers have no photo to show in notifications.
+   */
+  private drawFans(author: Person, likes: number) {
+    const followers = this.followers.get(author.id)!;
+    const usual = Math.sqrt(likes / 120) / (author === this.me ? 3 : 8);
+    const fans = [...this.writers.values()].filter((person) => {
+      if (person === author) return false;
+      const areFriends = followers.has(person) && this.followers.get(person.id)!.has(author);
+      return random() < usual * (areFriends ? 2 : followers.has(person) ? 1 : 0.2);
+    });
+    const readers = this.everyone.filter(({ handle }) => !this.writers.has(handle));
+    const rest = draw(readers, likes - fans.length, (person) => (followers.has(person) ? 8 : 1));
+    return [...fans, ...rest].slice(0, likes);
   }
 
   /** The database tells someone once about one post and one person, for the first of these reasons. */

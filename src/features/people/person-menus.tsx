@@ -1,73 +1,34 @@
 import { useRouter } from "@tanstack/react-router";
-import { useState } from "react";
 
 import { listPicker } from "#/features/lists/open-dialogs.ts";
+import { askReason } from "#/features/report/ask-reason.ts";
 import { copyLink } from "#/lib/copy-link.ts";
 import { useMe } from "#/lib/me.ts";
 import { useBlock, useMute, usePendingPerson, useReportPerson } from "#/lib/people.ts";
 import type { PersonCard } from "#/shared/contract.ts";
-import { createDialog } from "#/ui/dialog-handle.ts";
-import { Confirm } from "#/ui/dialog.tsx";
+import { ask } from "#/ui/ask.ts";
 import { BlockIcon, FlagIcon, LinkIcon, ListsIcon, MuteIcon } from "#/ui/icons.tsx";
 import { MenuItem, MenuSeparator, SharedMenu } from "#/ui/menu.tsx";
-import { SharedDialog } from "#/ui/shared-dialog.tsx";
 import { toast } from "#/ui/toast.ts";
 
 import { personMenu } from "./person-menu.tsx";
-import { ReportForm } from "./report-form.tsx";
-
-const reportDialog = createDialog<PersonCard>();
 
 /** What you can do about someone, once for the whole page. */
 export function PersonMenus() {
-  const [blocking, setBlocking] = useState<PersonCard | null>(null);
-  const [asking, setAsking] = useState(false);
-  const block = useBlock();
-  const report = useReportPerson();
   return (
-    <>
-      <SharedMenu handle={personMenu} align="end">
-        {(person) =>
-          person && (
-            <PersonItems
-              person={person}
-              onBlock={() => {
-                setBlocking(person);
-                setAsking(true);
-              }}
-            />
-          )
-        }
-      </SharedMenu>
-      <Confirm
-        open={asking}
-        onOpenChange={setAsking}
-        title={`Block ${blocking?.name}?`}
-        body="Neither of you will see the other’s posts, and you stop following each other. They can tell when they open your profile."
-        confirm="Block"
-        onConfirm={() => blocking && block(blocking, true, () => toast(`Blocked ${blocking.name}`))}
-      />
-      <SharedDialog handle={reportDialog} title="Report">
-        {(person, close) => (
-          <ReportForm
-            about={person.name}
-            onReport={(reason) => {
-              report(person.id, reason, () => toast("Thanks for telling us"));
-              close();
-            }}
-          />
-        )}
-      </SharedDialog>
-    </>
+    <SharedMenu handle={personMenu} align="end">
+      {(person) => person && <PersonItems person={person} />}
+    </SharedMenu>
   );
 }
 
-function PersonItems({ person: opened, onBlock }: { person: PersonCard; onBlock: () => void }) {
+function PersonItems({ person: opened }: { person: PersonCard }) {
   const person = usePendingPerson(opened);
   const { person: me } = useMe();
   const router = useRouter();
   const mute = useMute();
   const block = useBlock();
+  const report = useReportPerson();
   const { id, name, handle, relation } = person;
   const isMine = id === me?.id;
   return (
@@ -109,11 +70,31 @@ function PersonItems({ person: opened, onBlock }: { person: PersonCard; onBlock:
               Unblock @{handle}
             </MenuItem>
           ) : (
-            <MenuItem icon={<BlockIcon />} danger onClick={onBlock}>
+            <MenuItem
+              icon={<BlockIcon />}
+              danger
+              onClick={() =>
+                ask({
+                  title: `Block ${name}?`,
+                  body: "Neither of you will see the other’s posts, and you stop following each other. They can tell when they open your profile.",
+                  confirm: "Block",
+                  onConfirm: () => block(person, true, () => toast(`Blocked ${name}`)),
+                })
+              }
+            >
               Block @{handle}
             </MenuItem>
           )}
-          <MenuItem icon={<FlagIcon />} danger onClick={() => reportDialog.openWithPayload(person)}>
+          <MenuItem
+            icon={<FlagIcon />}
+            danger
+            onClick={() =>
+              askReason({
+                about: name,
+                send: (reason) => report(id, reason, () => toast("Thanks for telling us")),
+              })
+            }
+          >
             Report @{handle}
           </MenuItem>
         </>

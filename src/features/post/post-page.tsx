@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useElementScrollRestoration, useNavigate, useRouter } from "@tanstack/react-router";
-import { type RefObject, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { ScriptOnce, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 
 import { PostActions } from "#/features/feed/post-actions.tsx";
 import { PostBody, PostHeader } from "#/features/feed/post.tsx";
@@ -12,7 +12,7 @@ import { postQuery, type ReplySort } from "#/lib/queries.ts";
 import type { Gone, PlainPost, Post } from "#/shared/contract.ts";
 import { MissingPage } from "#/shell/page-error.tsx";
 import { TitleHeader } from "#/shell/page-header.tsx";
-import { pageKey } from "#/state/layers.ts";
+import { START_HERE, STARTS_HERE } from "#/state/start.ts";
 
 import { Answers } from "./answers.tsx";
 import { MainPost } from "./main-post.tsx";
@@ -34,9 +34,7 @@ interface ConversationProps {
 function Conversation({ post: cached, above, sort }: ConversationProps) {
   const post = usePending(cached);
   const navigate = useNavigate();
-  const top = useRef<HTMLDivElement>(null);
   const isReply = above.length > 0;
-  useStartAt(top, isReply);
   return (
     <>
       <TitleHeader title={post.kind === "reply" ? "Reply" : "Post"} back />
@@ -47,12 +45,13 @@ function Conversation({ post: cached, above, sort }: ConversationProps) {
           <EarlierPost key={earlier.id} post={earlier} />
         ),
       )}
-      {/* Its own top edge ends up right below the header, which is what the margin is for. */}
+      {/* Opening a reply shows the reply first. What it answers is above it, a scroll away. */}
       <div
-        ref={top}
-        // Room to scroll up to the post, however few replies it has.
-        className={isReply ? "start-here min-h-[calc(100dvh-52px)] scroll-mt-13" : undefined}
+        {...(isReply && STARTS_HERE)}
+        // Below the header, and with room to scroll up that far, however few replies it has.
+        className={isReply ? "min-h-[calc(100dvh-52px)] scroll-mt-13" : undefined}
       >
+        {isReply && <ScriptOnce>{START_HERE}</ScriptOnce>}
         <MainPost post={post} />
         {post.publishedAt !== null && (
           <Answers
@@ -71,23 +70,6 @@ function Conversation({ post: cached, above, sort }: ConversationProps) {
       </div>
     </>
   );
-}
-
-/** Opening a reply shows the reply first. What it answers is above it, a scroll away. */
-function useStartAt(element: RefObject<HTMLElement | null>, isBelowOthers: boolean) {
-  const router = useRouter();
-  const isReturning = useElementScrollRestoration({ getElement: () => window, getKey: pageKey });
-  const onArrival = useEffectEvent(() => {
-    // The first page someone opens is written by the server. There, `start-here` in styles.css does it.
-    if (!isBelowOthers || isReturning || !router.stores.resolvedLocation.get()) return;
-    // The router scrolls a new page to its top first.
-    const stop = router.subscribe("onRendered", () => {
-      stop();
-      element.current?.scrollIntoView({ block: "start", behavior: "instant" });
-    });
-    return stop;
-  });
-  useLayoutEffect(() => onArrival(), []);
 }
 
 /** A post that the one below answers. The line leads from its author's photo to the next one. */

@@ -1,118 +1,162 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { type ReactNode, Suspense, useDeferredValue, useState } from "react";
+import { type KeyboardEvent, useRef, useState } from "react";
 
 import { Feed } from "#/features/feed/feed.tsx";
 import { SearchedFor } from "#/features/feed/post-text.tsx";
+import { MediaTiles } from "#/features/people/media-tiles.tsx";
 import { PeopleList } from "#/features/people/people-list.tsx";
-import { PersonRow } from "#/features/people/person-row.tsx";
 import { useMe } from "#/lib/me.ts";
-import { searchPeopleQuery, searchPostsQuery, suggestedQuery } from "#/lib/queries.ts";
+import { searchPeopleQuery, searchPostsQuery } from "#/lib/queries.ts";
 import { PageHeader, useGoBack } from "#/shell/page-header.tsx";
+import { useCompose } from "#/state/compose.tsx";
+import { rememberSearch } from "#/state/recent-searches.ts";
+import { Button } from "#/ui/button.tsx";
 import { Empty } from "#/ui/empty.tsx";
+import { SearchInput } from "#/ui/search-input.tsx";
 import { Tabs } from "#/ui/tabs.tsx";
 
-import { SearchField } from "./search-field.tsx";
+import { Explore } from "./explore.tsx";
+import { SearchHelp } from "./search-help.tsx";
+import { useSuggestionList } from "./suggestions.tsx";
+import { isTag, wordsIn } from "./words.ts";
 
 const TABS = [
   { value: "top", label: "Top" },
   { value: "latest", label: "Latest" },
   { value: "people", label: "People" },
-  { value: "media", label: "Photos" },
+  { value: "media", label: "Media" },
 ] as const;
 type Tab = (typeof TABS)[number]["value"];
 
-/** The words are in the address, so coming back finds the same results and a link shows them too. */
-export function SearchPage({ q, tab }: { q: string; tab: Tab }) {
+interface SearchPageProps {
+  /** What was looked for. It is in the address, so Back returns to it and a link shows it too. */
+  q: string;
+  tab: Tab;
+}
+
+/** An empty field shows what is going on. Typing suggests, and Enter searches. */
+export function SearchPage({ q, tab }: SearchPageProps) {
   const navigate = useNavigate();
   const goBack = useGoBack();
-  const { person } = useMe();
+  const field = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState(q);
   const [last, setLast] = useState(q);
   if (last !== q) {
+    // Someone went back, or pressed a tag.
     setLast(q);
-    // Someone went back or pressed a hashtag. Their own typing gets here through the address too.
-    if (typed.trim() !== q) setTyped(q);
+    setTyped(q);
   }
-  const words = useDeferredValue(q);
+  const words = typed.trim();
 
-  const search = (text: string) => {
-    setTyped(text);
-    void navigate({
-      to: "/search",
-      search: { q: text.trim() || undefined, tab: tab === "top" ? undefined : tab },
-      replace: true,
-      resetScroll: false,
-    });
+  const search = (wanted: string) => {
+    rememberSearch(wanted);
+    setTyped(wanted);
+    // On a phone this puts the keyboard away, which would lie over what was found.
+    field.current?.blur();
+    void navigate({ to: "/search", search: { q: wanted }, replace: wanted === q });
   };
-  const empty = <Empty title={`Nothing for “${words}”`}>Try a name, or a word from a post.</Empty>;
+  const change = (text: string) => {
+    setTyped(text);
+    if (!text && q) void navigate({ to: "/search", search: {} });
+  };
+  const suggestions = useSuggestionList(words, search);
+  const isSuggesting = words !== "" && words !== q;
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      if (isSuggesting && q) setTyped(q);
+      else if (typed) change("");
+      else goBack();
+    } else if (isSuggesting) suggestions.field.onKeyDown(event);
+  };
 
   return (
     <>
       <PageHeader line={false}>
         <h1 className="sr-only">Search</h1>
-        <SearchField value={typed} onChange={search} onLeave={goBack} autoFocus={!q} />
+        <SearchInput
+          {...(isSuggesting && suggestions.field)}
+          ref={field}
+          data-search
+          value={typed}
+          onChange={change}
+          onKeyDown={onKeyDown}
+          placeholder="Search"
+          aria-label="Search"
+          maxLength={200}
+          autoFocus={!q}
+        />
       </PageHeader>
-      {!words && person && (
-        <Suspense>
-          <Suggested />
-        </Suspense>
-      )}
-      {words && (
-        <SearchedFor value={words.toLowerCase()}>
-          <div className="max-tablet:px-4">
-            <Tabs
-              value={tab}
-              tabs={TABS.map(({ value, label }) => ({
-                value,
-                label,
-                link: (
-                  <Link
-                    to="/search"
-                    search={{ q, tab: value === "top" ? undefined : value }}
-                    replace
-                  />
-                ),
-              }))}
-              className="border-b border-line"
-            />
-          </div>
-          {tab === "people" ? (
-            <PeopleList
-              name={`search people ${words}`}
-              query={searchPeopleQuery(words)}
-              empty={empty}
-            />
-          ) : (
-            <Feed
-              name={`search ${tab} ${words}`}
-              query={searchPostsQuery(words, tab)}
-              empty={empty}
-            />
-          )}
-        </SearchedFor>
+      {isSuggesting ? (
+        suggestions.list
+      ) : q ? (
+        <Results q={q} tab={tab} />
+      ) : (
+        <Explore onSearch={search} />
       )}
     </>
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Results({ q, tab }: SearchPageProps) {
+  const { person: me } = useMe();
+  const compose = useCompose();
+  const tagged = isTag(q);
   return (
-    <section className="pt-[30px] max-tablet:pt-4">
-      <h2 className="mb-1 text-14 font-strong max-tablet:px-4">{title}</h2>
-      {children}
-    </section>
+    <SearchedFor value={wordsIn(q)}>
+      <div className="flex items-center border-b border-line max-tablet:mx-4">
+        <Tabs
+          value={tab}
+          // Nobody is called like a tag.
+          tabs={TABS.filter(({ value }) => value !== "people" || !tagged).map(
+            ({ value, label }) => ({
+              value,
+              label,
+              link: (
+                <Link
+                  to="/search"
+                  search={{ q, tab: value === "top" ? undefined : value }}
+                  replace
+                />
+              ),
+            }),
+          )}
+        />
+        {tagged && me && (
+          <Button size={32} className="ml-auto" onClick={() => compose.open({ text: `${q} ` })}>
+            Post with this tag
+          </Button>
+        )}
+      </div>
+      <Found q={q} tab={tab} />
+    </SearchedFor>
   );
 }
 
-function Suggested() {
-  const { data: people } = useSuspenseQuery(suggestedQuery);
-  if (people.length === 0) return null;
-  return (
-    <Section title="Who to follow">
-      {people.map((person) => (
-        <PersonRow key={person.id} person={person} />
-      ))}
-    </Section>
-  );
+function Found({ q, tab }: SearchPageProps) {
+  const name = `search ${tab} ${q}`;
+  if (tab === "people")
+    return (
+      <PeopleList
+        name={name}
+        query={searchPeopleQuery(q)}
+        empty={<Empty title={`Nobody called “${q}”`}>Try their handle, or a part of it.</Empty>}
+      />
+    );
+  const list = { name, query: searchPostsQuery(q, tab), empty: <NothingFound q={q} tab={tab} /> };
+  return tab === "media" ? <MediaTiles {...list} /> : <Feed {...list} />;
 }
+
+const NothingFound = ({ q, tab }: SearchPageProps) => (
+  <>
+    <Empty title={tab === "media" ? `No photos or videos for “${q}”` : `Nothing for “${q}”`}>
+      Only posts that have gone out can be found, and only by whole words.
+    </Empty>
+    {/* Beside the page when there is room for a column. */}
+    <section className="mx-auto max-w-80 px-4 desk:hidden">
+      <h2 className="mb-1 text-14 font-strong">Narrow it down</h2>
+      <SearchHelp />
+    </section>
+  </>
+);

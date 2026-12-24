@@ -1,8 +1,10 @@
 import { animate } from "motion/mini";
 import { spring } from "motion/react";
 import {
+  Component,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
   type RefObject,
   useEffect,
   useEffectEvent,
@@ -13,43 +15,57 @@ import {
 
 import { settle } from "#/lib/motion.ts";
 
-type Box = RefObject<HTMLElement | null>;
+type Box = RefObject<Element | null>;
 
 const rowsOf = (box: Box) =>
   [...(box.current?.children ?? [])].filter((child) => child instanceof HTMLElement);
 
 /** How far an element is out of its place right now. */
 const offsetOf = (element: Element) =>
-  new DOMMatrixReadOnly(getComputedStyle(element).transform).m42;
+  element.getAnimations().length > 0
+    ? new DOMMatrixReadOnly(getComputedStyle(element).transform).m42
+    : 0;
 
 /** Lets an element glide into its place from somewhere above or below it. */
 function glideHome(element: HTMLElement, from: number) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  // Something that comes from far away enters at the edge of the screen.
+  const start = Math.min(Math.max(from, -innerHeight), innerHeight);
   void animate(
     element,
-    { transform: [`translateY(${from}px)`, "translateY(0px)"] },
+    { transform: [`translateY(${start}px)`, "translateY(0px)"] },
     { ...settle, type: spring },
   );
 }
 
+interface GlidingProps {
+  /** What holds the rows. Each has a `data-key`. One with `data-held` follows a finger. */
+  box: Box;
+  children: ReactNode;
+}
+
 /**
- * When the children of a box change places, each glides there from where it was, also when it was
- * still on its way. They need a `data-key`. One with `data-held` follows a finger and is left alone.
+ * When rows change places, each glides there from where it was, also when it was still on its way. A
+ * class, because only that can look at the page right before React changes it.
  */
-export function useGliding(box: Box) {
-  const places = useRef(new Map<string, number>());
-  useLayoutEffect(() => {
-    const now = new Map<string, number>();
-    for (const row of rowsOf(box)) {
-      const { key, held } = row.dataset;
-      if (key === undefined) continue;
-      now.set(key, row.offsetTop);
-      const before = places.current.get(key);
-      if (before !== undefined && before !== row.offsetTop && held === undefined)
-        glideHome(row, before + offsetOf(row) - row.offsetTop);
+export class Gliding extends Component<GlidingProps> {
+  override getSnapshotBeforeUpdate() {
+    return new Map(
+      rowsOf(this.props.box).map((row) => [row.dataset.key, row.offsetTop + offsetOf(row)]),
+    );
+  }
+
+  override componentDidUpdate(_props: GlidingProps, _state: unknown, before: Map<string, number>) {
+    for (const row of rowsOf(this.props.box)) {
+      const { key = "", held } = row.dataset;
+      const from = (before.get(key) ?? row.offsetTop) - row.offsetTop;
+      if (from !== 0 && held === undefined) glideHome(row, from);
     }
-    places.current = now;
-  });
+  }
+
+  override render() {
+    return this.props.children;
+  }
 }
 
 interface Hold {
@@ -65,7 +81,7 @@ const isSame = (a: string[], b: string[]) => a.join() === b.join();
 
 /**
  * Lets people put the first rows of a box in another order, by pulling a grip or with the arrow keys
- * on it. The box also needs `useGliding`, which moves the others out of the way.
+ * on it. Put `Gliding` around the box, which moves the others out of the way.
  */
 export function useSorting(box: Box, ids: string[], onSort: (ids: string[]) => void) {
   // Holds the new order until `ids` has it too.
@@ -110,9 +126,9 @@ export function useSorting(box: Box, ids: string[], onSort: (ids: string[]) => v
     hold.current = null;
     setHeldId(null);
     if (row) {
-      const from = offsetOf(row);
+      const { transform } = row.style;
       row.style.removeProperty("transform");
-      glideHome(row, from);
+      glideHome(row, new DOMMatrixReadOnly(transform).m42);
     }
     if (order && !isSame(order, ids)) onSort(order);
   });
