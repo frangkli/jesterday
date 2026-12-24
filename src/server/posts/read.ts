@@ -6,18 +6,14 @@ import type { Counts, Gone, LinkCard, Media, PlainPost, Poll, Post } from "#/sha
 import type { Database } from "../db.ts";
 import { notFound } from "../errors.ts";
 import { mediaUrl } from "../media/url.ts";
-import { loadPeople, type Viewer } from "../people/read.ts";
+import { loadPeople, notBlocked, type Viewer } from "../people/read.ts";
 import type { StoredMedia, StoredPart } from "./parts.ts";
 
 export const isGone = (post: Post | PlainPost | Gone): post is Gone => "gone" in post;
 
 export const COUNTS = ["replies", "reposts", "quotes", "likes", "saves", "views"] as const;
 
-const blockedBetween = (me: string) => sql<boolean>`EXISTS (
-  SELECT FROM blocks
-  WHERE (blocker_id = ${me} AND blocked_id = posts.author_id)
-     OR (blocked_id = ${me} AND blocker_id = posts.author_id)
-)`;
+const isBlocked = (viewer: Viewer) => sql<boolean>`(NOT ${notBlocked(viewer, "posts.authorId")})`;
 
 /** Every column a post is drawn from, and what the viewer may do with it. */
 function selectPosts(db: Database, viewer: Viewer, ids: readonly string[]) {
@@ -56,7 +52,7 @@ function selectPosts(db: Database, viewer: Viewer, ids: readonly string[]) {
       ])
       .select((eb) => [
         eb.fn.coalesce("root.replyPolicy", "posts.replyPolicy").as("replyPolicy"),
-        blockedBetween(me).as("blocked"),
+        isBlocked(viewer).as("blocked"),
         sql<boolean>`EXISTS (SELECT FROM likes WHERE post_id = posts.id AND user_id = ${me})`.as(
           "liked",
         ),
@@ -322,7 +318,7 @@ const selectPost = (db: Database, viewer: Viewer, id: string) =>
   db
     .selectFrom("posts")
     .select(["id", "authorId", "kind", "rootId", "publishedAt", "deletedAt", ...COUNTS])
-    .select(blockedBetween(viewer ?? "").as("blocked"))
+    .select(isBlocked(viewer).as("blocked"))
     .where("id", "=", id)
     .where("kind", "<>", "repost");
 

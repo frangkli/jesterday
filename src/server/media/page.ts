@@ -1,5 +1,6 @@
 import { Parser } from "htmlparser2";
 
+import { oneLine } from "../text.ts";
 import { type Answer, getPublic, type Internet, publicUrl, readUpTo } from "./public.ts";
 
 const PAGE_TIME = 6_000;
@@ -53,7 +54,7 @@ export function parsePage(html: string, url: URL): Page | null {
       open.push(tag);
       const key = (property ?? name ?? "").trim().toLowerCase();
       // The first one counts, also when a page lists several pictures.
-      if (tag === "meta" && content && !meta.has(key)) meta.set(key, clean(content));
+      if (tag === "meta" && content && !meta.has(key)) meta.set(key, oneLine(content));
       if (tag === "base" && href) base = URL.parse(href, url.href)?.href ?? base;
     },
     ontext(text) {
@@ -67,7 +68,7 @@ export function parsePage(html: string, url: URL): Page | null {
   parser.end(html);
 
   const first = (...keys: string[]) => keys.map((key) => meta.get(key)).find(Boolean) ?? "";
-  const shownTitle = first("og:title", "twitter:title") || clean(title);
+  const shownTitle = first("og:title", "twitter:title") || oneLine(title);
   const description = first("og:description", "twitter:description", "description");
   const picture = first("og:image:secure_url", "og:image:url", "og:image", "twitter:image");
   const image = picture ? publicUrl(picture, base) : null;
@@ -75,13 +76,6 @@ export function parsePage(html: string, url: URL): Page | null {
   if (!shownTitle || (!image && !description)) return null;
   return { url, title: cut(shownTitle, 200), description: cut(description, 300), image };
 }
-
-/** One line, without the invisible characters that turn text around. */
-const clean = (text: string) =>
-  text
-    .replaceAll(/[\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, "")
-    .replaceAll(/[\s\p{Cc}]+/gu, " ")
-    .trim();
 
 function cut(text: string, max: number) {
   const letters = Array.from(text);

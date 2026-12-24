@@ -1,11 +1,15 @@
 import { sql } from "kysely";
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 import { newId } from "#/shared/id.ts";
 import { DUE_MESSAGES } from "#/shared/schedule.ts";
 
 import { createWorld, inDays, type World } from "../../../test/world.ts";
+import { refreshLink } from "../media/link.ts";
 import { publishDue } from "./publish.ts";
+
+// The real one goes and looks at the page.
+vi.mock("../media/link.ts", () => ({ refreshLink: vi.fn<() => void>() }));
 
 let world: World;
 let ann: string;
@@ -73,6 +77,7 @@ describe("the life of a scheduled post", () => {
     await world.expectRightCounts();
 
     expect(await world.publish()).toBe(1);
+    expect(refreshLink).toHaveBeenCalledExactlyOnceWith(world.db, "https://example.com/b");
     const { post } = await world.as(bob).posts.get({ id: scheduled.id });
     expect(post).toMatchObject({ author: { handle: "ann" }, tagged: [{ handle: "cat" }] });
     expect(Date.now() - Date.parse(post.publishedAt!)).toBeLessThan(5000);

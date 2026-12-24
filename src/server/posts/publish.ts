@@ -4,6 +4,7 @@ import { parseEntities } from "#/shared/text.ts";
 
 import { announce } from "../bus.ts";
 import type { Database } from "../db.ts";
+import { refreshLink } from "../media/link.ts";
 import { type Notice, notify } from "../notify.ts";
 import { addCounts } from "./counts.ts";
 import type { StoredPart } from "./parts.ts";
@@ -15,9 +16,11 @@ export const BATCH = 100;
  * means two of them never hold the same post, and everything a post sets off commits with it.
  */
 export async function publishDue(db: Database, limit = BATCH) {
-  const published = await db.transaction().execute((tx) => publishBatch(tx, limit));
+  const { count, links } = await db.transaction().execute((tx) => publishBatch(tx, limit));
   await db.transaction().execute((tx) => announceEndedPolls(tx, limit));
-  return published;
+  // A page may have changed since the post was written.
+  for (const link of links) refreshLink(db, link);
+  return count;
 }
 
 async function publishBatch(tx: Database, limit: number) {
@@ -32,7 +35,7 @@ async function publishBatch(tx: Database, limit: number) {
     .forUpdate()
     .skipLocked()
     .execute();
-  if (due.length === 0) return 0;
+  if (due.length === 0) return { count: 0, links: [] };
 
   const targets = await lockTargets(
     tx,
@@ -62,7 +65,8 @@ async function publishBatch(tx: Database, limit: number) {
       .filter((post) => !post.deletedAt)
       .map(({ authorId }) => ({ kind: "scheduled" as const, to: authorId })),
   );
-  return due.length;
+  const links = out.flatMap((post) => post.parts.flatMap((part) => part.link ?? []));
+  return { count: due.length, links: new Set(links) };
 }
 
 interface Due {

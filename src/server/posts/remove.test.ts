@@ -34,7 +34,7 @@ async function schedulePhoto(quoteId?: string) {
   const photo = await world.upload(ann);
   const { id } = await world.as(ann).posts.schedule({
     id: newId(),
-    parts: [{ text: "Hi @bob, a #secret at https://a.com", media: [{ id: photo.id }] }],
+    parts: [{ text: "Hi @bob, a #secret", media: [{ id: photo.id }] }],
     dueAt: inDays(30),
     tagged: [cat],
     quoteId,
