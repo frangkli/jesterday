@@ -137,12 +137,14 @@ const DAY = 86_400_000;
 
 /**
  * The moment someone waited for. The post is there as everybody sees it now, with what people make
- * of it. A day later it is a line like the others.
+ * of it. Once someone knows, and a day has gone by, it is a line like the others.
  */
 function WentOut({ notice }: { notice: Notification }) {
   const { person: me } = useMe();
   const { now } = useClock();
-  const [isToday] = useState(() => now.getTime() - Date.parse(notice.at) < DAY);
+  const [isFresh] = useState(
+    () => notice.unread || now.getTime() - Date.parse(notice.at) < DAY,
+  );
   const { post, at } = notice;
   if (!post) return null;
   const isRepost = post.author.id !== me?.id;
@@ -151,12 +153,12 @@ function WentOut({ notice }: { notice: Notification }) {
     <Frame notice={notice} label={`${title}: ${post.parts[0]?.text ?? ""}`}>
       <span
         className={
-          isToday
+          isFresh
             ? "flex size-10 shrink-0 items-center justify-center rounded-full bg-solid text-on-solid"
             : "flex size-10 shrink-0 items-center justify-center text-ink-3"
         }
       >
-        <CalendarIcon {...(isToday ? {} : small)} />
+        <CalendarIcon {...(isFresh ? {} : small)} />
       </span>
       <div className="min-w-0 grow">
         {/* As above any post: when it went out on the left, when it was written on the right. */}
@@ -169,7 +171,7 @@ function WentOut({ notice }: { notice: Notification }) {
             </span>
           )}
         </p>
-        {isToday ? (
+        {isFresh ? (
           <PostNow post={post} isRepost={isRepost} />
         ) : (
           <div className="pb-1.5">

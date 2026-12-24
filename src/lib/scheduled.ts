@@ -134,8 +134,9 @@ export function useWaiting(items: ScheduledItem[]) {
 
 /** For the number beside Scheduled. */
 export function useWaitingCount() {
-  const { scheduled } = useMe();
-  const { data } = useQuery({ ...scheduledQuery, enabled: false });
+  const { person, scheduled } = useMe();
+  // Watched here, so it is kept current on pages that don't show the list itself.
+  const { data } = useQuery({ ...scheduledQuery, enabled: person !== null });
   const sending = usePendingChanges<ScheduledItem>(KEY);
   return data ? include(data, sending).length : scheduled + sending.length;
 }
