@@ -65,6 +65,17 @@ test("a new photo takes the place of the old one", async () => {
   expect(await storage().has(first.key)).toBe(true);
   await api.me.update({ avatarId: second.id, name: "Frida" });
   expect(await storage().has(first.key)).toBe(false);
+  // A profile has one size of a photo, so a smaller copy is not kept.
+  const [third, small] = [await world.upload(me), await world.upload(me)];
+  await world.db.deleteFrom("media").where("id", "=", small.id).execute();
+  await world.db
+    .updateTable("media")
+    .set({ smallKey: small.key })
+    .where("id", "=", third.id)
+    .execute();
+  await api.me.update({ avatarId: third.id });
+  expect(await storage().has(small.key)).toBe(false);
+  expect(await storage().has(third.key)).toBe(true);
   expect(await api.me.update({ avatarId: null })).toMatchObject({ avatar: null, name: "Frida" });
   expect(await storage().has(second.key)).toBe(false);
 });

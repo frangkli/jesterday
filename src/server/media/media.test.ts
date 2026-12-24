@@ -111,6 +111,7 @@ test("kinds, sizes and the number of uploads have limits", async () => {
   await expect(start({ kind: "video", type: "video/mp4", seconds: 200 })).rejects.toThrow(
     "140 seconds",
   );
+  await expect(start({ kind: "video", type: "video/mp4", seconds: -1 })).rejects.toThrow("140");
   const bob = await world.person("bob");
   await sql`
     INSERT INTO media (id, owner_id, kind, type, key, bytes, width, height)

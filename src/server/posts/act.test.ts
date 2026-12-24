@@ -245,6 +245,8 @@ test("hiding and reporting", async () => {
   ]);
   await world.as(bob).posts.hide({ id: post, on: false });
   expect(await world.db.selectFrom("hiddenPosts").select("userId").execute()).toEqual([]);
+  // The second time, bob found a better reason.
+  await world.as(bob).posts.report({ id: post, reason: "other" });
   await world.as(bob).posts.report({ id: post, reason: "spam" });
   expect(
     await world.db

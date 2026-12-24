@@ -243,7 +243,9 @@ describe("scheduling", () => {
   });
 
   test("checks the text of every part", async () => {
-    await expect(schedule({ parts: [{ text: " \n" }] })).rejects.toThrow("Write something first.");
+    // The last two are blank too: a Hangul filler, and a braille cell without dots.
+    for (const text of ["", " \n", "\u200B\u2060", "\u3164", "\u2800"])
+      await expect(schedule({ parts: [{ text }] })).rejects.toThrow("Write something first.");
     await expect(schedule({ parts: [{ text: "ok" }, { text: "a".repeat(281) }] })).rejects.toThrow(
       "280",
     );
@@ -310,6 +312,8 @@ describe("scheduling", () => {
     await expect(schedule({ parts: [{ text: "", poll }] })).rejects.toThrow(
       "Write something first.",
     );
+    const blank = { ...poll, options: ["Yes", "\u200B\u3164"] };
+    await expect(schedule({ parts: [{ text: "a", poll: blank }] })).rejects.toThrow("is empty");
   });
 
   test("the last link gets the preview, unless it was closed or there is a photo", async () => {
