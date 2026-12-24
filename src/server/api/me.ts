@@ -10,7 +10,7 @@ import { listBlocked, listMuted, listMutedWords, setMutedWord } from "../people/
 import { done, open, signedIn } from "./base.ts";
 
 export const me = {
-  get: open.me.get.handler(({ context }) => loadMe(db(), context.viewer)),
+  get: open.me.get.handler(({ context }) => loadMe(db(), context.viewer, context.timeZone)),
   handle: open.me.handle.handler(async ({ context, input }) => ({
     problem: await findHandleProblem(db(), context.viewer, input.handle),
   })),

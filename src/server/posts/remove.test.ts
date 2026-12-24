@@ -133,7 +133,7 @@ describe("deleted after it went out", () => {
       above: [{ id, gone: "deleted" }],
     });
     const heard = await world.heard();
-    expect(heard).toContainEqual({ kind: "deleted", id });
+    expect(heard).toContainEqual({ kind: "deleted", id, authorId: ann });
     expect(heard).toContainEqual({ kind: "scheduled", to: cat });
     expect(heard).toContainEqual({
       kind: "counts",
@@ -196,7 +196,12 @@ describe("a repost", () => {
     await world.publish();
     expect(await mine()).toMatchObject({ id: item.id, live: true });
     expect(await world.told()).toEqual(["ann: published by ann", "bob: repost by ann"]);
-    expect(await world.heard()).toContainEqual({ kind: "published", id: item.id, authorId: ann });
+    expect(await world.heard()).toContainEqual({
+      kind: "published",
+      id: item.id,
+      authorId: ann,
+      repostOf: post,
+    });
     expect((await world.as(cat).posts.people({ id: post, what: "reposts" })).items).toMatchObject([
       { handle: "ann" },
     ]);
@@ -242,10 +247,11 @@ describe("a repost", () => {
     await world.heard();
     // From the scheduled list or a feed, by its own id.
     await world.as(ann).posts.remove({ id });
-    expect(await rowOf(id)).toMatchObject({ deletedAt: expect.any(Date) });
+    const note = await rowOf(id);
+    expect(note).toMatchObject({ deletedAt: expect.any(Date) });
     expect(await world.heard()).toEqual([
       { kind: "counts", id: post, counts: { replies: 0, reposts: 0, quotes: 0, likes: 0 } },
-      { kind: "deleted", id },
+      { kind: "deleted", id, authorId: ann, repostOf: post, dueAt: note!.dueAt.toISOString() },
     ]);
     await world.as(ann).posts.unrepost({ postId: post });
     expect(await world.heard()).toEqual([]);

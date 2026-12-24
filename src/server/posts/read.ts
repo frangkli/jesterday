@@ -20,12 +20,15 @@ import type { StoredMedia, StoredPart } from "./parts.ts";
 
 export const isGone = (post: Post | PlainPost | Gone): post is Gone => "gone" in post;
 
+/** How much of a thread a list shows. Its own page has the rest. */
+const PARTS_IN_LISTS = 3;
+
 const COUNTS = ["replies", "reposts", "quotes", "likes", "saves", "views"] as const;
 
 const isBlocked = (viewer: Viewer) => sql<boolean>`(NOT ${notBlocked(viewer, "posts.authorId")})`;
 
 /** Every column a post is drawn from, and what the viewer may do with it. */
-function selectPosts(db: Database, viewer: Viewer, ids: readonly string[]) {
+function selectPosts(db: Database, viewer: Viewer, ids: readonly string[], isWhole: boolean) {
   const me = viewer ?? "";
   return (
     db
@@ -43,7 +46,6 @@ function selectPosts(db: Database, viewer: Viewer, ids: readonly string[]) {
         "posts.id",
         "posts.authorId",
         "posts.kind",
-        "posts.parts",
         "posts.parentId",
         "posts.rootId",
         "posts.quoteId",
@@ -60,6 +62,10 @@ function selectPosts(db: Database, viewer: Viewer, ids: readonly string[]) {
         "repost.publishedAt as repostPublishedAt",
       ])
       .select((eb) => [
+        sql<StoredPart[]>`CASE WHEN ${isWhole} THEN posts.parts
+          ELSE jsonb_path_query_array(posts.parts, ${`$[0 to ${PARTS_IN_LISTS - 1}]`}::jsonpath)
+        END`.as("parts"),
+        sql<number>`jsonb_array_length(posts.parts)`.as("partCount"),
         eb.fn.coalesce("root.replyPolicy", "posts.replyPolicy").as("replyPolicy"),
         isBlocked(viewer).as("blocked"),
         sql<boolean>`EXISTS (SELECT FROM likes WHERE post_id = posts.id AND user_id = ${me})`.as(
@@ -189,20 +195,23 @@ async function loadLinks(db: Database, rows: Row[]): Promise<Map<string, LinkCar
 
 /**
  * Posts as this viewer may see them, by id. Every id comes back: a post nobody may see is a `Gone`.
- * Use it for everything that shows a post, so the rules above hold everywhere.
+ * Use it for everything that shows a post, so the rules above hold everywhere. Without `isWhole` a
+ * long thread has only its first parts, and what it quotes always does.
  */
 export async function loadPosts(
   db: Database,
   viewer: Viewer,
   ids: Iterable<string>,
+  { isWhole = false }: { isWhole?: boolean } = {},
 ): Promise<Map<string, Post | Gone>> {
   const wanted = [...new Set(ids)];
   if (wanted.length === 0) return new Map();
-  const rows = await selectPosts(db, viewer, wanted);
+  const rows = await selectPosts(db, viewer, wanted, isWhole);
   const quoteIds = rows.flatMap((row) => row.quoteId ?? []);
-  const quoted = quoteIds.length > 0 ? await selectPosts(db, viewer, [...new Set(quoteIds)]) : [];
+  const quoted = quoteIds.length > 0 ? await selectPosts(db, viewer, quoteIds, false) : [];
 
-  const all = [...rows, ...quoted];
+  // What was asked for comes last and wins, in case it is quoted as well.
+  const all = [...quoted, ...rows];
   const shown = all.filter((row) => whyHidden(row, viewer) === null);
   const polls = shown.filter((row) => row.parts.some((part) => part.poll));
   const [people, votes, links] = await Promise.all([
@@ -235,6 +244,7 @@ export async function loadPosts(
             : null,
         link: part.link === null ? null : (links.get(part.link) ?? null),
       })),
+      partCount: row.partCount,
       writtenAt: row.writtenAt.toISOString(),
       dueAt: row.dueAt.toISOString(),
       publishedAt: row.publishedAt?.toISOString() ?? null,
@@ -295,19 +305,15 @@ export async function loadPosts(
   return found;
 }
 
-export async function loadPost(db: Database, viewer: Viewer, id: string): Promise<Post | Gone> {
-  return (await loadPosts(db, viewer, [id])).get(id)!;
-}
-
 const ERRORS = {
   missing: () => notFound("This post"),
   deleted: () => new ORPCError("DELETED", { status: 410, message: "This post was deleted." }),
   blocked: () => new ORPCError("BLOCKED", { status: 403, message: "You can’t see this post." }),
 };
 
-/** One post, or an error if this viewer may not see it. */
+/** One post with all its parts, or an error if this viewer may not see it. */
 export async function requirePost(db: Database, viewer: Viewer, id: string): Promise<Post> {
-  const post = await loadPost(db, viewer, id);
+  const post = (await loadPosts(db, viewer, [id], { isWhole: true })).get(id)!;
   if (isGone(post)) throw ERRORS[post.gone]();
   return post;
 }
@@ -315,6 +321,12 @@ export async function requirePost(db: Database, viewer: Viewer, id: string): Pro
 /** What a post is, without what it says. Fails like `requirePost`. */
 export async function findPost(db: Database, viewer: Viewer, id: string) {
   return visible(await selectPost(db, viewer, id).executeTakeFirst(), viewer);
+}
+
+/** For what stays when a post was deleted, such as its replies. Fails if it can't be seen otherwise. */
+export async function findPostOrNote(db: Database, viewer: Viewer, id: string) {
+  const row = await selectPost(db, viewer, id).executeTakeFirst();
+  return row && whyHidden(row, viewer) === "deleted" ? row : visible(row, viewer);
 }
 
 /**

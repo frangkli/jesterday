@@ -16,8 +16,19 @@ const Changes = z.object({
   likes: z.int().optional(),
 });
 export const BusEvent = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("published"), id: z.string(), authorId: z.string() }),
-  z.object({ kind: z.literal("deleted"), id: z.string() }),
+  z.object({
+    kind: z.literal("published"),
+    id: z.string(),
+    authorId: z.string(),
+    repostOf: z.string().optional(),
+  }),
+  z.object({
+    kind: z.literal("deleted"),
+    id: z.string(),
+    authorId: z.string(),
+    repostOf: z.string().optional(),
+    dueAt: z.string().optional(),
+  }),
   z.object({ kind: z.literal("counts"), id: z.string(), counts: Changes }),
   z.object({
     kind: z.literal("reply"),

@@ -3,17 +3,22 @@ import { implement, ORPCError } from "@orpc/server";
 import { contract } from "#/shared/contract.ts";
 
 import { viewerOf } from "../auth/viewer.ts";
+import { db } from "../db.ts";
+import { timeZoneOf } from "../zone.ts";
 
-const base = implement(contract).$context<{ headers: Headers }>();
-
-/** For everything that also works signed out. `viewer` is a user id, or null. */
-export const open = base.use(async ({ context, next }) =>
-  next({ context: { viewer: await viewerOf(context.headers) } }),
-);
+/**
+ * For everything that also works signed out. `viewer` is a user id, or null, and `timeZone` is where
+ * their days begin and end.
+ */
+export const open = implement(contract)
+  .$context<{ headers: Headers }>()
+  .use(async ({ context: { headers }, next }) => {
+    const [viewer, timeZone] = await Promise.all([viewerOf(headers), timeZoneOf(db(), headers)]);
+    return next({ context: { viewer, timeZone } });
+  });
 
 /** For everything that needs an account. */
-export const signedIn = base.use(async ({ context, next }) => {
-  const viewer = await viewerOf(context.headers);
+export const signedIn = open.use(({ context: { viewer }, next }) => {
   if (viewer === null) throw new ORPCError("UNAUTHORIZED", { message: "Sign in first." });
   return next({ context: { viewer } });
 });

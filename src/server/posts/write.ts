@@ -117,7 +117,7 @@ export async function scheduleRepost(
 export async function replyTo(
   db: Database,
   viewer: string,
-  { id, postId, ...part }: { id: string; postId: string } & NewPart,
+  { id, postId, sensitive, ...part }: { id: string; postId: string; sensitive: boolean } & NewPart,
 ): Promise<Post> {
   const { canReply } = await requirePost(db, viewer, postId);
   if (!canReply) throw forbidden("You can’t reply to this post.");
@@ -133,6 +133,7 @@ export async function replyTo(
       kind: "reply",
       parentId: postId,
       rootId,
+      sensitive,
       dueAt: now,
       publishedAt: now,
     });

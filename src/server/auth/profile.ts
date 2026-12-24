@@ -19,7 +19,7 @@ import { currentAccount, deleteAccount, hasRealAccounts, suggestionFrom } from "
 import { accountsOf, addLogin, findUser } from "./logins.ts";
 import { removePeople } from "./remove.ts";
 
-export async function loadMe(db: Database, viewer: Viewer): Promise<Me> {
+export async function loadMe(db: Database, viewer: Viewer, timeZone: string): Promise<Me> {
   const features = {
     signIn: hasRealAccounts(),
     local: env().LOCAL_TOOLS,
@@ -31,7 +31,7 @@ export async function loadMe(db: Database, viewer: Viewer): Promise<Me> {
   }
   const [cards, unread, waiting] = await Promise.all([
     loadCards(db, viewer, [viewer]),
-    countUnread(db, viewer),
+    countUnread(db, viewer, timeZone),
     loadWaiting(db, viewer),
   ]);
   return { person: cards[0] ?? null, setup: null, unread, scheduled: waiting.count, features };

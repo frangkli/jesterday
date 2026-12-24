@@ -350,7 +350,8 @@ describe("scheduling", () => {
       .values({ url: "https://b.com/x", card: JSON.stringify(card) })
       .execute();
     const text = "https://a.com then b.com/x.";
-    const { post } = await world.as(ann).posts.schedule(
+    const { posts } = world.as(ann);
+    const { id } = await posts.schedule(
       write({
         parts: [
           { text },
@@ -360,8 +361,8 @@ describe("scheduling", () => {
         ],
       }),
     );
-    expect(post).toMatchObject({
-      parts: [{ link: card }, { link: null }, { link: null }, { link: null }],
+    expect(await posts.get({ id })).toMatchObject({
+      post: { parts: [{ link: card }, { link: null }, { link: null }, { link: null }] },
     });
   });
 

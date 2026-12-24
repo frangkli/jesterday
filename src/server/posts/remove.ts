@@ -60,7 +60,7 @@ export async function removePost(db: Database, viewer: string, id: string) {
       .execute();
     await announce(
       tx,
-      { kind: "deleted", id },
+      { kind: "deleted", id, authorId: viewer },
       ...reposts
         .filter((repost) => repost.publishedAt === null)
         .map(({ authorId }) => ({ kind: "scheduled" as const, to: authorId })),
@@ -140,7 +140,7 @@ async function takeBack(tx: Database, viewer: string, postId: string) {
     .where("authorId", "=", viewer)
     .where("repostOfId", "=", postId)
     .where("deletedAt", "is", null)
-    .returning(["id", "publishedAt"])
+    .returning(["id", "dueAt", "publishedAt"])
     .executeTakeFirst();
   if (!repost) return;
   if (repost.publishedAt === null) return announce(tx, { kind: "scheduled", to: viewer });
@@ -153,5 +153,11 @@ async function takeBack(tx: Database, viewer: string, postId: string) {
     .where("actorId", "=", viewer)
     .where("postId", "=", postId)
     .execute();
-  await announce(tx, { kind: "deleted", id: repost.id });
+  await announce(tx, {
+    kind: "deleted",
+    id: repost.id,
+    authorId: viewer,
+    repostOf: postId,
+    dueAt: repost.dueAt.toISOString(),
+  });
 }

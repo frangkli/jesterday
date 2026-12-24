@@ -11,13 +11,10 @@ export const people = {
     loadProfile(db(), context.viewer, await findByHandle(db(), input.handle)),
   ),
   feed: open.people.feed.handler(async ({ context, input }) =>
-    loadProfileFeed(
-      db(),
-      context.viewer,
-      await findByHandle(db(), input.handle),
-      input.tab,
-      input.cursor,
-    ),
+    loadProfileFeed(db(), context.viewer, await findByHandle(db(), input.handle), input.tab, {
+      cursor: input.cursor,
+      timeZone: context.timeZone,
+    }),
   ),
   follow: signedIn.people.follow.handler(({ context, input }) =>
     setFollow(db(), context.viewer, input.id, input.on),
