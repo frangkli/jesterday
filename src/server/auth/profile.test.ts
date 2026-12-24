@@ -1,0 +1,86 @@
+import { afterAll, beforeAll, expect, test } from "vite-plus/test";
+
+import { createWorld, type World } from "../../../test/world.ts";
+import { storage } from "../media/storage.ts";
+
+let world: World;
+beforeAll(async () => {
+  world = await createWorld();
+});
+afterAll(() => world.end());
+
+test("the numbers beside the menu are your own", async () => {
+  const [ann, bob] = [await world.person("ann"), await world.person("bob")];
+  await world.post(ann, { waiting: true });
+  const post = await world.post(ann);
+  await world.as(bob).posts.like({ id: post, on: true });
+  expect(await world.as(ann).me.get()).toMatchObject({
+    person: { handle: "ann", relation: null },
+    unread: 1,
+    scheduled: 1,
+  });
+  expect(await world.as(bob).me.get()).toMatchObject({ unread: 0, scheduled: 0 });
+  expect(await world.as(null).me.get()).toMatchObject({ person: null, setup: null, unread: 0 });
+});
+
+test("a profile changes only where asked", async () => {
+  const api = world.as(await world.person("carol"));
+  await api.me.update({ name: "Carol", bio: "One\n\u202ETwo  words\n", location: "Here" });
+  expect(await api.me.update({ website: "example.org/me/" })).toMatchObject({
+    name: "Carol",
+    bio: "One\nTwo words",
+    location: "Here",
+    website: "https://example.org/me",
+  });
+  for (const website of ["javascript:alert(1)", "nonsense", "https://a:b@example.org"])
+    await expect(api.me.update({ website })).rejects.toThrow("doesn’t look right");
+  await expect(api.me.update({ name: "\u200B" })).rejects.toThrow("Enter a name");
+  expect(await api.me.update({ website: "" })).toMatchObject({ website: "", name: "Carol" });
+});
+
+test("handles belong to one person, whatever the capitals", async () => {
+  await world.person("Dave");
+  const api = world.as(await world.person("erin"));
+  expect(await api.me.handle({ handle: "DAVE" })).toEqual({ problem: "taken" });
+  expect(await api.me.handle({ handle: "Erin" })).toEqual({ problem: null });
+  expect(await api.me.handle({ handle: "settings" })).toEqual({ problem: "reserved" });
+  await expect(api.me.update({ handle: "dave" })).rejects.toMatchObject({ code: "HANDLE_TAKEN" });
+  expect(await api.me.update({ handle: "Erin" })).toMatchObject({ handle: "Erin" });
+});
+
+test("a new photo takes the place of the old one", async () => {
+  const [me, other] = [await world.person("frida"), await world.person("gus")];
+  const api = world.as(me);
+  const [first, second, theirs] = [
+    await world.upload(me),
+    await world.upload(me),
+    await world.upload(other),
+  ];
+  expect(await api.me.update({ avatarId: first.id })).toMatchObject({
+    avatar: `/media/${first.key}`,
+  });
+  await expect(api.me.update({ avatarId: theirs.id })).rejects.toThrow("missing");
+  const { id: failed } = await world.upload(me, "image", false);
+  await expect(api.me.update({ avatarId: failed })).rejects.toThrow("missing");
+  expect(await storage().has(first.key)).toBe(true);
+  await api.me.update({ avatarId: second.id, name: "Frida" });
+  expect(await storage().has(first.key)).toBe(false);
+  expect(await api.me.update({ avatarId: null })).toMatchObject({ avatar: null, name: "Frida" });
+  expect(await storage().has(second.key)).toBe(false);
+});
+
+test("leaving takes your posts and leaves right numbers behind", async () => {
+  const [ann, leaver] = [await world.person("hanna"), await world.person("ivo")];
+  const [hers, his] = [await world.post(ann), await world.post(leaver)];
+  const [annApi, api] = [world.as(ann), world.as(leaver)];
+  await api.posts.like({ id: hers, on: true });
+  await api.people.follow({ id: ann, on: true });
+  await world.post(leaver, { parentId: hers, rootId: hers });
+  await annApi.posts.like({ id: his, on: true });
+  await expect(api.me.remove({ handle: "hanna" })).rejects.toThrow("Type your handle");
+  await api.me.remove({ handle: "Ivo" });
+  await world.expectRightCounts();
+  expect(await annApi.people.get({ handle: "hanna" })).toMatchObject({ followers: 0 });
+  await expect(annApi.people.get({ handle: "ivo" })).rejects.toMatchObject({ status: 404 });
+  expect(await api.me.get()).toMatchObject({ person: null });
+});

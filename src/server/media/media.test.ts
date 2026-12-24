@@ -1,6 +1,4 @@
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
+import { readdir, readFile } from "node:fs/promises";
 
 import { sql } from "kysely";
 import { afterAll, beforeAll, expect, test } from "vite-plus/test";
@@ -16,18 +14,12 @@ import { removeUnusedUploads } from "./upload.ts";
 
 const photo = new Uint8Array(await readFile("sample/photos/birds.webp"));
 let world: World;
-let folder: string;
 let ann: string;
 beforeAll(async () => {
-  folder = await mkdtemp(path.join(tmpdir(), "media-"));
-  process.env.MEDIA_DIR = folder;
   world = await createWorld();
   ann = await world.person("ann");
 });
-afterAll(async () => {
-  await world.end();
-  await rm(folder, { recursive: true });
-});
+afterAll(() => world.end());
 
 const start = (more: { kind?: Media["kind"]; type?: string; bytes?: number; seconds?: number }) =>
   world.as(ann).media.start({
@@ -89,7 +81,8 @@ test("an upload arrives whole, and a player can ask for a part of it", async () 
 });
 
 test("what was not announced is refused, and leaves nothing behind", async () => {
-  const before = await readdir(folder);
+  const files = () => readdir(process.env.MEDIA_DIR!);
+  const before = await files();
   const { put } = await start({});
   await expect(send(put, new Uint8Array([...photo, 0]))).rejects.toThrow("bigger");
   await expect(send(put, photo.subarray(0, 50))).rejects.toThrow("smaller");
@@ -99,7 +92,7 @@ test("what was not announced is refused, and leaves nothing behind", async () =>
   await expect(send(put.replace("bytes=", "bytes=9"), photo)).rejects.toThrow("refused");
   const other = await start({});
   await expect(send(put.replace(keyOf(put), keyOf(other.put)), photo)).rejects.toThrow("refused");
-  expect(await readdir(folder)).toEqual(before);
+  expect(await files()).toEqual(before);
 });
 
 test("kinds, sizes and the number of uploads have limits", async () => {
