@@ -415,6 +415,7 @@ export function usePendingReplies(post: PlainPost): Post[] {
         author,
         kind: "reply",
         parts: [{ text: change.reply.text, media: [], poll: null, link: null }],
+        partCount: 1,
         writtenAt: now,
         dueAt: now,
         publishedAt: now,

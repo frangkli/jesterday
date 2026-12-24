@@ -180,7 +180,7 @@ test("a block stops both sides, everywhere", async () => {
     [bob, "bob"],
   ] as const) {
     const { items } = await world.as(viewer).posts.replies({ id: between });
-    expect(items.map(({ post }) => post.author.handle)).toEqual([author]);
+    expect(items).toMatchObject([{ post: { author: { handle: author } } }]);
   }
   expect(await world.told()).toEqual(["eve: reply by ann", "eve: reply by bob"]);
 });

@@ -7,6 +7,7 @@ import {
   setPinned,
   setReplyPolicy,
   setSaved,
+  untag,
   vote,
 } from "../posts/act.ts";
 import { listQuotes, listReactions, listSaved } from "../posts/pages.ts";
@@ -63,6 +64,10 @@ export const posts = {
   }),
   seen: signedIn.posts.seen.handler(async ({ context, input }) => {
     await countViews(db(), context.viewer, input.ids);
+    return done;
+  }),
+  untag: signedIn.posts.untag.handler(async ({ context, input }) => {
+    await untag(db(), context.viewer, input.id);
     return done;
   }),
   people: open.posts.people.handler(({ context, input }) =>

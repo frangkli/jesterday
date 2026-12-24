@@ -53,7 +53,7 @@ test("finds words, phrases, people and tags, and leaves out what has a minus", a
 });
 
 test("reads a query in parts", () => {
-  expect(parseQuery('from:Ann -from:@bob "a #b" -"c d" #Cats! -#dogs x#1')).toEqual({
+  expect(parseQuery('from:Ann -from:@bob "a #b" -"c d" #Cats! -#dogs x#1')).toMatchObject({
     from: [
       { value: "ann", without: false },
       { value: "bob", without: true },

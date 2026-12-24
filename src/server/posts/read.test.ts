@@ -145,7 +145,7 @@ describe("what a post says", () => {
       })
       .where("id", "=", id)
       .execute();
-    expect(await load(bob, id)).toMatchObject({
+    expect((await world.as(bob).posts.get({ id })).post).toMatchObject({
       parts: [{ link: card }, { link: null }, { link: null }, { link: null }],
     });
   });

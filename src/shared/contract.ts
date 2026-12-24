@@ -9,6 +9,10 @@ import { MAX_TEXT_UNITS } from "./text.ts";
  * Everything a client may ask for. Phones keep old versions for months, so in v1 only add:
  * new routes, new optional inputs, new output fields. Never rename, remove or tighten.
  * JSON types only, with dates as ISO strings, so what is on the wire is what the types say.
+ *
+ * Some answers are about days, such as "deleted something that was supposed to be posted today". Those
+ * are days where the reader is: their time zone comes in the `x-time-zone` header, or for the website
+ * in the `time-zone` cookie, as a name like `America/Los_Angeles`. Without one they are days in UTC.
  */
 const Id = z.string().check(z.regex(ID_PATTERN));
 const When = z.iso.datetime({ offset: true });
@@ -129,7 +133,12 @@ const PlainPost = z.object({
   id: Id,
   author: Person,
   kind: z.enum(["post", "reply"]),
+  /**
+   * Everywhere but in `posts.get` only the first three, so that a feed stays small. The two media tabs
+   * have all of them too, because any part can have a photo. `partCount` says how many there are.
+   */
   parts: z.array(Part),
+  partCount: z.int(),
   writtenAt: When,
   dueAt: When,
   /** Null while it waits. Only its author ever sees it like that. */
@@ -253,6 +262,15 @@ const ScheduledItem = z.object({
 });
 export type ScheduledItem = z.infer<typeof ScheduledItem>;
 
+/** A GIF that someone picked from KLIPY. It stays there, because KLIPY allows no copies. */
+const NewGif = z.object({
+  /** The addresses KLIPY gave for its `mp4` and for a `jpg` or `webp` of the first picture. */
+  url: z.string().check(z.maxLength(2048)),
+  still: z.optional(z.nullable(z.string().check(z.maxLength(2048)))),
+  width: z.int().check(z.positive(), z.maximum(20_000)),
+  height: z.int().check(z.positive(), z.maximum(20_000)),
+});
+
 const NewMedia = z.object({
   kind: z.enum(["image", "gif", "video"]),
   type: z.string().check(z.regex(/^(image\/(jpeg|png|webp|gif|avif)|video\/mp4)$/)),
@@ -322,7 +340,8 @@ const List = z.object({
   private: z.boolean(),
   members: z.int(),
   followers: z.int(),
-  mine: z.object({ following: z.boolean(), pinned: z.boolean() }),
+  /** `member`: someone put you in it. */
+  mine: z.object({ following: z.boolean(), pinned: z.boolean(), member: z.boolean() }),
   /** Only when asked about one person: whether they are in it. */
   has: z.nullable(z.boolean()),
 });
@@ -334,7 +353,16 @@ const ListFields = z.object({
   private: z.boolean(),
 });
 
-const ReportReason = z.enum(["spam", "abuse", "hate", "violence", "sexual", "self-harm", "other"]);
+const ReportReason = z.enum([
+  "spam",
+  "impersonation",
+  "abuse",
+  "hate",
+  "violence",
+  "sexual",
+  "self-harm",
+  "other",
+]);
 export type ReportReason = z.infer<typeof ReportReason>;
 
 /**
@@ -345,8 +373,15 @@ const LiveEvent = z.object({
   kind: z.enum(["resync", "published", "deleted", "counts", "reply", "inbox", "scheduled"]),
   /** The post it is about. For `reply`, the new reply. */
   id: z.optional(z.string()),
-  /** For `published`: who wrote it. */
+  /** For `published` and `deleted`: whose it is. */
   authorId: z.optional(z.string()),
+  /**
+   * For `published` and `deleted`, when it is a repost: the post it repeats. Feeds know a repost by
+   * this and `authorId`, because its own `id` is in none of them.
+   */
+  repostOf: z.optional(z.string()),
+  /** For `deleted`: the day the note about it says. */
+  dueAt: z.optional(When),
   /** For `reply`: the post it answers and the top of the conversation. */
   parentId: z.optional(z.string()),
   rootId: z.optional(z.string()),
@@ -462,6 +497,7 @@ export const contract = {
             [],
           ),
           noLink: z.optional(z.boolean()),
+          sensitive: z._default(z.boolean(), false),
         }),
       )
       .output(Post),
@@ -479,10 +515,12 @@ export const contract = {
           cursor: Cursor,
         }),
       )
-      .output(
-        /** `below` continues a reply in place: usually the author answering. `more` is how many are left. */
-        page(z.object({ post: Post, below: z.array(Post), more: z.int() })),
-      ),
+      /**
+       * `below` continues a reply in place: usually the author answering. `more` is how many are left.
+       * A deleted reply keeps its place while there are answers under it, and `below` starts with one
+       * of them. This route still answers for a deleted post, so the rest can be read as well.
+       */
+      .output(page(z.object({ post: PostOrGone, below: z.array(Post), more: z.int() }))),
     remove: remove("/posts/{id}")
       .input(z.object({ id: Id }))
       .output(Done),
@@ -518,6 +556,10 @@ export const contract = {
       .output(Done),
     seen: post("/views")
       .input(z.object({ ids: z.array(Id).check(z.maxLength(100)) }))
+      .output(Done),
+    /** Takes you out of the people tagged in it. */
+    untag: remove("/posts/{id}/tagged/me")
+      .input(z.object({ id: Id }))
       .output(Done),
     /** Who liked it is only for its author. */
     people: get("/posts/{id}/people/{what}")
@@ -593,6 +635,11 @@ export const contract = {
   },
 
   search: {
+    /**
+     * Understands "exact words", `-without`, `OR`, `#tag`, `from:handle`, `filter:follows` for people
+     * you follow, and `since:2026-12-01` and `until:2026-12-24`, from the first day until before the
+     * second.
+     */
     posts: get("/search/posts")
       .input(
         z.object({
@@ -611,7 +658,11 @@ export const contract = {
   notifications: {
     list: get("/notifications")
       .input(z.object({ tab: z._default(z.enum(["all", "mentions"]), "all"), cursor: Cursor }))
-      .output(page(Notification)),
+      .output(z.extend(page(Notification), { asOf: When })),
+    /** How many have come since the list you have, `since` being its `asOf`, and from whom. */
+    fresh: get("/notifications/fresh")
+      .input(z.object({ tab: z._default(z.enum(["all", "mentions"]), "all"), since: When }))
+      .output(z.object({ count: z.int(), people: z.array(Person) })),
     seen: post("/notifications/seen").output(Done),
   },
 
@@ -620,6 +671,8 @@ export const contract = {
     all: get("/lists")
       .input(z.object({ personId: z.optional(Id) }))
       .output(z.array(List)),
+    /** Those that other people put you in, the latest first. Never a private one. */
+    joined: get("/lists/joined").output(z.array(List)),
     get: get("/lists/{id}")
       .input(z.object({ id: Id }))
       .output(List),
@@ -636,6 +689,7 @@ export const contract = {
     people: get("/lists/{id}/people/{what}")
       .input(z.object({ id: Id, what: z.enum(["members", "followers"]), cursor: Cursor }))
       .output(page(PersonCard)),
+    /** Its owner may add and remove anyone. You may always remove yourself. */
     setMember: put("/lists/{id}/members/{personId}")
       .input(z.extend(Switch, { id: Id, personId: Id }))
       .output(Done),
@@ -656,6 +710,8 @@ export const contract = {
     start: post("/media")
       .input(NewMedia)
       .output(z.object({ media: Media, put: z.string(), putSmall: z.nullable(z.string()) })),
+    /** Turns a GIF from KLIPY into something to post, like an upload that is already done. */
+    gif: post("/gifs").input(NewGif).output(Media),
     /** The preview for a link while writing. Null when the page has none. */
     link: get("/link")
       .input(z.object({ url: z.string().check(z.maxLength(2048)) }))

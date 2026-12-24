@@ -90,8 +90,8 @@ const byTime =
           SELECT * FROM (TABLE near UNION ALL TABLE far) one
           ORDER BY published_at DESC, id DESC LIMIT ${batch}
         )
-        SELECT ${lineColumns(asOf)}, ${exact("event.publishedAt")} AS rank,
-          CASE WHEN event.deleted_at IS NOT NULL THEN ${isNewestNote(asOf)}
+        SELECT ${lineColumns(asOf, reader.timeZone)}, ${exact("event.publishedAt")} AS rank,
+          CASE WHEN event.deleted_at IS NOT NULL THEN ${isNewestNote(asOf, reader.timeZone)}
             ELSE ${isWanted(reader, "post")} AND NOT EXISTS (
               SELECT FROM posts newer
               WHERE newer.repost_of_id = post.id AND newer.deleted_at IS NULL
@@ -130,13 +130,13 @@ const byHeat: Source = async (db, reader, { asOf, after }, limit) => {
 
   const lines = (push: RawBuilder<unknown>, who: RawBuilder<boolean>, from: RawBuilder<unknown>) =>
     sql`
-      SELECT ${lineColumns(asOf)}, (event.hot + ${push}) AT TIME ZONE 'UTC' AS place
+      SELECT ${lineColumns(asOf, reader.timeZone)}, (event.hot + ${push}) AT TIME ZONE 'UTC' AS place
       FROM ${lineTables}
       WHERE event.published_at <= ${asOf} AND event.kind <> 'reply'
         AND ${after ? sql`(event.hot, event.id) < (${after.rank}::timestamp - ${push}, ${after.id})` : sql`true`}
         AND event.hot >= ${from}
         AND ${who} AND ${isWelcome(reader, "event.authorId")}
-        AND CASE WHEN event.deleted_at IS NOT NULL THEN ${isNewestNote(asOf)}
+        AND CASE WHEN event.deleted_at IS NOT NULL THEN ${isNewestNote(asOf, reader.timeZone)}
           ELSE ${isWanted(reader, "post")} AND NOT EXISTS (
             SELECT FROM posts other
             WHERE other.id = event.repost_of_id
@@ -184,9 +184,9 @@ export async function loadHomeFeed(
   db: Database,
   viewer: Viewer,
   name: string,
-  cursor?: string,
+  { cursor, timeZone }: { cursor?: string | undefined; timeZone?: string } = {},
 ): Promise<FeedPage> {
-  const reader = await loadReader(db, viewer);
+  const reader = await loadReader(db, viewer, timeZone);
   const place = readPlace(cursor) ?? { asOf: await latest(db), after: null };
   const source = await sourceOf(db, viewer, name);
   const lines = await source(db, reader, place, PAGE + 1);

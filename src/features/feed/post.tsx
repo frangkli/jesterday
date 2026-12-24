@@ -105,13 +105,13 @@ export function PostBody({ post, isWhole = false }: { post: Post; isWhole?: bool
   const shown = isWhole ? post.parts : post.parts.slice(0, PARTS_IN_FEED);
   const quote = post.quote && <Quote quote={post.quote} />;
   const [only] = shown;
-  if (only && post.parts.length === 1)
+  if (only && post.partCount === 1)
     return (
       <PartBody post={post} part={only}>
         {quote}
       </PartBody>
     );
-  const hasMore = shown.length < post.parts.length;
+  const hasMore = !isWhole && shown.length < post.partCount;
   return (
     <div className="flex flex-col gap-4">
       {shown.map((part, index) => {
@@ -148,7 +148,7 @@ export function PostBody({ post, isWhole = false }: { post: Post; isWhole?: bool
           className="relative self-start rounded-[3px] text-14 text-ink-3 decoration-ink/30 underline-offset-2 hover:underline"
         >
           <span className="absolute top-[7px] -left-[35px] size-1.5 rounded-full bg-faint" />
-          Show all {post.parts.length} parts
+          Show all {post.partCount} parts
         </Link>
       )}
     </div>

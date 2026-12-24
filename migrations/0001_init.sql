@@ -108,7 +108,8 @@ CREATE INDEX hashtags_tag ON hashtags (tag, published_at DESC, post_id DESC);
 CREATE INDEX hashtags_recent ON hashtags (published_at DESC);
 CREATE INDEX hashtags_post ON hashtags (post_id);
 
--- An upload belongs to its owner until a post or a draft uses it. Unused ones are cleaned up.
+-- An upload belongs to its owner until a post or a draft uses it. Unused ones are cleaned up. A GIF
+-- from KLIPY has its addresses there as keys, so many rows can have the same.
 CREATE TABLE media (
   id text COLLATE "C" PRIMARY KEY,
   owner_id text COLLATE "C" NOT NULL REFERENCES users ON DELETE CASCADE,
@@ -116,8 +117,8 @@ CREATE TABLE media (
   kind text NOT NULL CHECK (kind IN ('image', 'gif', 'video')),
   type text NOT NULL,
   -- Random and long, because anyone who has it can open the file.
-  key text NOT NULL UNIQUE,
-  small_key text UNIQUE,
+  key text NOT NULL,
+  small_key text,
   bytes int NOT NULL,
   width int NOT NULL,
   height int NOT NULL,

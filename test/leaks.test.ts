@@ -122,7 +122,11 @@ const reads = (api: Api, ids: string[]): Record<string, (() => Promise<unknown>)
     "notifications.list": (["all", "mentions"] as const).map(
       (tab) => () => api.notifications.list({ tab }),
     ),
+    "notifications.fresh": (["all", "mentions"] as const).map(
+      (tab) => () => api.notifications.fresh({ tab, since: inDays(-90) }),
+    ),
     "lists.all": [() => api.lists.all({}), () => api.lists.all({ personId: ann })],
+    "lists.joined": [() => api.lists.joined()],
     "lists.get": [list, ...ids].map((id) => () => api.lists.get({ id })),
     "lists.people": (["members", "followers"] as const).map(
       (what) => () => api.lists.people({ id: list, what }),
@@ -160,6 +164,7 @@ const writes = (api: Api, id: string): Record<string, (() => Promise<unknown>)[]
     "posts.hide": [() => api.posts.hide(on), () => api.posts.hide(off)],
     "posts.mute": [() => api.posts.mute(on), () => api.posts.mute(off)],
     "posts.seen": [() => api.posts.seen({ ids: [id] })],
+    "posts.untag": [() => api.posts.untag({ id })],
     "posts.report": [() => api.posts.report({ id, reason: "spam" })],
   };
 };
