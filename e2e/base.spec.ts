@@ -65,6 +65,14 @@ test("going back returns to the same place and the same post", async ({ page }) 
     await page.mouse.wheel(0, 1500);
     await page.waitForTimeout(100);
   }
+  // Rows come and go while the page still moves.
+  await expect
+    .poll(async () => {
+      const top = await page.evaluate(() => scrollY);
+      await page.waitForTimeout(150);
+      return (await page.evaluate(() => scrollY)) === top;
+    })
+    .toBe(true);
   const card = postsOf(page).filter({ visible: true }).nth(6);
   const id = await card.getAttribute("data-post");
   const same = page.locator(`article[data-post="${id}"]`).first();
