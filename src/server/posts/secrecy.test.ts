@@ -1,3 +1,4 @@
+import type { ORPCError } from "@orpc/server";
 import { afterAll, beforeAll, expect, test } from "vite-plus/test";
 
 import type { LiveEvent } from "#/shared/contract.ts";
@@ -31,7 +32,7 @@ const schedule = (more: object = {}) =>
 async function answer(call: () => Promise<unknown>, id: string) {
   const said = await call().then(
     (value) => ({ value }),
-    (error: Error) => ({ error: { ...error, message: error.message } }),
+    (error: ORPCError<string, unknown>) => ({ error: error.toJSON() }),
   );
   return JSON.stringify(said).replaceAll(id, "ID");
 }
