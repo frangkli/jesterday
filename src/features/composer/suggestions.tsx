@@ -1,0 +1,213 @@
+import { Popover } from "@base-ui/react/popover";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { type KeyboardEvent, type RefObject, useDeferredValue, useId, useState } from "react";
+
+import { orpc } from "#/lib/api.ts";
+import { cn } from "#/lib/cn.ts";
+import type { Person } from "#/shared/contract.ts";
+import { Avatar } from "#/ui/avatar.tsx";
+import { useFloating } from "#/ui/surface.tsx";
+
+/** A name or a tag that is being typed, right before the caret. */
+interface Token {
+  kind: "@" | "#";
+  words: string;
+  /** Where its `@` or `#` is in the text. */
+  start: number;
+}
+
+/** What may stand before one is what parseEntities asks for. */
+const MENTION = /(?:^|[^\w@＠!#$%&*])[@＠](\w{1,15})$/;
+const HASHTAG = /(?:^|[^\p{L}\p{M}\p{Nd}_&])[#＃]([\p{L}\p{M}\p{Nd}_]{1,50})$/u;
+
+export function tokenBefore(text: string): Token | null {
+  const mention = MENTION.exec(text)?.[1];
+  const words = mention ?? HASHTAG.exec(text)?.[1];
+  if (!words) return null;
+  return { kind: mention ? "@" : "#", words, start: text.length - words.length - 1 };
+}
+
+interface Suggestion {
+  /** What it puts in the text. */
+  text: string;
+  person?: Person;
+}
+
+function useMatches(token: Token | null): Suggestion[] {
+  // While someone types fast, only the last word is looked up.
+  const { kind, words = "" } = useDeferredValue(token) ?? {};
+  const people = useQuery({
+    ...orpc.people.find.queryOptions({ input: { q: words } }),
+    enabled: kind === "@",
+    placeholderData: keepPreviousData,
+  });
+  const tags = useQuery({
+    ...orpc.search.tags.queryOptions({ input: { q: words } }),
+    enabled: kind === "#",
+    placeholderData: keepPreviousData,
+  });
+  if (token?.kind === "@")
+    return (people.data ?? []).map((person) => ({ text: `@${person.handle}`, person }));
+  if (token?.kind === "#") return (tags.data ?? []).map(({ tag }) => ({ text: `#${tag}` }));
+  return [];
+}
+
+interface Options {
+  field: RefObject<HTMLTextAreaElement | null>;
+  /** The copy of the text behind the field, which tells where a letter is on the screen. */
+  copy: RefObject<HTMLElement | null>;
+  text: string;
+}
+
+/** Offers people after `@` and tags after `#`, at the caret, while the keyboard stays in the text. */
+export function useSuggestions({ field, copy, text }: Options) {
+  const id = useId();
+  const popup = useFloating("max-h-(--available-height) w-72 overflow-y-auto p-1");
+  const [token, setToken] = useState<Token | null>(null);
+  const [highlight, setHighlight] = useState(0);
+  const found = useMatches(token);
+  // A tag that is written out needs no help.
+  const matches =
+    found.length === 1 && found[0]?.text === token?.kind + (token?.words ?? "") ? [] : found;
+  const isOpen = token !== null && matches.length > 0;
+  const chosen = Math.min(highlight, matches.length - 1);
+
+  const look = () => {
+    const element = field.current;
+    if (!element) return;
+    const { value, selectionStart, selectionEnd } = element;
+    const next = selectionStart === selectionEnd ? tokenBefore(value.slice(0, selectionEnd)) : null;
+    if (next?.words !== token?.words || next?.start !== token?.start) setHighlight(0);
+    setToken(next);
+  };
+
+  const pick = ({ text: word }: Suggestion) => {
+    const element = field.current;
+    if (!element || !token) return;
+    const end = token.start + token.words.length + 1;
+    element.focus();
+    element.setSelectionRange(token.start, end);
+    // The only way to change a field that the browser's own undo knows about.
+    // oxlint-disable-next-line typescript/no-deprecated
+    document.execCommand("insertText", false, /^\s/.test(text.slice(end)) ? word : `${word} `);
+    setToken(null);
+  };
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (!isOpen || event.nativeEvent.isComposing) return;
+    const actions: Record<string, () => void> = {
+      ArrowDown: () => setHighlight((chosen + 1) % matches.length),
+      ArrowUp: () => setHighlight((chosen - 1 + matches.length) % matches.length),
+      Enter: () => pick(matches[chosen]!),
+      Tab: () => pick(matches[chosen]!),
+    };
+    const isPlain = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
+    const action = isPlain && actions[event.key];
+    if (!action) return;
+    event.preventDefault();
+    event.stopPropagation();
+    action();
+  };
+
+  /** Where the `@` is. The list stays there while the word grows. */
+  const anchor = {
+    getBoundingClientRect: () => {
+      const range = document.createRange();
+      let left = token?.start ?? 0;
+      const letters = document.createTreeWalker(copy.current!, NodeFilter.SHOW_TEXT);
+      while (letters.nextNode()) {
+        const { currentNode: node } = letters;
+        const length = node.textContent?.length ?? 0;
+        if (left < length) {
+          range.setStart(node, left);
+          range.setEnd(node, left + 1);
+          break;
+        }
+        left -= length;
+      }
+      return range.getBoundingClientRect();
+    },
+    contextElement: copy.current ?? undefined,
+  };
+
+  return {
+    look,
+    onKeyDown,
+    field: {
+      onSelect: look,
+      "aria-autocomplete": "list" as const,
+      "aria-controls": isOpen ? id : undefined,
+      "aria-activedescendant": isOpen ? `${id}-${chosen}` : undefined,
+    },
+    list: (
+      <Popover.Root open={isOpen} onOpenChange={(open) => !open && setToken(null)}>
+        <Popover.Portal>
+          <Popover.Positioner
+            anchor={anchor}
+            align="start"
+            alignOffset={-10}
+            sideOffset={6}
+            collisionPadding={12}
+            className="z-50"
+          >
+            <Popover.Popup initialFocus={false} finalFocus={false} className={popup}>
+              <div id={id} role="listbox" aria-label={token?.kind === "#" ? "Tags" : "People"}>
+                {matches.map((match, index) => (
+                  <Option
+                    key={match.text}
+                    id={`${id}-${index}`}
+                    match={match}
+                    isChosen={index === chosen}
+                    onHighlight={() => setHighlight(index)}
+                    onPick={() => pick(match)}
+                  />
+                ))}
+              </div>
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ),
+  };
+}
+
+interface OptionProps {
+  id: string;
+  match: Suggestion;
+  isChosen: boolean;
+  onHighlight: () => void;
+  onPick: () => void;
+}
+
+function Option({ id, match: { text, person }, isChosen, onHighlight, onPick }: OptionProps) {
+  return (
+    <div
+      id={id}
+      role="option"
+      aria-selected={isChosen}
+      tabIndex={-1}
+      // The keyboard stays in the text, also the one on a phone.
+      onPointerDown={(event) => event.preventDefault()}
+      onMouseDown={(event) => event.preventDefault()}
+      onPointerMove={() => !isChosen && onHighlight()}
+      onClick={onPick}
+      className={cn(
+        "flex items-center gap-2.5 rounded-lg px-2.5 select-none active:bg-fill-strong",
+        person ? "h-12" : "h-9 max-tablet:h-11",
+        isChosen && "bg-fill",
+      )}
+    >
+      {person ? (
+        <>
+          <Avatar person={person} size={32} />
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate text-14 font-medium">{person.name}</span>
+            <span className="block truncate text-13 text-ink-3">{text}</span>
+          </span>
+        </>
+      ) : (
+        <span className="truncate text-14">{text}</span>
+      )}
+    </div>
+  );
+}

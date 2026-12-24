@@ -1,0 +1,340 @@
+import { useSyncExternalStore } from "react";
+
+import { type Clock, monthFromNow } from "#/lib/dates.ts";
+import { clampDue, dueRange, withTime } from "#/lib/days.ts";
+import type {
+  Draft as AccountDraft,
+  DraftBody,
+  Media,
+  Person,
+  PlainPost,
+  ReplyPolicy,
+} from "#/shared/contract.ts";
+import { newId } from "#/shared/id.ts";
+import { isBlank, MAX_WEIGHT, parseEntities, weightedLength } from "#/shared/text.ts";
+
+/** A photo, GIF or video that someone added. */
+export interface Attachment {
+  key: string;
+  /** What to show. It stays the file on this device after the upload, so nothing flickers. */
+  shown: Media;
+  /** The same on the server. Null until it is there. */
+  saved: Media | null;
+  alt: string;
+}
+
+/** An answer has a name of its own, so removing one closes that row and not the last one. */
+export interface Answer {
+  key: string;
+  text: string;
+}
+
+export interface DraftPoll {
+  answers: Answer[];
+  minutes: number;
+}
+
+export interface DraftPart {
+  key: string;
+  text: string;
+  media: Attachment[];
+  poll: DraftPoll | null;
+  /** The link whose preview was closed. Another link shows its own again. */
+  closedLink: string | null;
+}
+
+export interface Draft {
+  /** Also what the post will be called, so however often it is sent, it is one post. */
+  id: string;
+  parts: DraftPart[];
+  /** Null until someone chooses a day. Until then it is always a month from now. */
+  dueAt: string | null;
+  /** Whether they also chose a time. Until then it is the time at which they press Post. */
+  isTimed: boolean;
+  quote: PlainPost | null;
+  replyPolicy: ReplyPolicy;
+  sensitive: boolean;
+  tagged: Person[];
+  /** What it was when it came from the account's drafts, as text to compare it with. */
+  account: { updatedAt: string; body: string } | null;
+}
+
+const DAY_MINUTES = 24 * 60;
+
+export const newAnswer = (text = ""): Answer => ({ key: newId(), text });
+export const newPoll = (): DraftPoll => ({
+  answers: [newAnswer(), newAnswer()],
+  minutes: DAY_MINUTES,
+});
+export const newPart = (text = ""): DraftPart => ({
+  key: newId(),
+  text,
+  media: [],
+  poll: null,
+  closedLink: null,
+});
+const newDraft = (start: { text?: string; quote?: PlainPost } = {}): Draft => ({
+  id: newId(),
+  parts: [newPart(start.text)],
+  dueAt: null,
+  isTimed: false,
+  quote: start.quote ?? null,
+  replyPolicy: "everyone",
+  sensitive: false,
+  tagged: [],
+  account: null,
+});
+
+/* What is in one */
+
+export const remainingIn = (text: string) => MAX_WEIGHT - weightedLength(text);
+const answersOf = (poll: DraftPoll) =>
+  poll.answers.map(({ text }) => text.trim()).filter((text) => !isBlank(text));
+export const lastLink = (text: string) =>
+  parseEntities(text).findLast(({ type }) => type === "url")?.value ?? null;
+
+export const isEmptyPart = ({ text, media, poll }: DraftPart) =>
+  isBlank(text) && media.length === 0 && poll === null;
+const isReady = ({ text, media, poll }: DraftPart) =>
+  remainingIn(text) >= 0 &&
+  (poll === null
+    ? !isBlank(text) || media.length > 0
+    : !isBlank(text) && answersOf(poll).length > 1);
+
+/** Nothing written in it. What it quotes and when it goes out are no loss. */
+export const isEmpty = ({ parts }: Draft) => parts.every(isEmptyPart);
+/** A part that was added and left empty is no reason to wait. It is left out. */
+export const canPost = (draft: Draft) =>
+  !isEmpty(draft) && draft.parts.every((part) => isEmptyPart(part) || isReady(part));
+
+/** When it goes out if Post is pressed now. */
+export function dueOf({ dueAt, isTimed }: Draft, clock: Clock) {
+  const day = dueAt === null ? monthFromNow(clock) : new Date(dueAt);
+  return clampDue(isTimed ? day : withTime(day, clock.now), dueRange(clock.now));
+}
+
+/** What the server is sent, which is also what it gets as a draft, apart from the empty parts. */
+export function toBody(draft: Draft): DraftBody {
+  return {
+    parts: draft.parts.map(({ text, media, poll, closedLink }) => ({
+      text,
+      media: media.flatMap(({ saved, alt }) => (saved ? [{ ...saved, alt }] : [])),
+      poll: poll && { options: answersOf(poll), minutes: poll.minutes },
+      noLink: closedLink !== null && closedLink === lastLink(text),
+    })),
+    dueAt: draft.dueAt,
+    quoteId: draft.quote?.id ?? null,
+    replyPolicy: draft.replyPolicy,
+    sensitive: draft.sensitive,
+    tagged: draft.tagged,
+  };
+}
+
+/** `quote` is looked up by whoever opens it, because the account only knows its id. */
+export function fromAccount({ id, updatedAt, body }: AccountDraft, quote: PlainPost | null): Draft {
+  const draft: Draft = {
+    ...body,
+    id,
+    parts: body.parts.map(({ text, media, poll, noLink }) => ({
+      key: newId(),
+      text,
+      media: media.map((saved) => ({ key: saved.id, shown: saved, saved, alt: saved.alt })),
+      poll: poll && {
+        answers: [...poll.options, "", ""]
+          .slice(0, Math.max(2, poll.options.length))
+          .map((option) => newAnswer(option)),
+        minutes: poll.minutes,
+      },
+      closedLink: noLink ? lastLink(text) : null,
+    })),
+    isTimed: body.dueAt !== null,
+    quote,
+    account: null,
+  };
+  return { ...draft, account: { updatedAt, body: JSON.stringify(toBody(draft)) } };
+}
+
+/** Whether something would be lost if it went. */
+export const hasChanges = (draft: Draft) =>
+  !isEmpty(draft) && (!draft.account || JSON.stringify(toBody(draft)) !== draft.account.body);
+
+/*
+ * Every draft in this tab has a place in the storage of the device and a lock with the same name. The
+ * lock goes when the tab does, so another tab can tell a draft that was left behind from one that
+ * someone is still writing, and two tabs never write to the same place.
+ */
+
+const VERSION = "draft-1";
+let place = "";
+const nameOf = (id: string) => `${place}${id}`;
+const locks = new Map<string, () => void>();
+
+/** False when another tab has it. */
+function lock(name: string) {
+  // Only secure pages have locks. Without them every tab is on its own.
+  if (locks.has(name) || !("locks" in navigator)) return Promise.resolve(true);
+  return new Promise<boolean>((resolve) => {
+    void navigator.locks.request(name, { ifAvailable: true }, (held) => {
+      resolve(held !== null);
+      if (held) return new Promise<void>((release) => locks.set(name, release));
+    });
+  });
+}
+
+function unlock(name: string) {
+  locks.get(name)?.();
+  locks.delete(name);
+}
+
+interface Kept {
+  at: number;
+  draft: Draft;
+}
+
+function keep(draft: Draft) {
+  const name = nameOf(draft.id);
+  try {
+    if (!hasChanges(draft)) localStorage.removeItem(name);
+    else {
+      // An upload that isn't done can't go on after a reload, because the file is gone by then.
+      const parts = draft.parts.map((part) => ({
+        ...part,
+        media: part.media.flatMap((one) =>
+          one.saved ? [{ ...one, shown: { ...one.saved, alt: one.alt } }] : [],
+        ),
+      }));
+      const kept: Kept = { at: Date.now(), draft: { ...draft, parts } };
+      localStorage.setItem(name, JSON.stringify(kept));
+      sessionStorage.setItem(VERSION, draft.id);
+      void lock(name);
+    }
+  } catch {
+    // Storage can be full or turned off. The draft still lasts until the page is closed.
+  }
+}
+
+/** Everything that is kept on this device for this person, the latest first. */
+function readKept(): Kept[] {
+  try {
+    return Object.keys(localStorage)
+      .filter((name) => name.startsWith(place))
+      .map((name): Kept => JSON.parse(localStorage.getItem(name) ?? "null"))
+      .toSorted((a, b) => b.at - a.at);
+  } catch {
+    return [];
+  }
+}
+
+/* The ones in this tab. The last one is the one being written. */
+
+let drafts: Draft[] = [newDraft()];
+/** Out of the composer, and on their way to the server. */
+let leaving: Draft[] = [];
+const current = () => drafts.at(-1)!;
+const listeners = new Set<() => void>();
+
+function set(next: Draft[]) {
+  drafts = next.length > 0 ? next : [newDraft()];
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+/** The one post being written, wherever it is shown. */
+export const useDraft = () => useSyncExternalStore(subscribe, current, current);
+export const readDraft = current;
+
+function change(id: string, next: (draft: Draft) => Draft) {
+  const withChange = (draft: Draft) => {
+    if (draft.id !== id) return draft;
+    const changed = next(draft);
+    keep(changed);
+    return changed;
+  };
+  leaving = leaving.map(withChange);
+  set(drafts.map(withChange));
+}
+
+export const updateDraft = (changes: Partial<Draft>) =>
+  change(current().id, (draft) => ({ ...draft, ...changes }));
+
+export const updatePart = (key: string, changes: Partial<DraftPart>) =>
+  change(current().id, (draft) => ({
+    ...draft,
+    parts: draft.parts.map((part) => (part.key === key ? { ...part, ...changes } : part)),
+  }));
+
+/** Describes a photo, or takes in its upload, also when another draft is being written by now. */
+export function updateAttachment(key: string, changes: Partial<Attachment>) {
+  const holds = ({ parts }: Draft) =>
+    parts.some(({ media }) => media.some((one) => one.key === key));
+  const found = [...drafts, ...leaving].find(holds);
+  if (!found) return;
+  change(found.id, (draft) => ({
+    ...draft,
+    parts: draft.parts.map((part) => ({
+      ...part,
+      media: part.media.map((one) => (one.key === key ? { ...one, ...changes } : one)),
+    })),
+  }));
+}
+
+/** Puts a draft in front. The one before it comes back when this one is posted, saved or deleted. */
+export function openDraft(draft: Draft) {
+  const others = drafts.filter((other) => other.id !== draft.id && !isEmpty(other));
+  set([...others, draft]);
+  keep(draft);
+}
+
+/** For a quote, or for words from another app. What was already being written waits behind it. */
+export const startDraft = (start: { text?: string; quote?: PlainPost }) =>
+  openDraft(newDraft(start));
+
+/** Takes the draft out of the composer. It stays on the device until `forgetDraft`. */
+export function sendOff() {
+  const draft = current();
+  leaving = [...leaving, draft];
+  set(drafts.slice(0, -1));
+  return draft;
+}
+
+/** One that was sent off, with the uploads that have arrived since. */
+export const readSentOff = (id: string) => leaving.find((draft) => draft.id === id);
+
+/** Puts back one that didn't get where it was going, unless something else is being written by now. */
+export function bringBack(draft: Draft) {
+  leaving = leaving.filter(({ id }) => id !== draft.id);
+  if (isEmpty(current()) && !current().quote) openDraft(draft);
+  else keep(draft);
+}
+
+export function forgetDraft(id: string) {
+  leaving = leaving.filter((draft) => draft.id !== id);
+  localStorage.removeItem(nameOf(id));
+  unlock(nameOf(id));
+}
+
+/** Goes on with what was being written before a reload, or was left behind when a tab closed. */
+export async function restoreDrafts(personId: string) {
+  const mine = `${VERSION} ${personId} `;
+  if (place === mine) return;
+  place = mine;
+  const last = sessionStorage.getItem(VERSION);
+  const kept = readKept().map(({ draft }) => draft);
+  for (const draft of [...kept.filter(({ id }) => id === last), ...kept])
+    if (await lock(nameOf(draft.id))) {
+      set([draft]);
+      return;
+    }
+}
+
+/** Left on this device and not open anywhere: for the list of drafts. */
+export async function leftBehind() {
+  const held = "locks" in navigator ? ((await navigator.locks.query()).held ?? []) : [];
+  const elsewhere = new Set(held.map(({ name }) => name).filter((name) => !locks.has(name ?? "")));
+  const busy = new Set([current(), ...leaving].map(({ id }) => id));
+  return readKept().filter(({ draft: { id } }) => !busy.has(id) && !elsewhere.has(nameOf(id)));
+}

@@ -91,6 +91,7 @@ test("signed out, only what is public answers", async () => {
     "search.posts",
     "search.people",
     "search.trends",
+    "search.tags",
     "lists.get",
     "lists.people",
   ]);

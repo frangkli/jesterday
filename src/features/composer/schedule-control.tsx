@@ -23,6 +23,8 @@ interface ScheduleControlProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   canPost: boolean;
+  /** Pressed, and only waiting for photos to arrive. */
+  isWaiting: boolean;
   onPost: () => void;
   /** Before anything is written: only words that say when a post would go out. */
   resting: boolean;
@@ -37,6 +39,7 @@ export function ScheduleControl({
   open,
   onOpenChange,
   canPost,
+  isWaiting,
   onPost,
   resting,
   returnTo,
@@ -94,16 +97,16 @@ export function ScheduleControl({
         <Tooltip label="Post" shortcut={`${MOD} ↵`}>
           <button
             type="button"
-            disabled={!canPost}
+            disabled={!canPost || isWaiting}
             onClick={onPost}
             className={cn(
               "press hit ml-0.5 rounded-[7px] px-3 text-14 font-medium select-none max-tablet:rounded-[10px] max-tablet:px-4.5 max-tablet:text-15 max-[359px]:px-3.5",
-              canPost
+              canPost && !isWaiting
                 ? "bg-solid text-on-solid shadow-solid hover:bg-solid-hover"
                 : "bg-transparent text-ink-3/70",
             )}
           >
-            Post
+            <RollingText>{isWaiting ? "Uploading…" : "Post"}</RollingText>
           </button>
         </Tooltip>
       </Reveal>

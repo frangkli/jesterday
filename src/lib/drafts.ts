@@ -1,0 +1,102 @@
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
+
+import type { Draft as AccountDraft } from "#/shared/contract.ts";
+import { newId } from "#/shared/id.ts";
+import {
+  bringBack,
+  type Draft,
+  forgetDraft,
+  fromAccount,
+  leftBehind,
+  openDraft,
+  readSentOff,
+  sendOff,
+  toBody,
+} from "#/state/draft.ts";
+import { toast } from "#/ui/toast.ts";
+
+import { api } from "./api.ts";
+import { isGone } from "./cache.ts";
+import { settled } from "./media/uploads.ts";
+import { draftsQuery, postQuery } from "./queries.ts";
+import { explain } from "./query-client.ts";
+
+const unsavedIn = ({ parts }: Draft) =>
+  parts.flatMap(({ media }) => media.filter(({ saved }) => !saved).map(({ key }) => key));
+
+/** Waits for the uploads of a draft. Whichever failed is still without a file on the server. */
+export const uploadsOf = (draft: Draft) => settled(unsavedIn(draft));
+export const hasAllFiles = (draft: Draft) => unsavedIn(draft).length === 0;
+
+async function save(client: QueryClient, onView: () => void) {
+  const draft = sendOff();
+  const { id, account } = draft;
+  const latest = () => readSentOff(id) ?? draft;
+  try {
+    await uploadsOf(draft);
+    // Another window or a phone may have gone on with the same one. Then both are worth keeping.
+    const theirs = account && (await api.drafts.list()).find((one) => one.id === id);
+    const isSame = !account || theirs?.updatedAt === account.updatedAt;
+    await api.drafts.save({ id: isSame ? id : newId(), body: toBody(latest()) });
+    let words = "Saved to your drafts";
+    if (!isSame) words = "That draft changed somewhere else, so this one is saved next to it";
+    else if (!hasAllFiles(latest())) words = "Saved, without what didn’t upload";
+    forgetDraft(id);
+    void client.invalidateQueries({ queryKey: draftsQuery.queryKey });
+    toast(words, { label: "View", onClick: onView });
+  } catch (error) {
+    bringBack(latest());
+    toast(
+      explain(error, "The draft didn’t get saved. It’s still on this device."),
+      undefined,
+      "note",
+    );
+  }
+}
+
+/** Puts what is being written with the drafts of the account. */
+export function useSaveDraft() {
+  const client = useQueryClient();
+  return (onView: () => void) => void save(client, onView);
+}
+
+/** Drafts that are only on this device, because a tab was closed or another draft came first. */
+export const onDeviceQuery = {
+  queryKey: ["drafts on this device"],
+  queryFn: leftBehind,
+  networkMode: "always",
+  staleTime: 0,
+} as const;
+
+/** Goes on with one from the account, with the post it quotes if that is still there. */
+export function useOpenAccountDraft() {
+  const client = useQueryClient();
+  return async (draft: AccountDraft) => {
+    const { quoteId } = draft.body;
+    const found = quoteId && (await client.fetchQuery(postQuery(quoteId)).catch(() => null));
+    const quote = found && !isGone(found.post) ? found.post : null;
+    if (quoteId && !quote) toast("The post you were quoting is gone", undefined, "note");
+    openDraft(fromAccount(draft, quote));
+  };
+}
+
+export function useDeleteAccountDraft() {
+  const client = useQueryClient();
+  const refresh = () => client.invalidateQueries({ queryKey: draftsQuery.queryKey });
+  return async ({ id, body }: AccountDraft) => {
+    client.setQueryData(draftsQuery.queryKey, (drafts) => drafts?.filter((one) => one.id !== id));
+    try {
+      await api.drafts.remove({ id });
+      const undo = async () => {
+        await api.drafts.save({ id, body }).catch(() => {
+          toast("The draft didn’t come back. Check your connection.", undefined, "note");
+        });
+        await refresh();
+      };
+      toast("Draft deleted", { label: "Undo", onClick: () => void undo() });
+    } catch (error) {
+      toast(explain(error, "The draft is still there. Check your connection."), undefined, "note");
+      await refresh();
+    }
+  };
+}

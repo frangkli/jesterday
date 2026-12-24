@@ -107,6 +107,8 @@ export function MenuItem({ icon, detail, danger, className, children, ...props }
 export const MenuSeparator = () => <Base.Separator className="-mx-1 my-1 h-px bg-line" />;
 
 interface MenuChoiceProps<Value extends string> {
+  /** Goes away once one is chosen. Leave out to stay and see what each of them does. */
+  closes?: boolean;
   value: Value;
   onChange: (value: Value) => void;
   options: readonly { value: Value; label: string; icon?: ReactNode }[];
@@ -114,6 +116,7 @@ interface MenuChoiceProps<Value extends string> {
 
 /** One of a few, with a check at the one that holds. */
 export function MenuChoice<Value extends string>({
+  closes = false,
   value,
   onChange,
   options,
@@ -124,7 +127,7 @@ export function MenuChoice<Value extends string>({
         <Base.RadioItem
           key={option.value}
           value={option.value}
-          closeOnClick={false}
+          closeOnClick={closes}
           className={cn(menuRow, "outline-none data-highlighted:bg-fill")}
         >
           {option.icon}
