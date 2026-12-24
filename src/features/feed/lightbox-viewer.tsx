@@ -177,7 +177,9 @@ function Stage({ showing, returnTo, onStep, onClose, onReturnFocus }: StageProps
         if (key === "-") camera.zoomBy(1 / 1.6);
       }}
     >
-      <Dialog.Title className="sr-only">{photo.alt || `Photo by ${opened.author.name}`}</Dialog.Title>
+      <Dialog.Title className="sr-only">
+        {photo.alt || `Photo by ${opened.author.name}`}
+      </Dialog.Title>
       <m.div style={{ opacity: veil }} className="absolute inset-0">
         <m.div
           className="absolute inset-0 bg-page"

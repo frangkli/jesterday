@@ -6,7 +6,7 @@ import { Selective } from "#/features/feed/fold.tsx";
 import { Rows } from "#/features/feed/rows.tsx";
 import { useSignInFirst } from "#/lib/changes.ts";
 import { useMe } from "#/lib/me.ts";
-import { usePendingReplies } from "#/lib/posts.ts";
+import { useSentReplies } from "#/lib/posts.ts";
 import { type ReplySort, repliesQuery } from "#/lib/queries.ts";
 import type { Post } from "#/shared/contract.ts";
 import { Button } from "#/ui/button.tsx";
@@ -127,14 +127,15 @@ const NoReplies = () => <p className="py-14 text-center text-14 text-ink-3">No r
 
 function Replies({ post, sort }: { post: Post; sort: ReplySort }) {
   const list = useSuspenseInfiniteQuery(repliesQuery(post.id, sort));
-  const fetched = list.data.pages.flatMap(({ items }) => items);
-  const known = new Set(fetched.map((item) => item.post.id));
-  // Yours are here at once. The server's answer then takes their place.
-  const sending = usePendingReplies(post).filter(({ id }) => !known.has(id));
-  const items: ReplyItem[] = [
-    ...sending.map((reply) => ({ post: reply, below: [], more: 0 })),
-    ...fetched,
-  ];
+  const fetched: ReplyItem[] = list.data.pages.flatMap(({ items }) => items);
+  // What you just wrote opens at the top and stays there, whatever the order, because you are
+  // looking for it. After a reload it has its place among the others.
+  const sent = useSentReplies(post).map(
+    (reply) =>
+      fetched.find((item) => item.post.id === reply.id) ?? { post: reply, below: [], more: 0 },
+  );
+  const isSent = new Set(sent.map((item) => item.post.id));
+  const items = [...sent, ...fetched.filter((item) => !isSent.has(item.post.id))];
   return (
     <>
       <Rows

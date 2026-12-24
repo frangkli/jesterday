@@ -1,12 +1,15 @@
 import {
-  type InfiniteData,
   type QueryClient,
+  queryOptions,
+  skipToken,
   useMutationState,
+  useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 
 import type {
   Counts,
+  Gone,
   Media,
   PlainPost,
   Post,
@@ -390,21 +393,12 @@ export interface PendingReply {
   noLink: boolean;
 }
 
-type Replies = InfiniteData<Awaited<ReturnType<typeof api.posts.replies>>>;
-
-const repliesOf = (postId: string) => orpc.posts.replies.key({ input: { id: postId } });
-
-/** Your own reply comes first, whatever the order, because you are looking for it. */
-function addReply(client: QueryClient, parentId: string, post: Post) {
-  client.setQueriesData<Replies>({ queryKey: repliesOf(parentId) }, (replies) => {
-    const [first, ...others] = replies?.pages ?? [];
-    if (!replies || !first) return replies;
-    if (replies.pages.some(({ items }) => items.some((item) => item.post.id === post.id)))
-      return replies;
-    const items = [{ post, below: [], more: 0 }, ...first.items];
-    return { ...replies, pages: [{ ...first, items }, ...others] };
-  });
-}
+/**
+ * What you answered to a post since the site was opened, newest first. Nobody is asked for it, but it
+ * is in the cache, so likes and deletions reach it.
+ */
+const sentQuery = (postId: string) =>
+  queryOptions<(Post | Gone)[]>({ queryKey: ["sent replies", postId], queryFn: skipToken });
 
 /** What was written is lost here, so `onError` has to bring it back. */
 export function useReply() {
@@ -424,7 +418,7 @@ export function useReply() {
               media: reply.media.map(({ id, alt }) => ({ id, alt })),
             }),
           onSuccess: (saved) => {
-            addReply(client, post.id, saved);
+            client.setQueryData(sentQuery(post.id).queryKey, (sent = []) => [saved, ...sent]);
             // A live event may have counted it already.
             changePost(client, post.id, ({ counts, ...cached }) => ({
               ...cached,
@@ -437,10 +431,19 @@ export function useReply() {
     });
 }
 
-/** Replies of yours on their way to the server, as posts, newest first. */
-export function usePendingReplies(post: PlainPost): Post[] {
+/** The same, with those that are still on their way. */
+export function useSentReplies(post: PlainPost): (Post | Gone)[] {
+  const { data: sent = [] } = useQuery(sentQuery(post.id));
+  const sending = usePendingReplies(post).filter(({ id }) =>
+    sent.every((reply) => reply.id !== id),
+  );
+  return [...sending, ...sent];
+}
+
+/** Those on their way, as posts. */
+function usePendingReplies(post: PlainPost): Post[] {
   const client = useQueryClient();
-  const sent = useMutationState({
+  const pending = useMutationState({
     filters: { mutationKey: keyOf(post.id), status: "pending" },
     select: ({ state }) => ({
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The key picks our own type.
@@ -450,7 +453,7 @@ export function usePendingReplies(post: PlainPost): Post[] {
   });
   const author = readMe(client)?.person;
   if (!author) return [];
-  return sent.toReversed().flatMap(({ change, at }) => {
+  return pending.toReversed().flatMap(({ change, at }) => {
     if (change.kind !== "reply") return [];
     const now = new Date(at).toISOString();
     return [
