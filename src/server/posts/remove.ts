@@ -1,0 +1,154 @@
+import { sql } from "kysely";
+
+import { announce } from "../bus.ts";
+import type { Database } from "../db.ts";
+import { notFound } from "../errors.ts";
+import { removeFiles } from "../media/storage.ts";
+import { addCounts } from "./counts.ts";
+
+/**
+ * Deletes a post, a reply or a repost of the viewer. What was in it is gone at once, and the row
+ * stays for the note in the feed on the day it was due.
+ */
+export async function removePost(db: Database, viewer: string, id: string) {
+  const files = await db.transaction().execute(async (tx) => {
+    // The publisher holds reposts before it counts them on the original. Take them in that order.
+    await tx
+      .selectFrom("posts")
+      .select("id")
+      .where("repostOfId", "=", id)
+      .orderBy("id", "desc")
+      .forUpdate()
+      .execute();
+    const post = await tx
+      .selectFrom("posts")
+      .select(["kind", "parentId", "quoteId", "repostOfId", "publishedAt", "deletedAt"])
+      .where("id", "=", id)
+      .where("authorId", "=", viewer)
+      .forNoKeyUpdate()
+      .executeTakeFirst();
+    if (!post) throw notFound("This post");
+    if (post.deletedAt) return [];
+    if (post.repostOfId) {
+      await takeBack(tx, viewer, post.repostOfId);
+      return [];
+    }
+
+    const uploads = await wipe(tx, id);
+    if (post.publishedAt === null) {
+      await announce(tx, { kind: "scheduled", to: viewer });
+      return uploads;
+    }
+
+    const reposts = await tx
+      .deleteFrom("posts")
+      .where("repostOfId", "=", id)
+      .where("deletedAt", "is", null)
+      .returning(["authorId", "publishedAt"])
+      .execute();
+    await addCounts(tx, [
+      ...(post.parentId ? [{ id: post.parentId, replies: -1 }] : []),
+      ...(post.quoteId ? [{ id: post.quoteId, quotes: -1 }] : []),
+    ]);
+    await tx
+      .updateTable("users")
+      .set((eb) => ({
+        posts: eb("posts", "-", post.kind === "post" ? 1 : 0),
+        pinnedPostId: eb.fn("nullif", ["pinnedPostId", eb.val(id)]),
+      }))
+      .where("id", "=", viewer)
+      .execute();
+    await announce(
+      tx,
+      { kind: "deleted", id },
+      ...reposts
+        .filter((repost) => repost.publishedAt === null)
+        .map(({ authorId }) => ({ kind: "scheduled" as const, to: authorId })),
+    );
+    return uploads;
+  });
+  await removeUploads(db, files);
+}
+
+/** Empties a post and forgets everyone who had to do with it. Returns its uploads, now unused. */
+async function wipe(tx: Database, id: string) {
+  await tx
+    .updateTable("posts")
+    .set({
+      deletedAt: sql<Date>`now()`,
+      parts: "[]",
+      quoteId: null,
+      sensitive: false,
+      search: null,
+      hasMedia: false,
+      pollClosesAt: null,
+      reposts: 0,
+      likes: 0,
+      saves: 0,
+      views: 0,
+    })
+    .where("id", "=", id)
+    .execute();
+  for (const table of [
+    "postPeople",
+    "likes",
+    "saves",
+    "pollVotes",
+    "hashtags",
+    "notifications",
+  ] as const)
+    await tx.deleteFrom(table).where("postId", "=", id).execute();
+  return tx
+    .updateTable("media")
+    .set({ postId: null })
+    .where("postId", "=", id)
+    .returning(["id", "key", "smallKey"])
+    .execute();
+}
+
+type Upload = Awaited<ReturnType<typeof wipe>>[number];
+
+/** If this fails, the uploads are left without a post, and the clean-up of unused ones tries again. */
+async function removeUploads(db: Database, uploads: Upload[]) {
+  if (uploads.length === 0) return;
+  try {
+    await removeFiles(uploads.flatMap(({ key, smallKey }) => (smallKey ? [key, smallKey] : [key])));
+    await db
+      .deleteFrom("media")
+      .where(
+        "id",
+        "in",
+        uploads.map(({ id }) => id),
+      )
+      .execute();
+  } catch (error) {
+    console.error("[media] files of a deleted post could not be removed:", error);
+  }
+}
+
+/** Takes back the viewer's repost of a post, waiting or live. Without one there is nothing to do. */
+export const removeRepost = (db: Database, viewer: string, postId: string) =>
+  db.transaction().execute((tx) => takeBack(tx, viewer, postId));
+
+async function takeBack(tx: Database, viewer: string, postId: string) {
+  const repost = await tx
+    .updateTable("posts")
+    .set({ deletedAt: sql<Date>`now()` })
+    .where("authorId", "=", viewer)
+    .where("repostOfId", "=", postId)
+    .where("deletedAt", "is", null)
+    .returning(["id", "publishedAt"])
+    .executeTakeFirst();
+  if (!repost) return;
+  if (repost.publishedAt === null) return announce(tx, { kind: "scheduled", to: viewer });
+  await addCounts(tx, [{ id: postId, reposts: -1 }]);
+  // The other person was told once and is not told again. The writer is, when a new repost goes out.
+  await tx
+    .deleteFrom("notifications")
+    .where("userId", "=", viewer)
+    .where("kind", "=", "published")
+    .where("actorId", "=", viewer)
+    .where("postId", "=", postId)
+    .execute();
+  await announce(tx, { kind: "deleted", id: repost.id });
+}

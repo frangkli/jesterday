@@ -1,49 +1,34 @@
-import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 
 import { createWorld, type World } from "../../test/world.ts";
 import { type Notice, notify } from "./notify.ts";
 
 let world: World;
-let listener: pg.Client;
 let ann: string;
 let bob: string;
-const heard: string[] = [];
 
 beforeAll(async () => {
   world = await createWorld();
-  listener = new pg.Client({ connectionString: world.url });
-  listener.on("notification", ({ payload }) => heard.push(payload!));
-  await listener.connect();
-  await listener.query("LISTEN events");
 });
-afterAll(async () => {
-  await listener.end();
-  await world.end();
-});
+afterAll(() => world.end());
 
 beforeEach(async () => {
   await world.db.deleteFrom("users").execute();
   [ann, bob] = [await world.person("ann"), await world.person("bob")];
-  // Postgres delivers what is pending before it answers the next query.
-  await listener.query("SELECT 1");
-  heard.length = 0;
+  await world.heard();
 });
 
 async function send(...notices: Notice[]) {
   await world.db.transaction().execute((tx) => notify(tx, notices));
-  const { rows } = await listener.query<{ user_id: string; kind: string }>(
-    "SELECT user_id, kind FROM notifications ORDER BY created_at, id",
-  );
-  return rows.map((row) => `${row.user_id === ann ? "ann" : "bob"}: ${row.kind}`);
+  return world.told();
 }
 
 test("writes it and tells that person's pages, once", async () => {
   const post = await world.post(ann);
   const like: Notice = { to: ann, kind: "like", actorId: bob, postId: post };
-  expect(await send(like)).toEqual(["ann: like"]);
-  expect(await send(like)).toEqual(["ann: like"]);
-  expect(heard).toEqual([JSON.stringify({ kind: "inbox", to: ann })]);
+  expect(await send(like)).toEqual(["ann: like by bob"]);
+  expect(await send(like)).toEqual(["ann: like by bob"]);
+  expect(await world.heard()).toEqual([{ kind: "inbox", to: ann }]);
 });
 
 test("one post tells one person once, for the strongest reason", async () => {
@@ -55,7 +40,7 @@ test("one post tells one person once, for the strongest reason", async () => {
       { ...about, kind: "mention" },
       { ...about, kind: "tag" },
     ),
-  ).toEqual(["ann: quote"]);
+  ).toEqual(["ann: quote by bob"]);
 });
 
 test("several people may do the same thing at once", async () => {
@@ -67,8 +52,8 @@ test("several people may do the same thing at once", async () => {
       { to: ann, kind: "repost", actorId: cat, postId: post },
       { to: ann, kind: "published", actorId: null, postId: post },
     ),
-  ).toHaveLength(3);
-  expect(heard).toHaveLength(1);
+  ).toEqual(["ann: published", "ann: repost by bob", "ann: repost by cat"]);
+  expect(await world.heard()).toHaveLength(1);
 });
 
 describe("stays quiet", () => {
@@ -76,7 +61,7 @@ describe("stays quiet", () => {
     expect(
       await send({ to: ann, kind: "like", actorId: ann, postId: await world.post(ann) }),
     ).toEqual([]);
-    expect(heard).toEqual([]);
+    expect(await world.heard()).toEqual([]);
   });
 
   test("when either has blocked the other, or the actor is muted", async () => {
@@ -92,7 +77,7 @@ describe("stays quiet", () => {
     await world.db.insertInto("mutes").values({ muterId: ann, mutedId: bob }).execute();
     expect(await send(follow)).toEqual([]);
     await world.db.deleteFrom("mutes").execute();
-    expect(await send(follow)).toEqual(["ann: follow"]);
+    expect(await send(follow)).toEqual(["ann: follow by bob"]);
   });
 
   test("in a conversation they muted, however deep", async () => {

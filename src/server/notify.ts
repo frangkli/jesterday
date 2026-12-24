@@ -9,7 +9,10 @@ import type { Database } from "./db.ts";
 export interface Notice {
   to: string;
   kind: Notification["kind"];
-  /** Who did it. Null when time did: your own post went out, or your own poll ended. */
+  /**
+   * Who did it. Null when time did: your own post went out, or your own poll ended. Yourself for
+   * `published` means that your repost went out.
+   */
   actorId: string | null;
   /**
    * The post it opens. For `like` and `repost` the one that was liked or reposted, for `reply`,
@@ -36,7 +39,7 @@ export async function notify(tx: Database, notices: readonly Notice[]) {
     ), told AS (
       INSERT INTO notifications (id, user_id, kind, actor_id, post_id)
       SELECT id, "to", kind, "actorId", "postId" FROM notice
-      WHERE "to" IS DISTINCT FROM "actorId"
+      WHERE ("to" IS DISTINCT FROM "actorId" OR kind = 'published')
         AND NOT EXISTS (
           SELECT FROM blocks
           WHERE (blocker_id = "to" AND blocked_id = "actorId")

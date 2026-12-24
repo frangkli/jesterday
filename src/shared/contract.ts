@@ -468,6 +468,8 @@ export const contract = {
       .output(Post),
     get: get("/posts/{id}")
       .input(z.object({ id: Id }))
+      /** Anything else you may not see is NOT_FOUND, and so is a post that never existed. */
+      .errors({ DELETED: { status: 410 }, BLOCKED: { status: 403 } })
       /** `above` is the conversation leading to it, oldest first. */
       .output(z.object({ post: Post, above: z.array(PostOrGone) })),
     replies: get("/posts/{id}/replies")

@@ -186,10 +186,10 @@ CREATE TABLE muted_words (
   PRIMARY KEY (user_id, word)
 );
 
--- `root_id` is the post at the top of the conversation.
+-- `root_id` is the post at the top of the conversation, which goes on when that post is gone.
 CREATE TABLE muted_conversations (
   user_id text COLLATE "C" NOT NULL REFERENCES users ON DELETE CASCADE,
-  root_id text COLLATE "C" NOT NULL REFERENCES posts ON DELETE CASCADE,
+  root_id text COLLATE "C" NOT NULL,
   PRIMARY KEY (user_id, root_id)
 );
 
