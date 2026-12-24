@@ -210,7 +210,8 @@ const MAX_SEARCHED = 50_000;
 /**
  * Sets the moment, starts the poll, and lets search and hashtags find the post. Comes last and
  * takes the time of now, not of the start: a feed that is read meanwhile must not think it has
- * everything up to a moment that this post is still going to have.
+ * everything up to a moment that this post is still going to have. For the same reason the lock lets
+ * only one process at a time do this, until it commits.
  */
 async function markPublished(tx: Database, due: Due[], out: Set<string>) {
   const rows = due.map(({ id, authorId, parts }) => {
@@ -232,7 +233,7 @@ async function markPublished(tx: Database, due: Due[], out: Set<string>) {
       SELECT * FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
         AS due(id text, "authorId" text, text text, minutes int, tags jsonb)
     ), moment AS MATERIALIZED (
-      SELECT clock_timestamp() AS at
+      SELECT clock_timestamp() AS at FROM pg_advisory_xact_lock(1)
     ), published AS (
       UPDATE posts SET
         published_at = moment.at,

@@ -43,7 +43,7 @@ export async function setMutedWord(
   word: string,
   on: boolean,
 ): Promise<string[]> {
-  const plain = oneLine(word).normalize("NFC").toLowerCase();
+  const plain = oneLine(word).toLowerCase();
   if (on && plain) {
     const words = await listMutedWords(db, viewer);
     if (words.includes(plain)) return words;

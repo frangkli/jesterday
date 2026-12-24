@@ -1,3 +1,5 @@
+import { setTimeout } from "node:timers/promises";
+
 import { sql } from "kysely";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
@@ -176,6 +178,31 @@ test("a post that can’t go out does not hold up the others, and is tried again
   expect(await publishDue(world.db)).toBe(1);
   expect(await world.told()).toEqual(["ann: published", "ann: published"]);
   await world.expectRightCounts();
+});
+
+test("two processes at once put no post behind a moment that a feed already covers", async () => {
+  const [first, second] = [write({ dueAt: inDays(8) }), write({ dueAt: inDays(9) })];
+  // Two authors, because the number of posts of one is changed by one process at a time.
+  await world.as(ann).posts.schedule(first);
+  await world.as(bob).posts.schedule(second);
+  // The first one has its moment, and then takes a while.
+  await sql`
+    CREATE FUNCTION wait() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      PERFORM pg_sleep(0.5);
+      RETURN NEW;
+    END $$`.execute(world.db);
+  await sql`
+    CREATE TRIGGER wait BEFORE UPDATE OF published_at ON posts
+    FOR EACH ROW WHEN (NEW.id = ${sql.lit(first.id)}) EXECUTE FUNCTION wait()`.execute(world.db);
+  await sql`UPDATE posts SET due_at = due_at - interval '30 days'`.execute(world.db);
+  const slow = publishDue(world.db, 1);
+  await setTimeout(200);
+  await publishDue(world.db, 1);
+  const { asOf, rows } = await world.as(cat).feeds.list({ name: "for-you" });
+  await slow;
+  await sql`DROP FUNCTION wait CASCADE`.execute(world.db);
+  const { count } = await world.as(cat).feeds.fresh({ name: "for-you", since: asOf });
+  expect(rows.length + count).toBe(2);
 });
 
 describe("a poll", () => {
