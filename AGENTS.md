@@ -40,6 +40,8 @@ A social site like X with one twist: posts, quotes and reposts go out later, nev
 - Lists of posts are a `Feed`, lists of people a `PeopleList`, anything else long uses `Rows`. They draw only what is near the screen.
 - A dialog is a `SharedDialog` with a handle from `createDialog`. When closing would lose something, what is in it says so with `useUnsaved`. For a yes or no there is `ask`.
 - When rows of a list change places, wrap the list in `Gliding`. Buttons that switch something on and off are a `StateButton`.
+- What someone puts away leaves a line with Undo in its place in lists that are `Selective`, through `foldPost`. Elsewhere a toast says it.
+- Videos and GIFs play through `src/features/feed/autoplay.ts`, which knows what is on screen, who asked for less movement and who saves data.
 - Everything that opens over a page calls `useLayer`, so the browser's Back button closes it. What is not in the first HTML goes into `src/shell/overlays.tsx`.
 - Dates people read go through `src/lib/dates.ts` with `useClock()`, or `Age` and `Day` from `src/ui/time.tsx`. Never `toLocaleString`: the server is in another time zone.
 - Something that several server processes must know goes through `announce` in `src/server/bus.ts`, inside the transaction.

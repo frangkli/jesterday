@@ -6,11 +6,11 @@ import { copyLink } from "#/lib/copy-link.ts";
 import { useMe } from "#/lib/me.ts";
 import { useBlock, useMute, usePendingPerson, useReportPerson } from "#/lib/people.ts";
 import type { PersonCard } from "#/shared/contract.ts";
-import { ask } from "#/ui/ask.ts";
 import { BlockIcon, FlagIcon, LinkIcon, ListsIcon, MuteIcon } from "#/ui/icons.tsx";
 import { MenuItem, MenuSeparator, SharedMenu } from "#/ui/menu.tsx";
 import { toast } from "#/ui/toast.ts";
 
+import { askToBlock } from "./ask-to-block.ts";
 import { personMenu } from "./person-menu.tsx";
 
 /** What you can do about someone, once for the whole page. */
@@ -74,12 +74,7 @@ function PersonItems({ person: opened }: { person: PersonCard }) {
               icon={<BlockIcon />}
               danger
               onClick={() =>
-                ask({
-                  title: `Block ${name}?`,
-                  body: "Neither of you will see the other’s posts, and you stop following each other. They can tell when they open your profile.",
-                  confirm: "Block",
-                  onConfirm: () => block(person, true, () => toast(`Blocked ${name}`)),
-                })
+                askToBlock(person, () => block(person, true, () => toast(`Blocked ${name}`)))
               }
             >
               Block @{handle}

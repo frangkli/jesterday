@@ -14,6 +14,7 @@ import { scrollBehavior, settle } from "#/lib/motion.ts";
 import { feedQuery } from "#/lib/queries.ts";
 import type { FeedPage, Person } from "#/shared/contract.ts";
 import { AvatarStack } from "#/ui/avatar.tsx";
+import { Glide } from "#/ui/glide.tsx";
 import { toast } from "#/ui/toast.ts";
 
 /** Further down than this, going to the top is a jump and not a ride. */
@@ -96,22 +97,16 @@ export function NewPostsRow({ feed, onAway }: { feed: string; onAway: (isAway: b
     // Out of sight is anywhere above the lower edge of the header.
     const observer = new IntersectionObserver(
       (entries) => onMove(entries.at(-1)?.isIntersecting === false),
-      { rootMargin: "0px 0px 100% 0px" },
+      { rootMargin: "-51px 0px 100% 0px" },
     );
     observer.observe(place.current);
     return () => observer.disconnect();
   }, []);
   return (
     <div ref={place} role="status" className="-mx-3 max-tablet:mx-0">
-      <AnimatePresence initial={false}>
-        {count > 0 && !isAway && (
-          <m.div
-            className="overflow-y-clip"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={settle}
-          >
+      <Glide value={{ kind: count > 0 && !isAway ? "new" : "nothing", count, people }}>
+        {(shown) =>
+          shown.kind === "new" && (
             <button
               type="button"
               data-show-new
@@ -119,11 +114,15 @@ export function NewPostsRow({ feed, onAway }: { feed: string; onAway: (isAway: b
               onClick={show}
               className="flex h-11 w-full items-center justify-center gap-2 rounded-xl text-14 font-medium text-ink transition-colors duration-140 select-none hover:bg-fill disabled:text-ink-3 max-tablet:rounded-none"
             >
-              <NewWords count={count} people={people} what={count === 1 ? "post" : "posts"} />
+              <NewWords
+                count={shown.count}
+                people={shown.people}
+                what={shown.count === 1 ? "post" : "posts"}
+              />
             </button>
-          </m.div>
-        )}
-      </AnimatePresence>
+          )
+        }
+      </Glide>
     </div>
   );
 }

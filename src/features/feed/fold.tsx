@@ -18,7 +18,8 @@ export interface Fold {
 const folds = new Map<string, Fold>();
 const listeners = new Set<() => void>();
 
-function setFold(postId: string, fold: Fold | undefined) {
+/** For the post that someone put away. The others that go along with it say nothing. */
+export function foldPost(postId: string, fold?: Fold) {
   if (fold) folds.set(postId, fold);
   else folds.delete(postId);
   for (const listener of listeners) listener();
@@ -28,9 +29,6 @@ function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 }
-
-/** For the post that someone put away. The others that go along with it say nothing. */
-export const foldPost = (postId: string, fold: Fold) => setFold(postId, fold);
 
 export const useFold = (postId: string) =>
   useSyncExternalStore(
@@ -51,7 +49,7 @@ export function FoldLine({ postId, fold }: { postId: string; fold: Fold }) {
 
   useEffect(() => {
     if (isHeld) return;
-    const timer = setTimeout(() => setFold(postId, undefined), LINE_MS);
+    const timer = setTimeout(() => foldPost(postId), LINE_MS);
     return () => clearTimeout(timer);
   }, [postId, isHeld]);
 
