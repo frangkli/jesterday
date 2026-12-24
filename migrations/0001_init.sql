@@ -63,6 +63,11 @@ CREATE TABLE posts (
   -- Filled when it goes out, so search can't find what is still waiting.
   search tsvector,
   has_media boolean NOT NULL DEFAULT false,
+  -- Its place in "For you": when it went out, plus six hours each time its likes double. Written
+  -- only when that changes, so most likes touch no index.
+  hot timestamp GENERATED ALWAYS AS (
+    published_at AT TIME ZONE 'UTC' + interval '6 hours' * floor(log(2, 1 + likes))::float8
+  ) STORED,
   CHECK ((kind = 'repost') = (repost_of_id IS NOT NULL)),
   CHECK ((kind = 'reply') = (parent_id IS NOT NULL)),
   CHECK ((kind = 'reply') = (root_id IS NOT NULL))
@@ -70,7 +75,10 @@ CREATE TABLE posts (
 CREATE INDEX posts_due ON posts (due_at, id) WHERE published_at IS NULL;
 CREATE INDEX posts_waiting ON posts (author_id, due_at, id) WHERE published_at IS NULL AND deleted_at IS NULL;
 CREATE INDEX posts_feed ON posts (published_at DESC, id DESC) WHERE published_at IS NOT NULL AND kind <> 'reply';
-CREATE INDEX posts_author ON posts (author_id, published_at DESC, id DESC) WHERE published_at IS NOT NULL;
+CREATE INDEX posts_hot ON posts (hot DESC, id DESC) WHERE published_at IS NOT NULL AND kind <> 'reply';
+CREATE INDEX posts_author ON posts (author_id, kind, published_at DESC, id DESC) WHERE published_at IS NOT NULL;
+CREATE INDEX posts_author_feed ON posts (author_id, published_at DESC, id DESC) WHERE published_at IS NOT NULL AND kind <> 'reply';
+CREATE INDEX posts_notes ON posts (author_id, kind, due_at) WHERE published_at IS NOT NULL AND deleted_at IS NOT NULL AND kind <> 'reply';
 CREATE INDEX posts_parent ON posts (parent_id, published_at DESC, id DESC) WHERE parent_id IS NOT NULL;
 CREATE INDEX posts_root ON posts (root_id) WHERE root_id IS NOT NULL;
 CREATE INDEX posts_quote ON posts (quote_id, published_at DESC, id DESC) WHERE quote_id IS NOT NULL;
