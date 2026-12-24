@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { notFound, useHydrated, useParams } from "@tanstack/react-router";
+import { redirect, useHydrated, useParams } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { load } from "#/lib/load.ts";
@@ -20,7 +20,8 @@ const BARS = 104;
 export const profileTab = (tab: ProfileTab) => ({
   loader: async ({ context: { queryClient, me }, params: { handle } }: LoaderArgs) => {
     // Nobody else can see what someone liked, so for them there is no such page.
-    if (tab === "likes" && me.person?.handle !== handle) throw notFound();
+    if (tab === "likes" && me.person?.handle !== handle)
+      throw redirect({ to: "/$handle", params: { handle }, replace: true });
     await load(queryClient.ensureInfiniteQueryData(personFeedQuery(handle, tab)));
   },
   component: function Tab() {

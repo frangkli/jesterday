@@ -1,4 +1,5 @@
 import { type QueryClient, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 
 import type { Person, ScheduledItem } from "#/shared/contract.ts";
 import { type Draft, isEmptyPart, lastLink, toBody } from "#/state/draft.ts";
@@ -125,9 +126,11 @@ function include(items: ScheduledItem[], more: ScheduledItem[]) {
   return [...items, ...added].toSorted((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt));
 }
 
-/** Everything that is waiting, with what is on its way to the server. */
-export const useWaiting = (items: ScheduledItem[]) =>
-  include(items, usePendingChanges<ScheduledItem>(KEY));
+/** Everything that is waiting, with what is on its way to the server. The same array until it changes. */
+export function useWaiting(items: ScheduledItem[]) {
+  const sending = usePendingChanges<ScheduledItem>(KEY);
+  return useMemo(() => include(items, sending), [items, sending]);
+}
 
 /** For the number beside Scheduled. */
 export function useWaitingCount() {

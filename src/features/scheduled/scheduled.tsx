@@ -1,5 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createContext, use, useCallback, useEffect, useState } from "react";
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
+import { createContext, use, useEffect, useRef, useState } from "react";
 
 import { useOpenDrafts } from "#/features/composer/open-drafts.ts";
 import { useAskToDelete, useAskToUnrepost } from "#/features/feed/deletion.tsx";
@@ -12,7 +14,7 @@ import { Rows } from "#/features/feed/rows.tsx";
 import { isGone } from "#/lib/cache.ts";
 import { cn } from "#/lib/cn.ts";
 import { formatDistance, formatTime, formatWeekday } from "#/lib/dates.ts";
-import { scrollBehavior } from "#/lib/motion.ts";
+import { scrollBehavior, settle } from "#/lib/motion.ts";
 import { plural } from "#/lib/plural.ts";
 import { useIsDeleting, useIsUnreposting } from "#/lib/posts.ts";
 import { scheduledQuery } from "#/lib/queries.ts";
@@ -22,7 +24,6 @@ import { TitleHeader } from "#/shell/page-header.tsx";
 import { useCompose } from "#/state/compose.tsx";
 import { Button, IconButton } from "#/ui/button.tsx";
 import { Empty } from "#/ui/empty.tsx";
-import { Glide } from "#/ui/glide.tsx";
 import { SmallRepostIcon, TrashIcon } from "#/ui/icons.tsx";
 import { Day } from "#/ui/time.tsx";
 import { Tooltip } from "#/ui/tooltip.tsx";
@@ -92,14 +93,18 @@ const PointAt = createContext<(id: string | null) => void>(() => {});
 
 function Waiting() {
   const { data } = useSuspenseQuery(scheduledQuery);
-  const items = useWaiting(data);
-  const shown = useLeaving(items);
+  const shown = useLeaving(useWaiting(data));
   const compose = useCompose();
   const [pointed, setPointed] = useState<string | null>(null);
-  const goTo = useCallback((id: string) => {
-    const place = document.querySelector<HTMLElement>(`[data-key="${id}"]`);
-    place?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
-  }, []);
+  const marks = shown.map((item) => ({
+    id: item.id,
+    dueAt: hasLeft(item) ? item.left.dueAt : item.dueAt,
+    isLeaving: hasLeft(item),
+  }));
+  const goTo = (id: string) =>
+    document
+      .querySelector(`[data-key="${id}"]`)
+      ?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
 
   if (shown.length === 0)
     return (
@@ -114,7 +119,7 @@ function Waiting() {
   return (
     <>
       <div className="max-tablet:px-4">
-        <Horizon items={items} pointed={pointed} onPoint={setPointed} onChoose={goTo} />
+        <Horizon marks={marks} pointed={pointed} onPoint={setPointed} onChoose={goTo} />
         <div className="h-px bg-line" />
       </div>
       <PointAt value={setPointed}>
@@ -128,13 +133,39 @@ function ScheduledRow({ item }: { item: Shown }) {
   const shown = hasLeft(item) ? item.left : item;
   const isDeleting = useIsDeleting(shown.id);
   const isUnreposting = useIsUnreposting(shown.post.id);
-  const isGoing = hasLeft(item) || (shown.what === "repost" ? isUnreposting : isDeleting);
+  const isDeleted = isGone(shown.post) && shown.post.gone === "deleted";
+  const isGoing =
+    hasLeft(item) || isDeleted || (shown.what === "repost" ? isUnreposting : isDeleting);
+  const place = useRef<HTMLDivElement>(null);
+
+  /** After a delete, the keyboard moves to the row that takes its place. */
+  const onClosed = () => {
+    if (pressed !== shown.id) return;
+    const row = place.current?.closest("[data-key]");
+    const next = row?.nextElementSibling ?? row?.previousElementSibling;
+    next?.querySelector<HTMLElement>("[data-delete]")?.focus({ preventScroll: true });
+  };
   return (
-    <Glide value={{ kind: isGoing ? "gone" : "shown", item: shown }}>
-      {(now) => now.kind === "shown" && <WaitingRow item={now.item} />}
-    </Glide>
+    <div ref={place}>
+      <AnimatePresence initial={false} onExitComplete={onClosed}>
+        {!isGoing && (
+          <m.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={settle}
+            className="overflow-y-clip"
+          >
+            <WaitingRow item={shown} />
+          </m.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
+
+/** The one whose bin was pressed last. */
+let pressed = "";
 
 /** Words on the left, the day on the right. Pressing it shows all of it, on a page only you can see. */
 function WaitingRow({ item }: { item: ScheduledItem }) {
@@ -181,7 +212,11 @@ function WaitingRow({ item }: { item: ScheduledItem }) {
             <IconButton
               label={isRepost ? "Cancel this repost" : "Delete this post"}
               data-delete
-              onClick={() => (isRepost ? askToUnrepost(post) : askToDelete(post))}
+              onClick={() => {
+                pressed = id;
+                if (isRepost) askToUnrepost(post);
+                else askToDelete(post);
+              }}
               className="-mt-[7px] -mr-[11px] self-start text-ink-3 hover:bg-liked-fill hover:text-liked"
             >
               <TrashIcon />

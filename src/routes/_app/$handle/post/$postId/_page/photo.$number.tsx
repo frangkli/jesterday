@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { useEffect, useEffectEvent } from "react";
 
 import { photosOf, useLightbox } from "#/features/feed/lightbox.tsx";
@@ -12,9 +12,12 @@ import { postQuery } from "#/lib/queries.ts";
  * that page and only borrows this address, see lightbox.tsx.
  */
 export const Route = createFileRoute("/_app/$handle/post/$postId/_page/photo/$number")({
-  loader: async ({ context: { queryClient }, params: { postId, number } }) => {
+  loader: async ({ context: { queryClient }, params: { handle, postId, number } }) => {
     const { post } = await orNotFound(queryClient.ensureQueryData(postQuery(postId)));
     if (!photosOf(post)[Number(number) - 1]) throw notFound();
+    // Whoever follows a link to it has not been asked yet.
+    if (post.sensitive)
+      throw redirect({ to: "/$handle/post/$postId", params: { handle, postId }, replace: true });
   },
   component: Photo,
 });

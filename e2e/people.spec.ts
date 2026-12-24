@@ -1,0 +1,211 @@
+import { expect, test } from "@playwright/test";
+
+import { open, postsOf, signIn } from "./people.ts";
+
+const PHOTO = "sample/photos/fjord.jpg";
+
+test("following is kept, and only offers to stop when you come back to it", async ({
+  page,
+  context,
+}) => {
+  await signIn(context, "oskarnowak");
+  await open(page, "/elkevdb");
+  const main = page.getByRole("main");
+  const start = main.getByRole("button", { name: "Follow Elke Vandenberghe" });
+  const stop = main.getByRole("button", { name: "Unfollow Elke Vandenberghe" });
+  if (await stop.isVisible()) await stop.click();
+
+  await start.click();
+  await expect(stop).toHaveText("Following");
+  await page.mouse.move(0, 0);
+  await stop.hover();
+  await expect(stop.getByText("Unfollow")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Loading" })).toHaveCount(0);
+
+  await open(page, "/elkevdb");
+  await stop.click();
+  await expect(start).toBeVisible();
+});
+
+test("a new photo, name and handle show everywhere at once", async ({ page, context }) => {
+  await signIn(context, "oskarnowak");
+  await open(page, "/oskarnowak");
+  await page.getByRole("button", { name: "Edit profile" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit profile" });
+  await dialog.getByLabel("Change photo").setInputFiles(PHOTO);
+  const position = dialog.getByRole("group", { name: /^Position of the picture/ });
+  await position.hover();
+  await page.mouse.wheel(0, -400);
+  await expect(dialog.getByRole("slider")).not.toHaveValue("0");
+  await dialog.getByRole("button", { name: "Use it" }).click();
+
+  await dialog.getByLabel("Handle").fill("martaruiz");
+  await expect(dialog.getByText("Someone else has this one.")).toBeVisible();
+  await dialog.getByLabel("Handle").fill("oskar_n");
+  await dialog.getByLabel("Name").fill("Oskar N.");
+  await dialog.getByRole("button", { name: "Save" }).click();
+
+  await expect(page).toHaveURL(/\/oskar_n$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Oskar N." })).toBeVisible();
+  const avatars = page.locator("nav img, main article img").filter({ visible: true });
+  const mine = await page
+    .getByRole("button", { name: "Your account" })
+    .locator("img")
+    .getAttribute("src");
+  expect(mine).toMatch(/^\/media\//);
+  await expect(avatars.first()).toHaveAttribute("src", mine!);
+  await expect(postsOf(page).first().getByText("Oskar N.").first()).toBeVisible();
+
+  // As it was, for whoever runs this again.
+  await page.getByRole("button", { name: "Edit profile" }).click();
+  await dialog.getByLabel("Handle").fill("oskarnowak");
+  await dialog.getByLabel("Name").fill("Oskar Nowak");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL(/\/oskarnowak$/);
+});
+
+test("what someone changed is not thrown away by a slip, not even by Back", async ({
+  page,
+  context,
+}) => {
+  await signIn(context, "oskarnowak");
+  await open(page, "/oskarnowak");
+  await page.getByRole("button", { name: "Edit profile" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit profile" });
+  const question = page.getByRole("alertdialog", { name: "Discard your changes?" });
+  await dialog.getByLabel(/^Bio/).fill("Half a sentence");
+
+  await page.keyboard.press("Escape");
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await page.goBack();
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog.getByLabel(/^Bio/)).toHaveValue("Half a sentence");
+
+  await page.goBack();
+  await question.getByRole("button", { name: "Discard" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\/oskarnowak$/);
+});
+
+test("a block hides both from each other until it ends", async ({
+  page,
+  context,
+  browser,
+  baseURL,
+}) => {
+  await signIn(context, "oskarnowak");
+  await open(page, "/joelpratt");
+  await page.getByRole("button", { name: "More about Joel Pratt" }).click();
+  await page.getByRole("menuitem", { name: "Block @joelpratt" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Block" }).click();
+  await expect(page.getByText("You blocked Joel Pratt")).toBeVisible();
+  await expect(postsOf(page)).toHaveCount(0);
+
+  const other = await browser.newContext({ baseURL });
+  await signIn(other, "joelpratt");
+  const theirs = await other.newPage();
+  await open(theirs, "/oskarnowak");
+  await expect(theirs.getByText("Oskar Nowak blocked you")).toBeVisible();
+  await expect(postsOf(theirs)).toHaveCount(0);
+  await other.close();
+
+  await open(page, "/settings/blocked");
+  await page.getByRole("button", { name: "Unblock Joel Pratt" }).click();
+  await expect(page.getByRole("button", { name: "Block Joel Pratt" })).toBeVisible();
+  await open(page, "/joelpratt");
+  await expect(postsOf(page).first()).toBeVisible();
+});
+
+test("a pinned list is a tab on Home, in the order you give it", async ({ page, context }) => {
+  await signIn(context, "frangkli");
+  await open(page, "/lists");
+  const name = `Bakers ${Date.now() % 1000}`;
+  await page.getByRole("button", { name: "New list" }).click();
+  await page.getByRole("dialog").getByLabel(/^Name/).fill(name);
+  await page.getByRole("button", { name: "Create list" }).click();
+  await page.getByRole("button", { name: "Add people" }).click();
+  await page.getByRole("searchbox", { name: "Add people" }).fill("laylaman");
+  await page.getByRole("button", { name: /^Add / }).first().click();
+  await expect(page.getByRole("button", { name: /^Remove / }).first()).toBeVisible();
+
+  await open(page, "/lists");
+  await page.getByRole("button", { name: `Pin ${name}` }).click();
+  const grip = page.getByRole("button", { name: `Move ${name}. Use the arrow keys` });
+  // It is the last one until it is moved up, past however many there are.
+  const saved = page.waitForResponse("**/api/v1/pinned-lists");
+  await grip.press("ArrowUp");
+  await expect(grip).toBeFocused();
+  await saved;
+  await open(page, "/");
+  const tabs = await page.getByRole("main").getByRole("tab").allTextContents();
+  expect(tabs.at(-2)).toBe(name);
+  await page.getByRole("tab", { name }).click();
+  await expect(postsOf(page).first().getByText("ليلى منصور").first()).toBeVisible();
+
+  await open(page, "/lists");
+  await page.getByRole("link", { name }).click();
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Delete list" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await expect(page).toHaveURL(/\/lists$/);
+  await expect(page.getByRole("link", { name })).toHaveCount(0);
+});
+
+test("a reply arrives at the top of the notifications while they are open", async ({
+  page,
+  context,
+  browser,
+  baseURL,
+}) => {
+  await signIn(context, "frangkli");
+  await open(page, "/frangkli");
+  const post = await postsOf(page).first().getAttribute("data-post");
+  await open(page, "/notifications");
+
+  const other = await browser.newContext({ baseURL });
+  await signIn(other, "oskarnowak");
+  const theirs = await other.newPage();
+  const words = `hello from the tests ${Date.now()}`;
+  await open(theirs, `/frangkli/post/${post}`);
+  await theirs.getByRole("textbox", { name: "Your reply" }).fill(words);
+  await theirs.keyboard.press("Control+Enter");
+
+  const first = page.getByRole("main").getByRole("article").first();
+  await expect(first).toContainText(words);
+  await expect(first.getByRole("img", { name: "New" })).toHaveCount(0);
+
+  // Elsewhere it is a number on the tab.
+  await open(page, "/settings");
+  await theirs
+    .getByRole("article", { name: words })
+    .getByRole("button", { name: /^Like/ })
+    .waitFor();
+  await theirs.getByRole("textbox", { name: "Your reply" }).fill(`${words} again`);
+  await theirs.keyboard.press("Control+Enter");
+  await expect(page).toHaveTitle(/^\(\d+\) Settings/);
+  await other.close();
+});
+
+test("search suggests while you type, and marks what it found", async ({ page, context }) => {
+  await signIn(context, "frangkli");
+  await open(page, "/");
+  await page.keyboard.press("/");
+  await expect(page).toHaveURL(/\/search$/);
+  const field = page.getByRole("main").getByLabel("Search");
+  await expect(field).toBeFocused();
+  await page.keyboard.type("kofi");
+  await expect(page.getByRole("option", { name: /Kofi Mensah/ })).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/kofimensah$/);
+
+  await page.goBack();
+  await field.fill("bread");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/search\?q=bread$/);
+  await expect(page.locator("mark").first()).toHaveText(/bread/i);
+
+  await page.getByRole("button", { name: "Clear" }).click();
+  await page.getByRole("button", { name: "bread", exact: true }).click();
+  await expect(page).toHaveURL(/\/search\?q=bread$/);
+});

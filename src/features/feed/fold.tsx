@@ -40,10 +40,12 @@ export const useFold = (postId: string) =>
   );
 
 const LINE_MS = 7_000;
+const MENU_LEAVES_MS = 200;
 
 /** Stands where a post was, long enough to change your mind. */
 export function FoldLine({ postId, fold }: { postId: string; fold: Fold }) {
   const undo = useRef<HTMLButtonElement>(null);
+  const isUndone = useRef(false);
   // It doesn't close under someone's hand.
   const [isHeld, setHeld] = useState(false);
 
@@ -54,9 +56,23 @@ export function FoldLine({ postId, fold }: { postId: string; fold: Fold }) {
   }, [postId, isHeld]);
 
   useEffect(() => {
-    // The menu gives the keyboard back to its button, which is gone by now.
-    if (document.activeElement === document.body) undo.current?.focus({ preventScroll: true });
+    // The menu wants to give the keyboard back to its button, which is gone by the time it closed.
+    const timer = setTimeout(() => {
+      if (document.activeElement === document.body) undo.current?.focus({ preventScroll: true });
+    }, MENU_LEAVES_MS);
+    return () => clearTimeout(timer);
   }, []);
+
+  useEffect(
+    () => () => {
+      // The post is back, so the keyboard can go on from it.
+      if (isUndone.current)
+        document
+          .querySelector<HTMLElement>(`[data-row][data-post="${postId}"]`)
+          ?.focus({ preventScroll: true });
+    },
+    [postId],
+  );
 
   return (
     <div
@@ -69,7 +85,15 @@ export function FoldLine({ postId, fold }: { postId: string; fold: Fold }) {
       <p role="status" className="min-w-0 text-14 text-pretty wrap-anywhere text-ink-3">
         {fold.words}
       </p>
-      <Button ref={undo} size={32} variant="quiet" onClick={fold.undo}>
+      <Button
+        ref={undo}
+        size={32}
+        variant="quiet"
+        onClick={() => {
+          isUndone.current = true;
+          fold.undo();
+        }}
+      >
         Undo
       </Button>
     </div>

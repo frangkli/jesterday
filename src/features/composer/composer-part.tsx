@@ -15,8 +15,8 @@ interface ComposerPartProps {
   index: number;
   count: number;
   placeholder: string;
-  /** Room to write, as a class, until something else is attached below. */
-  room: string | false;
+  /** How tall it is at least, as a class. */
+  room: string;
   autoFocus: boolean;
   readOnly: boolean;
   onChange: (changes: Partial<DraftPart>) => void;
@@ -70,7 +70,11 @@ export function ComposerPart({
         readOnly={readOnly}
         placeholder={placeholder}
         label={index === 0 ? "Write a post" : `Part ${index + 1}`}
-        className={cn("text-16", room, count > 1 && "pr-8")}
+        className={cn(
+          "text-16 transition-[min-height] duration-320 ease-out",
+          room,
+          count > 1 && "pr-8",
+        )}
       />
       {count > 1 && (
         <button

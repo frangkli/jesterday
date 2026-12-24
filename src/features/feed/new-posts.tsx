@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { api, orpc } from "#/lib/api.ts";
 import { scrollBehavior, settle } from "#/lib/motion.ts";
@@ -55,17 +56,92 @@ function useNewPosts(name: string) {
   return data;
 }
 
-export function NewPosts({ feed }: { feed: string }) {
-  const refreshFeed = useRefreshFeed();
+/** "3 new posts", with who wrote them. The server stops counting at a hundred. */
+function NewWords({ count, people, what }: Omit<NewButtonProps, "onPress">) {
+  return (
+    <>
+      <AvatarStack people={people.slice(0, 3)} />
+      <span className="tabular-nums">
+        {count < 100 ? count : "99+"} new{what && ` ${what}`}
+      </span>
+    </>
+  );
+}
+
+/**
+ * New posts never push what someone is reading. At the top of the feed they wait in a row above the
+ * first post, and further down behind a button that floats there, in `NewPostsButton`.
+ */
+export function NewPostsRow({ feed, onAway }: { feed: string; onAway: (isAway: boolean) => void }) {
   const { count, people } = useNewPosts(feed);
+  const { isRefreshing, refresh: show } = useShowNew(feed);
+  const place = useRef<HTMLDivElement>(null);
+  const [isAway, setAway] = useState(false);
+  const onMove = useEffectEvent((next: boolean) => {
+    setAway(next);
+    onAway(next);
+  });
+  useEffect(() => {
+    if (!place.current) return;
+    // Out of sight is anywhere above the lower edge of the header.
+    const observer = new IntersectionObserver(
+      (entries) => onMove(entries.at(-1)?.isIntersecting === false),
+      { rootMargin: "0px 0px 100% 0px" },
+    );
+    observer.observe(place.current);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={place} role="status" className="-mx-3 max-tablet:mx-0">
+      <AnimatePresence initial={false}>
+        {count > 0 && !isAway && (
+          <m.div
+            className="overflow-y-clip"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={settle}
+          >
+            <button
+              type="button"
+              data-show-new
+              disabled={isRefreshing}
+              onClick={show}
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl text-14 font-medium text-ink transition-colors duration-140 select-none hover:bg-fill disabled:text-ink-3 max-tablet:rounded-none"
+            >
+              <NewWords count={count} people={people} what={count === 1 ? "post" : "posts"} />
+            </button>
+          </m.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/** For in the header, while the row above the feed is out of sight. */
+export function NewPostsButton({ feed, isAway }: { feed: string; isAway: boolean }) {
+  const { count, people } = useNewPosts(feed);
+  const { refresh: show } = useShowNew(feed);
   return (
     <NewButton
-      count={count}
+      count={isAway ? count : 0}
       people={people}
       what={count === 1 ? "post" : "posts"}
-      onPress={() => void refreshFeed(feed)}
+      onPress={show}
     />
   );
+}
+
+function useShowNew(feed: string) {
+  const refreshFeed = useRefreshFeed();
+  const [isRefreshing, setRefreshing] = useState(false);
+  return {
+    isRefreshing,
+    refresh: () => {
+      setRefreshing(true);
+      void refreshFeed(feed).then(() => setRefreshing(false));
+    },
+  };
 }
 
 interface NewButtonProps {
@@ -76,26 +152,26 @@ interface NewButtonProps {
   onPress: () => void;
 }
 
-/** Arrives beside the tabs, where it covers nothing and moves nothing. */
-export function NewButton({ count, people, what, onPress }: NewButtonProps) {
+/** Floats under the header it is in, over whatever someone is reading. */
+export function NewButton({ onPress, ...words }: NewButtonProps) {
   return (
-    <span role="status" className="-mr-2 ml-auto shrink-0">
+    <span
+      role="status"
+      className="pointer-events-none absolute inset-x-0 top-[calc(100%+10px)] flex justify-center"
+    >
       <AnimatePresence>
-        {count > 0 && (
+        {words.count > 0 && (
           <m.button
             type="button"
+            data-show-new
             onClick={onPress}
-            className="press hit flex h-8 items-center gap-2 rounded-lg px-2 text-14 font-medium select-none hover:bg-fill max-tablet:h-11"
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, transition: { duration: 0.1 } }}
+            className="press hit pointer-events-auto flex h-9 items-center gap-2 rounded-full bg-floating pr-3.5 pl-2 text-14 font-medium shadow-floating select-none hover:bg-[color-mix(in_srgb,var(--floating),var(--ink)_4%)] max-tablet:h-11 max-tablet:pr-4 max-tablet:pl-3"
+            initial={{ opacity: 0, y: -14, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, transition: { duration: 0.14 } }}
             transition={settle}
           >
-            <AvatarStack people={people.slice(0, 3)} />
-            <span>
-              {count} new
-              {what && <span className="max-[380px]:hidden"> {what}</span>}
-            </span>
+            <NewWords {...words} />
           </m.button>
         )}
       </AnimatePresence>

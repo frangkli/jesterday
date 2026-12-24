@@ -81,7 +81,7 @@ export function ScheduleControl({
             )}
           >
             <Reveal show={resting}>Goes out </Reveal>
-            <span className="font-medium">
+            <span data-date className="font-medium">
               <RollingText>{label}</RollingText>
             </span>
             <ChevronDownIcon

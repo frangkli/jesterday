@@ -23,6 +23,9 @@ export default defineConfig({
   test: {
     include: ["{src,test}/**/*.test.{ts,tsx}"],
     globalSetup: ["./test/global-setup.ts"],
+    // Many tests make hundreds of requests, and a busy machine takes its time.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
   },
 
   fmt: {

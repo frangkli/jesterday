@@ -1,0 +1,264 @@
+import path from "node:path";
+
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+
+import { complaintsOf, open, postsOf, signIn } from "./people.ts";
+
+const photo = (name: string) => path.join(import.meta.dirname, "../sample/photos", name);
+/** Nobody else says exactly this. */
+const unique = (words: string) => `${words} ${Date.now().toString(36)}`;
+
+test.beforeEach(({ context }) => signIn(context, "frangkli"));
+
+/** The composer in the feed, once the real one is there. */
+async function write(page: Page, words: string) {
+  const field = page.getByRole("textbox", { name: "Write a post" });
+  await field.click();
+  await field.pressSequentially(words);
+}
+const post = (page: Page) => page.getByRole("button", { name: "Post", exact: true }).click();
+const waiting = (page: Page, words: string) =>
+  page.getByRole("main").getByRole("article", { name: words });
+
+async function skip(context: BrowserContext, days: number) {
+  const answer = await context.request.post("/api/local", { data: { action: "skip", days } });
+  expect(answer.ok()).toBe(true);
+}
+
+test("a typed date decides when a post goes out", async ({ page }) => {
+  await open(page, "/");
+  const complaints = complaintsOf(page);
+  const words = unique("Six weeks from now");
+  const count = page.getByRole("link", { name: /^Scheduled/ }).first();
+  const before = Number((await count.innerText()).match(/\d+/)?.[0] ?? 0);
+
+  await write(page, words);
+  await page.keyboard.press("Control+.");
+  await page.keyboard.type("in 6 weeks");
+  const day = await page.getByRole("option", { name: "In 6 weeks" }).innerText();
+  await page.keyboard.press("Enter");
+  // The keyboard is back in the text.
+  await expect(page.getByRole("textbox", { name: "Write a post" })).toBeFocused();
+  await page.keyboard.press("Control+Enter");
+
+  const said = page.getByRole("dialog").filter({ hasText: /Goes out/ });
+  await expect(said).toContainText(day.split("\n").at(-1)!);
+  await expect(count).toContainText(String(before + 1));
+  await said.getByRole("button", { name: "View" }).click();
+  await expect(page).toHaveURL(/\/scheduled$/);
+  await expect(waiting(page, words)).toContainText("in 6 weeks");
+  expect(complaints).toEqual([]);
+});
+
+test("a thread with photos, in the order they were put in", async ({ page }) => {
+  await open(page, "/");
+  const words = unique("Two parts");
+  await write(page, words);
+  await page.getByRole("button", { name: "Add another part" }).click();
+  await page.getByRole("textbox", { name: "Part 2" }).pressSequentially("The second one");
+  await page
+    .locator("[data-composer=inline] input[type=file]")
+    .setInputFiles([photo("door.webp"), photo("coffee.webp")]);
+  // It waits until they are there.
+  await expect(page.getByRole("button", { name: /^Photo 1 of 2/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Photo 1 of 2/ }).press("ArrowRight");
+  await page.getByRole("button", { name: /^Photo 1 of 2/ }).click();
+  await page.getByRole("textbox", { name: /can’t see the photo/ }).fill("A cup of coffee");
+  await page.getByRole("button", { name: "Done" }).click();
+  await post(page);
+  await page.getByRole("button", { name: "View" }).click();
+
+  const row = waiting(page, words);
+  await expect(row).toContainText("1 more part");
+  await row.getByText(words).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Post" })).toBeVisible();
+  await expect(page.getByRole("main").getByText("The second one")).toBeVisible();
+  const photos = page.getByRole("main").getByRole("button", { name: /^Open photo/ });
+  await expect(photos).toHaveCount(2);
+  await expect(photos.first()).toHaveAccessibleName(/A cup of coffee/);
+  // There is no way to change it. The only thing left is to delete it.
+  await expect(page.getByRole("main").getByRole("button", { name: "Delete" })).toBeVisible();
+});
+
+test("a poll goes out with its answers", async ({ page }) => {
+  await open(page, "/");
+  const words = unique("Tea or coffee?");
+  await write(page, words);
+  await page.getByRole("button", { name: "Add a poll" }).click();
+  const button = page.getByRole("button", { name: "Post", exact: true });
+  await expect(button).toBeDisabled();
+  await page.getByRole("textbox", { name: "Answer 1" }).fill("Tea");
+  await page.getByRole("textbox", { name: "Answer 2" }).fill("Coffee");
+  await page.getByRole("button", { name: "Add an answer" }).click();
+  await page.keyboard.type("Neither");
+  await button.click();
+  await page.getByRole("button", { name: "View" }).click();
+  await expect(waiting(page, words)).toContainText("Poll: Tea, Coffee, Neither");
+});
+
+test("a draft survives a reload, and waits in the account when asked to", async ({ page }) => {
+  await open(page, "/saved");
+  const words = unique("Not finished yet");
+  await page.keyboard.press("n");
+  await page.getByRole("textbox", { name: "Write a post" }).pressSequentially(words);
+  await page
+    .locator("[data-composer=dialog] input[type=file]")
+    .setInputFiles([photo("bench.webp")]);
+  const tile = page.getByRole("button", { name: /^Photo\./ });
+  await expect(tile).toBeVisible();
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
+
+  await open(page, "/");
+  await expect(page.getByRole("textbox", { name: "Write a post" })).toHaveValue(words);
+  await expect(tile).toBeVisible();
+
+  await open(page, "/saved");
+  await page.keyboard.press("n");
+  await expect(page.getByRole("textbox", { name: "Write a post" })).toHaveValue(words);
+  await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "View" }).click();
+  const drafts = page.getByRole("dialog", { name: "Drafts" });
+  await expect(drafts.getByRole("button", { name: words })).toContainText("1 photo");
+  await drafts.getByRole("button", { name: words }).click();
+  await expect(page.getByRole("textbox", { name: "Write a post" })).toHaveValue(words);
+
+  // Posting takes it out of the drafts.
+  await post(page);
+  await expect(page.getByRole("textbox", { name: "Write a post" })).toHaveCount(0);
+  await open(page, "/scheduled");
+  await expect(waiting(page, words)).toBeVisible();
+  await page.getByRole("button", { name: "Drafts" }).click();
+  await expect(drafts).toBeVisible();
+  await expect(drafts.getByRole("button", { name: "Delete this draft" }).first()).toBeVisible();
+  await expect(drafts.getByRole("button", { name: words })).toHaveCount(0);
+});
+
+test("two tabs each have a draft of their own", async ({ page, context }) => {
+  await open(page, "/");
+  const [mine, theirs] = [unique("In the first tab"), unique("In the second tab")];
+  await write(page, mine);
+  const second = await context.newPage();
+  await open(second, "/");
+  await expect(second.getByRole("textbox", { name: "Write a post" })).toHaveValue("");
+  await write(second, theirs);
+  await page.reload();
+  await second.reload();
+  await expect(page.getByRole("textbox", { name: "Write a post" })).toHaveValue(mine);
+  await expect(second.getByRole("textbox", { name: "Write a post" })).toHaveValue(theirs);
+  // What a closed tab leaves behind goes to the next one that is opened.
+  await second.close();
+  const third = await context.newPage();
+  await open(third, "/");
+  await expect(third.getByRole("textbox", { name: "Write a post" })).toHaveValue(theirs);
+});
+
+test("what the server refuses comes back, and is never posted twice", async ({ page }) => {
+  await open(page, "/");
+  const words = unique("Only once");
+  await page.route("**/api/v1/posts", (route) =>
+    route.fulfill({
+      status: 422,
+      json: { defined: true, code: "TOO_MANY", status: 422, message: "You can have 500 waiting." },
+    }),
+  );
+  await write(page, words);
+  await post(page);
+  await expect(page.getByText("You can have 500 waiting.")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Write a post" })).toHaveValue(words);
+  await page.unroute("**/api/v1/posts");
+
+  // The answer gets lost on the way, and it is sent again.
+  await page.route(
+    "**/api/v1/posts",
+    async (route) => {
+      await route.fetch();
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await post(page);
+  await expect(page.getByText(/Check your connection/)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Write a post" })).toHaveValue(words);
+  await page.getByRole("button", { name: "Post", exact: true }).dblclick();
+  await expect(page.getByText(/^Goes out .* at/)).toBeVisible();
+  await open(page, "/scheduled");
+  await expect(waiting(page, words)).toHaveCount(1);
+});
+
+test("a reply is out at once, and comes back when it can’t be sent", async ({ page }) => {
+  await open(page, "/kofimensah");
+  const card = postsOf(page).first();
+  const reply = card.getByRole("button", { name: /^Reply/ });
+  await reply.click();
+  const dialog = page.getByRole("dialog", { name: "Reply" });
+  const words = unique("Right away");
+  await dialog.getByRole("textbox", { name: "Your reply" }).pressSequentially(words);
+  await dialog.locator("input[type=file]").setInputFiles([photo("coffee.webp")]);
+  await page.route("**/replies", (route) => route.abort(), { times: 1 });
+  await dialog.getByRole("button", { name: "Reply now" }).click();
+  await expect(page.getByText("Your reply didn’t go out. Check your connection.")).toBeVisible();
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(dialog.getByRole("textbox", { name: "Your reply" })).toHaveValue(words);
+  await expect(dialog.getByRole("button", { name: /^Photo\./ })).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Reply now" }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: "View" }).click();
+  await expect(page.getByRole("region", { name: "Replies" }).getByText(words)).toBeVisible();
+});
+
+test("words shared from another app are in the composer", async ({ page }) => {
+  await open(page, "/compose?text=Read%20this&url=https%3A%2F%2Fexample.com%2Fa");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("textbox", { name: "Write a post" }).last()).toHaveValue(
+    "Read this\nhttps://example.com/a",
+  );
+});
+
+test("a deleted post leaves a note on its day, and the others arrive", async ({
+  page,
+  context,
+  browser,
+  baseURL,
+}) => {
+  const follower = await browser.newContext({ baseURL });
+  await signIn(follower, "martaruiz");
+  const theirs = await follower.newPage();
+  const notes = theirs.getByText(/Frank Li posted but deleted/);
+  await open(theirs, "/?feed=following");
+  const notesBefore = await notes.count();
+  const [kept, deleted] = [unique("This one arrives"), unique("This one doesn’t")];
+  await open(page, "/");
+  for (const words of [kept, deleted]) {
+    await write(page, words);
+    await post(page);
+    await expect(page.getByRole("textbox", { name: "Write a post" })).toHaveValue("");
+  }
+  await open(page, "/scheduled");
+  const row = waiting(page, deleted);
+  await row.getByRole("button", { name: "Delete this post" }).click();
+  const asked = page.getByRole("alertdialog");
+  await expect(asked).toContainText(/deleted something that was supposed to be posted today/);
+  await asked.getByRole("button", { name: "Delete" }).click();
+  await expect(row).toHaveCount(0);
+  await expect(waiting(page, kept)).toBeVisible();
+
+  // Until then nobody can tell.
+  await open(theirs, "/?feed=following");
+  await expect(theirs.getByText(kept)).toHaveCount(0);
+  await expect(notes).toHaveCount(notesBefore);
+
+  await skip(context, 32);
+  await open(theirs, "/?feed=following");
+  await expect(theirs.getByText(kept)).toBeVisible();
+  await expect(theirs.getByText(deleted)).toHaveCount(0);
+  await expect(notes.first()).toHaveText(
+    /(something|things) that (was|were) supposed to be posted yesterday/,
+  );
+  // It is out, so it no longer waits.
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Scheduled" })).toBeVisible();
+  await expect(waiting(page, kept)).toHaveCount(0);
+  await follower.close();
+});

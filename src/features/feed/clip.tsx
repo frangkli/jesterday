@@ -128,6 +128,8 @@ export function Video({ clip }: { clip: Media }) {
   const [isPlaying, setPlaying] = useState(false);
   const [isMuted, setMuted] = useState(true);
   const [isFull, setFull] = useState(false);
+  // Not started yet, or played to its end.
+  const [isAtRest, setAtRest] = useState(true);
   const [time, setTime] = useState(0);
   const { isAwake, wake, rest } = useAwake();
   useAutoplay(video, false);
@@ -139,8 +141,6 @@ export function Video({ clip }: { clip: Media }) {
   }, []);
 
   const seconds = clip.seconds ?? 0;
-  // Not started, or played to its end.
-  const isAtRest = !isPlaying && (time === 0 || time >= Math.floor(seconds));
   const showsTools = !isAtRest && (isAwake || !isPlaying);
 
   const toggle = () => video.current && togglePlaying(video.current);
@@ -176,8 +176,12 @@ export function Video({ clip }: { clip: Media }) {
         playsInline
         preload={clip.poster ? "none" : "metadata"}
         onPointerUp={press}
-        onPlay={() => setPlaying(true)}
+        onPlay={() => {
+          setPlaying(true);
+          setAtRest(false);
+        }}
         onPause={() => setPlaying(false)}
+        onEnded={() => setAtRest(true)}
         onVolumeChange={({ currentTarget }) => setMuted(currentTarget.muted)}
         onTimeUpdate={({ currentTarget }) => setTime(Math.floor(currentTarget.currentTime))}
         className={cn(

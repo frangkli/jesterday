@@ -165,8 +165,14 @@ function Marker({ onReach }: { onReach: () => void }) {
 
 const WIDTHS = ["84%", "62%", "91%", "48%", "73%"];
 
+interface FeedSkeletonProps {
+  count?: number;
+  /** Not for replies, which are mostly words. */
+  hasPhotos?: boolean;
+}
+
 /** Stands in for posts while they load, at the same size, so nothing jumps when they come. */
-export function FeedSkeleton({ count = 5 }: { count?: number }) {
+export function FeedSkeleton({ count = 5, hasPhotos = true }: FeedSkeletonProps) {
   return (
     <div role="status" aria-label="Loading posts">
       {Array.from({ length: count }, (_, index) => (
@@ -183,7 +189,7 @@ export function FeedSkeleton({ count = 5 }: { count?: number }) {
               className="skeleton h-2.5 rounded-full"
               style={{ width: WIDTHS[index % WIDTHS.length] }}
             />
-            {index % 2 === 1 && <span className="skeleton mt-1 h-60 rounded-xl" />}
+            {hasPhotos && index % 2 === 1 && <span className="skeleton mt-1 h-60 rounded-xl" />}
           </span>
         </div>
       ))}

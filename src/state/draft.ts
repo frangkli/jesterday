@@ -174,7 +174,7 @@ const locks = new Map<string, () => void>();
 /** False when another tab has it, and still does after `patience`. */
 function lock(name: string, patience?: number) {
   // Only secure pages have locks. Without them every tab is on its own.
-  if (locks.has(name) || !("locks" in navigator)) return Promise.resolve(true);
+  if (locks.has(name) || !isSecureContext) return Promise.resolve(true);
   const options = patience ? { signal: AbortSignal.timeout(patience) } : { ifAvailable: true };
   return new Promise<boolean>((resolve) => {
     navigator.locks
@@ -331,23 +331,25 @@ export async function restoreDrafts(personId: string) {
   const mine = `${VERSION} ${personId} `;
   if (place === mine) return;
   place = mine;
+  // Someone may have been faster, and then theirs comes first.
+  const goOn = (draft: Draft) => set([draft, ...drafts.filter((other) => !isEmpty(other))]);
   const kept = readKept().map(({ draft }) => draft);
   // Its own first. Right after a reload, the page from before may not have let go of it yet.
   const last = kept.find(({ id }) => id === sessionStorage.getItem(VERSION));
   if (last && (await lock(nameOf(last.id), RELOAD_MS))) {
-    set([last]);
+    goOn(last);
     return;
   }
   for (const draft of kept)
     if (await lock(nameOf(draft.id))) {
-      set([draft]);
+      goOn(draft);
       return;
     }
 }
 
 /** Left on this device and not open anywhere: for the list of drafts. */
 export async function leftBehind() {
-  const held = "locks" in navigator ? ((await navigator.locks.query()).held ?? []) : [];
+  const held = isSecureContext ? ((await navigator.locks.query()).held ?? []) : [];
   const elsewhere = new Set(held.map(({ name }) => name).filter((name) => !locks.has(name ?? "")));
   const busy = new Set([current(), ...leaving].map(({ id }) => id));
   return readKept().filter(({ draft: { id } }) => !busy.has(id) && !elsewhere.has(nameOf(id)));

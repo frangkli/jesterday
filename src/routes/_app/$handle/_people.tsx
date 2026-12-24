@@ -1,8 +1,10 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 
 import { ConnectionsHeader } from "#/features/people/connections.tsx";
+import { PendingPeople } from "#/features/people/pending.tsx";
 import { orNotFound, title } from "#/lib/load.ts";
 import { profileQuery } from "#/lib/queries.ts";
+import { MissingPerson } from "#/shell/page-error.tsx";
 
 /** Who follows someone, whom they follow, and which of them you know. */
 export const Route = createFileRoute("/_app/$handle/_people")({
@@ -18,6 +20,8 @@ export const Route = createFileRoute("/_app/$handle/_people")({
     meta: [title(loaderData ? `People ${loaderData.name} knows` : "Not found")],
   }),
   component: Page,
+  pendingComponent: PendingPeople,
+  notFoundComponent: MissingPerson,
 });
 
 function Page() {

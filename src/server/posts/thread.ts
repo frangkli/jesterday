@@ -70,9 +70,9 @@ export async function listReplies(
   };
 }
 
-/** One line of a conversation. A deleted reply has what was answered to it, or it would not be here. */
 interface ReplyLine {
   id: string;
+  /** Only for a deleted reply: the first answer under it, and how many there are. */
   answer: string | null;
   answers: number;
 }
@@ -104,8 +104,10 @@ async function pageOfReplies(
     // The author, people you follow and you come first. After that newer is better, and each time
     // the likes double is worth six hours.
     relevant: sql`(
-      CASE WHEN posts.deleted_at IS NOT NULL THEN 0 WHEN author_id IN (${authorId}, ${viewer ?? ""}) OR EXISTS (
-        SELECT FROM follows WHERE follower_id = ${viewer ?? ""} AND followed_id = posts.author_id
+      CASE WHEN posts.deleted_at IS NULL AND (
+        author_id IN (${authorId}, ${viewer ?? ""}) OR EXISTS (
+          SELECT FROM follows WHERE follower_id = ${viewer ?? ""} AND followed_id = posts.author_id
+        )
       ) THEN 1e10 ELSE 0 END + ${time} + 6 * 3600 * ln((1 + ${likes})::float8) / ln(2::float8)
     )::bigint`,
     recent: sql`(${time} * 1e6)::bigint`,
@@ -113,13 +115,15 @@ async function pageOfReplies(
   }[sort];
   // The first answer to a deleted reply, or to a deleted one below it. The author's goes first.
   const underDeleted = sql`(
-    WITH RECURSIVE gone AS (
-      SELECT posts.id UNION ALL
-      SELECT answer.id FROM gone JOIN posts answer ON answer.parent_id = gone.id
+    WITH RECURSIVE answer AS (
+      SELECT posts.id, posts.author_id, posts.quote_id, posts.published_at, posts.deleted_at
+      WHERE posts.deleted_at <= clock.as_of
+      UNION ALL
+      SELECT below.id, below.author_id, below.quote_id, below.published_at, below.deleted_at
+      FROM answer JOIN posts below ON below.parent_id = answer.id
       WHERE answer.deleted_at IS NOT NULL
     )
-    SELECT answer.id, count(*) OVER ()::int AS total
-    FROM gone JOIN posts answer ON answer.parent_id = gone.id
+    SELECT answer.id, count(*) OVER ()::int AS total FROM answer
     WHERE ${isWanted(reader, "answer")}
     ORDER BY answer.author_id = ${authorId} DESC, answer.published_at, answer.id
     LIMIT 1
@@ -129,7 +133,7 @@ async function pageOfReplies(
       SELECT posts.id, answer.id AS answer, coalesce(answer.total, 0) AS answers,
         ${rank} AS rank, clock.as_of
       FROM (SELECT ${from?.at ?? sql`now()`}::timestamptz AS as_of) AS clock CROSS JOIN posts
-        LEFT JOIN LATERAL ${underDeleted} answer ON posts.deleted_at IS NOT NULL
+        LEFT JOIN LATERAL ${underDeleted} answer ON true
       WHERE posts.parent_id = ${id} AND posts.published_at <= clock.as_of
         AND (${isWanted(reader, "posts")} OR answer.id IS NOT NULL)
     ) AS reply

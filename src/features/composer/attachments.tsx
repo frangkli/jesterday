@@ -57,6 +57,8 @@ export function Attachments({ media, onChange, onDescribe }: AttachmentsProps) {
   const box = useRef<HTMLUListElement>(null);
   const [width, setWidth] = useState(0);
   const [drag, setDrag] = useState<Drag | null>(null);
+  /** The one that was in hand last. It lies over the others until it is back in its place. */
+  const [top, setTop] = useState("");
   const { size, columns } = layOut(media, width);
   const rows = Math.ceil(media.length / columns);
   const step = { x: size.width + GAP, y: size.height + GAP };
@@ -89,6 +91,7 @@ export function Attachments({ media, onChange, onDescribe }: AttachmentsProps) {
 
   const onDrag = (next: Drag) => {
     setDrag(next);
+    setTop(next.key);
     const column = Math.round(next.x / step.x);
     move(
       next.key,
@@ -97,44 +100,42 @@ export function Attachments({ media, onChange, onDescribe }: AttachmentsProps) {
   };
 
   return (
-    <ul
-      ref={box}
-      className="relative mt-3"
-      style={{ height: rows * step.y - GAP, visibility: width === 0 ? "hidden" : undefined }}
-    >
-      <AnimatePresence initial={false}>
-        {media.map((one, index) => {
-          const held = drag?.key === one.key ? drag : null;
-          const place = held ?? {
-            x: (index % columns) * step.x,
-            y: Math.floor(index / columns) * step.y,
-          };
-          return (
-            <m.li
-              key={one.key}
-              data-key={one.key}
-              className={cn("absolute top-0 left-0", held && "z-1")}
-              initial={{ ...place, ...size, opacity: 0, scale: 0.94 }}
-              animate={{ x: place.x, y: place.y, ...size, opacity: 1, scale: held ? 1.03 : 1 }}
-              exit={{ opacity: 0, scale: 0.94, transition: quick }}
-              transition={held ? { ...settle, x: { duration: 0 }, y: { duration: 0 } } : settle}
-            >
-              <Tile
-                one={one}
-                label={`${nameOf(one)}${media.length > 1 ? ` ${index + 1} of ${media.length}` : ""}`}
-                canMove={media.length > 1}
-                isHeld={held !== null}
-                place={place}
-                onDrag={(at) => onDrag({ key: one.key, ...at })}
-                onDrop={() => setDrag(null)}
-                onStep={(by) => move(one.key, index + by)}
-                onRemove={() => remove(one.key)}
-                onDescribe={() => onDescribe(one.key)}
-              />
-            </m.li>
-          );
-        })}
-      </AnimatePresence>
+    <ul ref={box} className="relative mt-3" style={{ height: rows * step.y - GAP }}>
+      {width > 0 && (
+        <AnimatePresence initial={false}>
+          {media.map((one, index) => {
+            const held = drag?.key === one.key ? drag : null;
+            const place = held ?? {
+              x: (index % columns) * step.x,
+              y: Math.floor(index / columns) * step.y,
+            };
+            return (
+              <m.li
+                key={one.key}
+                data-key={one.key}
+                className={cn("absolute top-0 left-0", one.key === top && "z-1")}
+                initial={{ ...place, ...size, opacity: 0, scale: 0.94 }}
+                animate={{ x: place.x, y: place.y, ...size, opacity: 1, scale: held ? 1.03 : 1 }}
+                exit={{ opacity: 0, scale: 0.94, transition: quick }}
+                transition={held ? { ...settle, x: { duration: 0 }, y: { duration: 0 } } : settle}
+              >
+                <Tile
+                  one={one}
+                  label={`${nameOf(one)}${media.length > 1 ? ` ${index + 1} of ${media.length}` : ""}`}
+                  canMove={media.length > 1}
+                  isHeld={held !== null}
+                  place={place}
+                  onDrag={(at) => onDrag({ key: one.key, ...at })}
+                  onDrop={() => setDrag(null)}
+                  onStep={(by) => move(one.key, index + by)}
+                  onRemove={() => remove(one.key)}
+                  onDescribe={() => onDescribe(one.key)}
+                />
+              </m.li>
+            );
+          })}
+        </AnimatePresence>
+      )}
     </ul>
   );
 }
@@ -280,7 +281,7 @@ const clock = (seconds: number) =>
 
 /** GIFs from a search are silent videos. One from a file is a picture like any other. */
 export const isFilm = ({ kind, url }: Attachment["shown"]) =>
-  kind === "gif" && url.endsWith(".mp4");
+  kind === "gif" && !/^blob:|\.gif$/.test(url);
 
 function Picture({ one: { shown, saved, alt } }: { one: Attachment }) {
   if (isFilm(shown))
