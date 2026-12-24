@@ -331,16 +331,18 @@ export async function restoreDrafts(personId: string) {
   const mine = `${VERSION} ${personId} `;
   if (place === mine) return;
   place = mine;
+  // Someone may have been faster, and then theirs comes first.
+  const goOn = (draft: Draft) => set([draft, ...drafts.filter((other) => !isEmpty(other))]);
   const kept = readKept().map(({ draft }) => draft);
   // Its own first. Right after a reload, the page from before may not have let go of it yet.
   const last = kept.find(({ id }) => id === sessionStorage.getItem(VERSION));
   if (last && (await lock(nameOf(last.id), RELOAD_MS))) {
-    set([last]);
+    goOn(last);
     return;
   }
   for (const draft of kept)
     if (await lock(nameOf(draft.id))) {
-      set([draft]);
+      goOn(draft);
       return;
     }
 }

@@ -1,11 +1,19 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { cn } from "#/lib/cn.ts";
 import { useSaveDraft } from "#/lib/drafts.ts";
+import { useMe } from "#/lib/me.ts";
 import { useIsPhone } from "#/lib/use-media.ts";
 import { useCompose } from "#/state/compose.tsx";
-import { forgetDraft, hasChanges, readDraft, sendOff, useDraft } from "#/state/draft.ts";
+import {
+  forgetDraft,
+  hasChanges,
+  readDraft,
+  restoreDrafts,
+  sendOff,
+  useDraft,
+} from "#/state/draft.ts";
 import { useLayer } from "#/state/layers.ts";
 import { Button } from "#/ui/button.tsx";
 import { backdropClass, dialogClass } from "#/ui/dialog.tsx";
@@ -21,6 +29,11 @@ export function ComposerDialog() {
   const openDrafts = useOpenDrafts();
   const [isAsking, setAsking] = useState(false);
   const { quote } = useDraft();
+  const personId = useMe().person?.id;
+
+  useEffect(() => {
+    if (personId) void restoreDrafts(personId);
+  }, [personId]);
 
   const close = () => {
     if (hasChanges(readDraft())) setAsking(true);
