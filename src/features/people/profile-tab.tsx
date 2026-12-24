@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { redirect, useParams } from "@tanstack/react-router";
+import { redirect, useParams, useRouter } from "@tanstack/react-router";
 import { useLayoutEffect, useRef } from "react";
 
 import { load } from "#/lib/load.ts";
@@ -16,6 +16,9 @@ interface LoaderArgs {
 /** The bar with the name and the one with the tabs, which stay at the top. */
 const BARS = 104;
 
+const isTabOf = (handle: string, pathname: string) =>
+  new RegExp(`^/${handle}(/(replies|reposts|media|likes))?$`).test(pathname);
+
 /** Every tab of a profile is the same page with other posts. */
 export const profileTab = (tab: ProfileTab) => ({
   loader: async ({ context: { queryClient, me }, params: { handle } }: LoaderArgs) => {
@@ -26,12 +29,15 @@ export const profileTab = (tab: ProfileTab) => ({
   },
   component: function Tab() {
     const { handle } = useParams({ from: "/_app/$handle/_profile" });
+    const router = useRouter();
     const box = useRef<HTMLDivElement>(null);
-    // Another tab starts at its first post. When the tabs are still in sight, nothing moves.
+    // Another tab starts at its first post. When the tabs are still in sight, nothing moves, and
+    // neither does it for someone who comes back to this page from somewhere else.
     useLayoutEffect(() => {
+      const from = router.stores.resolvedLocation.get()?.pathname ?? "";
       const top = (box.current?.getBoundingClientRect().top ?? 0) - BARS;
-      if (top < 0) scrollBy({ top, behavior: "instant" });
-    }, []);
+      if (top < 0 && isTabOf(handle, from)) scrollBy({ top, behavior: "instant" });
+    }, [router, handle]);
     return (
       // Always tall enough for the tabs to stay at the top, however little is in it.
       <div ref={box} className="min-h-[calc(100dvh-104px)]">
