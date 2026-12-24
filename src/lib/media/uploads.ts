@@ -7,7 +7,7 @@ import { toast } from "#/ui/toast.ts";
 
 import { preparePhoto, readVideo } from "./photo.ts";
 
-/** Photos are decoded whole, which takes a lot of memory. */
+/** Photos are decoded whole, which takes a lot of memory, and phones have little of it. */
 const AT_ONCE = 2;
 
 export interface Upload {
@@ -130,9 +130,30 @@ const put = (address: string, file: Blob, signal: AbortSignal, onSent: (bytes: n
     request.send(file);
   });
 
-async function send(file: File, shown: Media, signal: AbortSignal, report: Report) {
+/** The photo as it will be posted takes the place of the file, which can be ten times the size. */
+async function shrink(shown: Media, { file, small }: Ready): Promise<Media> {
+  const image = new Image();
+  image.src = URL.createObjectURL(small ?? file);
+  // Decoded before it is shown, so nobody sees the change.
+  await image.decode();
+  return { ...shown, url: URL.createObjectURL(file), small: image.src };
+}
+
+/** Told what is new about a photo: what to show, and then what it is on the server. */
+type OnChange = (key: string, changes: { shown: Media } | { saved: Media }) => void;
+
+interface Sending {
+  file: File;
+  shown: Media;
+  signal: AbortSignal;
+  report: Report;
+  onReady: (shown: Media) => void;
+}
+
+async function send({ file, shown, signal, report, onReady }: Sending) {
   const ready = await inTurn(() => getReady(file, shown, signal, report));
   signal.throwIfAborted();
+  if (shown.kind === "image") onReady(await shrink(shown, ready));
   const {
     media,
     put: address,
@@ -160,19 +181,20 @@ async function send(file: File, shown: Media, signal: AbortSignal, report: Repor
 const FAILED = { image: "A photo", gif: "A GIF", video: "A video" };
 
 /** Gets a file ready and sends it. If that fails it waits for `retryUpload`. */
-export function startUpload(
-  key: string,
-  file: File,
-  shown: Media,
-  onDone: (key: string, saved: Media) => void,
-) {
+export function startUpload(key: string, file: File, shown: Media, onChange: OnChange) {
   const run = async () => {
     const abort = new AbortController();
     jobs.set(key, { progress: 0, hasFailed: false, run: () => void run(), abort });
     change(key, {});
     try {
-      const saved = await send(file, shown, abort.signal, (progress) => change(key, { progress }));
-      onDone(key, saved);
+      const saved = await send({
+        file,
+        shown,
+        signal: abort.signal,
+        report: (progress) => change(key, { progress }),
+        onReady: (ready) => onChange(key, { shown: ready }),
+      });
+      onChange(key, { saved });
       drop(key);
     } catch (error) {
       if (abort.signal.aborted) return;
@@ -197,8 +219,7 @@ export function cancelUpload(key: string) {
 /** What the file picker offers. iPhones turn their own photos into JPEG for a list like this. */
 export const ACCEPTED = "image/jpeg,image/png,image/webp,image/avif,image/gif,video/*";
 
-/** What is in a file, to show it at once. Rejects when this browser can't open it. */
-export async function readFile(file: File): Promise<Media> {
+async function look(file: File): Promise<Media> {
   const url = URL.createObjectURL(file);
   const rest = { id: "", url, small: url, alt: "", color: null, poster: null, seconds: null };
   try {
@@ -217,3 +238,6 @@ export async function readFile(file: File): Promise<Media> {
     throw error;
   }
 }
+
+/** What is in a file, to show it at once. Rejects when this browser can't open it. */
+export const readFile = (file: File) => inTurn(() => look(file));

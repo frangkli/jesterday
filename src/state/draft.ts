@@ -95,11 +95,10 @@ export const lastLink = (text: string) =>
 
 export const isEmptyPart = ({ text, media, poll }: DraftPart) =>
   isBlank(text) && media.length === 0 && poll === null;
-const isReady = ({ text, media, poll }: DraftPart) =>
-  remainingIn(text) >= 0 &&
-  (poll === null
-    ? !isBlank(text) || media.length > 0
-    : !isBlank(text) && answersOf(poll).length > 1);
+const isReady = ({ text, media, poll }: DraftPart) => {
+  if (remainingIn(text) < 0) return false;
+  return poll ? !isBlank(text) && answersOf(poll).length > 1 : !isBlank(text) || media.length > 0;
+};
 
 /** Nothing written in it. What it quotes and when it goes out are no loss. */
 export const isEmpty = ({ parts }: Draft) => parts.every(isEmptyPart);
