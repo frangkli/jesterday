@@ -1,44 +1,123 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { useRef } from "react";
 
+import { useListChanges, useLists } from "#/lib/lists.ts";
+import { useMe } from "#/lib/me.ts";
 import { plural } from "#/lib/plural.ts";
-import { listsQuery } from "#/lib/queries.ts";
+import type { List } from "#/shared/contract.ts";
 import { TitleHeader } from "#/shell/page-header.tsx";
+import { Button, IconButton } from "#/ui/button.tsx";
 import { Empty } from "#/ui/empty.tsx";
-import { PinIcon } from "#/ui/icons.tsx";
+import { useGliding, useSorting } from "#/ui/gliding.ts";
+import { GripIcon, LockIcon, PinIcon, SmallPlusIcon } from "#/ui/icons.tsx";
+import { Tooltip } from "#/ui/tooltip.tsx";
+
+import { listForm } from "./open-dialogs.ts";
 
 export function Lists() {
-  const { data: lists } = useSuspenseQuery(listsQuery);
+  const lists = useLists();
+  const { order: reorder } = useListChanges();
+  const box = useRef<HTMLUListElement>(null);
+  const pinned = lists.filter(({ mine }) => mine.pinned).map(({ id }) => id);
+  const { order, heldId, gripFor } = useSorting(box, pinned, reorder);
+  const inOrder = [
+    ...order.flatMap((id) => lists.find((list) => list.id === id) ?? []),
+    ...lists.filter(({ mine }) => !mine.pinned),
+  ];
+  useGliding(box);
+
+  const create = () => listForm.openWithPayload({});
   return (
     <>
-      <TitleHeader title="Lists" />
+      <TitleHeader
+        title="Lists"
+        end={
+          lists.length > 0 && (
+            <Button size={32} onClick={create} className="-mr-0.5">
+              <SmallPlusIcon className="-ml-1" />
+              New list
+            </Button>
+          )
+        }
+      />
       {lists.length === 0 && (
-        <Empty title="No lists yet">
+        <Empty title="No lists yet" action={{ label: "New list", onClick: create }}>
           A list is a feed of a few people you choose. Pin one and it sits beside your home feed.
         </Empty>
       )}
-      <ul className="pt-2 max-tablet:px-2">
-        {lists.map(({ id, name, description, members, mine }) => (
-          <li key={id}>
-            <Link
-              to="/lists/$listId"
-              params={{ listId: id }}
-              className="press -mx-2 flex items-center gap-4 rounded-lg px-2 py-2.5 hover:bg-fill active:scale-100! max-tablet:mx-0"
-            >
-              <span className="min-w-0 grow">
-                <span className="block truncate text-15 font-medium">{name}</span>
-                {description && (
-                  <span className="block truncate text-14 text-ink-2">{description}</span>
-                )}
-              </span>
-              {mine.pinned && <PinIcon role="img" aria-label="Pinned" className="text-ink-3" />}
-              <span className="shrink-0 text-13 text-ink-3">
-                {plural(members, "person", "people")}
-              </span>
-            </Link>
+      <ul ref={box} className="relative pt-2 max-tablet:px-2">
+        {inOrder.map((list) => (
+          <li
+            key={list.id}
+            data-key={list.id}
+            data-held={list.id === heldId ? "" : undefined}
+            className="relative data-held:z-10"
+          >
+            <ListRow list={list} grip={pinned.length > 1 && list.mine.pinned && gripFor(list.id)} />
           </li>
         ))}
       </ul>
+      {pinned.length > 0 && (
+        <p className="pt-3 text-13 text-ink-3 max-tablet:px-4">
+          Pinned lists are beside your home feed, in this order.
+        </p>
+      )}
     </>
+  );
+}
+
+interface ListRowProps {
+  list: List;
+  grip: ReturnType<ReturnType<typeof useSorting>["gripFor"]> | false;
+}
+
+function ListRow({ list, grip }: ListRowProps) {
+  const { person: me } = useMe();
+  const { pin } = useListChanges();
+  const { id, name, description, members, mine, owner } = list;
+  const about = [owner.id !== me?.id && `By ${owner.name}`, description]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <div className="group/list relative -mx-2 flex items-center gap-1 rounded-lg bg-page pr-1 hover:bg-[color-mix(in_srgb,var(--page),var(--ink)_4%)] in-data-held:shadow-floating max-tablet:mx-0">
+      <Link
+        to="/lists/$listId"
+        params={{ listId: id }}
+        className="flex min-h-13 min-w-0 grow items-center gap-4 rounded-lg px-2 py-2"
+      >
+        <span className="min-w-0 grow">
+          <span className="flex items-center gap-1.5">
+            <span dir="auto" className="truncate text-15 font-medium">
+              {name}
+            </span>
+            {list.private && (
+              <LockIcon role="img" aria-label="Private" className="shrink-0 text-ink-3" />
+            )}
+          </span>
+          {about && <span className="block truncate text-14 text-ink-2">{about}</span>}
+        </span>
+        <span className="shrink-0 text-13 text-ink-3 tabular-nums">
+          {plural(members, "person", "people")}
+        </span>
+      </Link>
+      <Tooltip label={mine.pinned ? "Unpin" : "Pin beside your home feed"}>
+        <IconButton
+          label={`${mine.pinned ? "Unpin" : "Pin"} ${name}`}
+          onClick={() => pin(list, !mine.pinned)}
+          className={mine.pinned ? "text-ink!" : "text-ink-3"}
+        >
+          <PinIcon filled={mine.pinned} />
+        </IconButton>
+      </Tooltip>
+      {grip && (
+        <IconButton
+          label={`Move ${name}. Use the arrow keys`}
+          className="-ml-1 w-7! cursor-grab touch-none text-ink-3 in-data-held:cursor-grabbing"
+          {...grip}
+        >
+          <GripIcon />
+        </IconButton>
+      )}
+    </div>
   );
 }

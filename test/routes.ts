@@ -139,6 +139,7 @@ export function goodInputs({ person, post, poll, me, uploads }: About): Record<s
     "search.posts": { q: "hello", sort: "top", cursor },
     "search.people": { q: handle, cursor: "0" },
     "search.trends": undefined,
+    "search.tags": { q: "bread" },
     "notifications.list": { tab: "all", cursor },
     "notifications.fresh": { tab: "mentions", since: inDays(-30) },
     "notifications.seen": undefined,
@@ -151,6 +152,7 @@ export function goodInputs({ person, post, poll, me, uploads }: About): Record<s
     "lists.people": { id: me.list, what: "members", cursor },
     "lists.follow": { id: me.list, on: true },
     "lists.pin": { id: me.list, on: true },
+    "lists.order": { ids: [me.list] },
     "lists.remove": { id: me.list },
     "media.start": {
       kind: "image",

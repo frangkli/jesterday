@@ -17,6 +17,7 @@ import { PinIcon, SmallRepostIcon } from "#/ui/icons.tsx";
 import { Age, Day } from "#/ui/time.tsx";
 import { Tooltip } from "#/ui/tooltip.tsx";
 
+import { FoldLine, useFold, useIsSelective } from "./fold.tsx";
 import { MediaGrid } from "./media.tsx";
 import { PollView } from "./poll.tsx";
 import { PostActions } from "./post-actions.tsx";
@@ -73,6 +74,8 @@ export function PostAge({ post, at }: { post: PlainPost; at: string }) {
 interface PartBodyProps {
   post: PlainPost;
   part: Part;
+  /** Beside an open photo it would be there twice. */
+  hasMedia: boolean;
   children?: ReactNode;
 }
 
@@ -84,13 +87,13 @@ function withoutLink({ text, link }: Part) {
     : text;
 }
 
-function PartBody({ post, part, children }: PartBodyProps) {
+function PartBody({ post, part, hasMedia, children }: PartBodyProps) {
   const { media, poll, link } = part;
   const text = withoutLink(part);
   return (
     <>
       {text && <PostText>{text}</PostText>}
-      {media.length > 0 && (
+      {hasMedia && media.length > 0 && (
         <MediaGrid media={media} post={post} isCovered={post.sensitive} className="mt-2.5 mb-1.5" />
       )}
       {poll && <PollView post={post} poll={poll} className="mt-2.5 mb-1" />}
@@ -100,14 +103,21 @@ function PartBody({ post, part, children }: PartBodyProps) {
   );
 }
 
+interface PostBodyProps {
+  post: Post;
+  /** All of its parts, for its own page. */
+  isWhole?: boolean;
+  hasMedia?: boolean;
+}
+
 /** Everything someone wrote. Several parts are held together by a line with a dot at each. */
-export function PostBody({ post, isWhole = false }: { post: Post; isWhole?: boolean }) {
+export function PostBody({ post, isWhole = false, hasMedia = true }: PostBodyProps) {
   const shown = isWhole ? post.parts : post.parts.slice(0, PARTS_IN_FEED);
   const quote = post.quote && <Quote quote={post.quote} />;
   const [only] = shown;
   if (only && post.partCount === 1)
     return (
-      <PartBody post={post} part={only}>
+      <PartBody post={post} part={only} hasMedia={hasMedia}>
         {quote}
       </PartBody>
     );
@@ -120,23 +130,19 @@ export function PostBody({ post, isWhole = false }: { post: Post; isWhole?: bool
           // Parts never change places, so the position is their name.
           // oxlint-disable-next-line react/no-array-index-key
           <div key={index} className="relative">
-            {!isWhole && (
-              <>
-                {/* From under the photo, or from the last dot, to the first line of the next part. */}
-                {(!isLast || hasMore) && (
-                  <span
-                    className={cn(
-                      "absolute -bottom-[27px] -left-[33px] w-0.5 bg-ring-strong",
-                      index === 0 ? "top-6 rounded-t-full" : "top-[11px]",
-                    )}
-                  />
+            {/* From under the photo, or from the last dot, to the first line of the next part. */}
+            {(!isLast || hasMore) && (
+              <span
+                className={cn(
+                  "absolute -bottom-[27px] -left-[33px] w-0.5 bg-ring-strong",
+                  index === 0 ? "top-(--line-start,24px) rounded-t-full" : "top-[11px]",
                 )}
-                {index > 0 && (
-                  <span className="absolute top-2 -left-[35px] size-1.5 rounded-full bg-faint" />
-                )}
-              </>
+              />
             )}
-            <PartBody post={post} part={part}>
+            {index > 0 && (
+              <span className="absolute top-2 -left-[35px] size-1.5 rounded-full bg-faint" />
+            )}
+            <PartBody post={post} part={part} hasMedia={hasMedia}>
               {isLast && !hasMore && quote}
             </PartBody>
           </div>
@@ -178,14 +184,26 @@ export function People({ words, people }: { words: string; people: PlainPost["ta
   );
 }
 
-/** One row of any list of posts. A post can become the note of its deletion, or close. */
+const postIn = (row: ShownRow) =>
+  row.kind === "deleted" ? undefined : (row.kind === "closed" ? row.was() : row).post;
+
+/**
+ * One row of any list of posts. A post can become the note of its deletion, or close. The one that
+ * was put away here leaves a line for a moment, with a way back.
+ */
 export function FeedEntry({ item }: { item: ShownRow }) {
+  const row = usePendingRow(item, useIsSelective());
+  const postId = postIn(row)?.id ?? "";
+  const fold = useFold(postId);
+  const value =
+    row.kind === "closed" && fold ? ({ kind: "folded", key: row.key, fold } as const) : row;
   return (
-    <Glide value={usePendingRow(item)}>
-      {(row) => (
+    <Glide value={value}>
+      {(shown) => (
         <>
-          {row.kind === "post" && <FeedPost row={row} />}
-          {row.kind === "deleted" && <DeletionLine row={row} />}
+          {shown.kind === "post" && <FeedPost row={shown} />}
+          {shown.kind === "deleted" && <DeletionLine row={shown} />}
+          {shown.kind === "folded" && <FoldLine postId={postId} fold={shown.fold} />}
         </>
       )}
     </Glide>
@@ -252,7 +270,7 @@ export function MediaWords({ part }: { part: Part | undefined }) {
   return { image: "Photo", gif: "GIF", video: "Video" }[first.kind];
 }
 
-function LinkCard({ link }: { link: Card }) {
+export function LinkCard({ link }: { link: Card }) {
   const { url, site, title, description, image } = link;
   return (
     <a
@@ -283,7 +301,7 @@ function LinkCard({ link }: { link: Card }) {
   );
 }
 
-const GONE = {
+export const GONE = {
   deleted: "This post was deleted.",
   blocked: "You can’t see this post.",
   missing: "This post doesn’t exist.",

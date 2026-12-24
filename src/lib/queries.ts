@@ -46,6 +46,10 @@ export const savedQuery = orpc.posts.saved.infiniteOptions({
 });
 
 export const scheduledQuery = orpc.scheduled.list.queryOptions();
+export const draftsQuery = orpc.drafts.list.queryOptions();
+/** The preview of a page, while someone writes. */
+export const linkQuery = (url: string) =>
+  orpc.media.link.queryOptions({ input: { url }, staleTime: Number.POSITIVE_INFINITY });
 
 export const profileQuery = (handle: string) => orpc.people.get.queryOptions({ input: { handle } });
 
@@ -78,6 +82,18 @@ export const searchPeopleQuery = (q: string) =>
     input: (cursor: string | undefined) => ({ q, cursor }),
   });
 
+/**
+ * Lists that leave out what the reader hid and whom they muted, as the server does. What they put
+ * away while reading one of these goes from it at once.
+ */
+export const selectiveKeys = [
+  orpc.feeds.list.key(),
+  orpc.search.posts.key(),
+  orpc.posts.quotes.key(),
+] as const;
+export const isSelective = ([path]: readonly unknown[]) =>
+  selectiveKeys.some(([other]) => Array.isArray(path) && path.join() === other.join());
+
 export const trendsQuery = orpc.search.trends.queryOptions({ staleTime: 10 * 60_000 });
 
 export const notificationsQuery = (tab: "all" | "mentions") =>
@@ -87,4 +103,22 @@ export const notificationsQuery = (tab: "all" | "mentions") =>
   });
 
 export const listsQuery = orpc.lists.all.queryOptions({ input: {} });
+/** Your lists, each with whether this person is in it. */
+export const listsWithQuery = (personId: string) =>
+  orpc.lists.all.queryOptions({ input: { personId } });
 export const listQuery = (id: string) => orpc.lists.get.queryOptions({ input: { id } });
+export const listPeopleQuery = (id: string, what: "members" | "followers") =>
+  orpc.lists.people.infiniteOptions({
+    ...pages,
+    input: (cursor: string | undefined) => ({ id, what, cursor }),
+  });
+
+export const mutedQuery = orpc.me.muted.infiniteOptions({
+  ...pages,
+  input: (cursor: string | undefined) => ({ cursor }),
+});
+export const blockedQuery = orpc.me.blocked.infiniteOptions({
+  ...pages,
+  input: (cursor: string | undefined) => ({ cursor }),
+});
+export const mutedWordsQuery = orpc.me.words.queryOptions();

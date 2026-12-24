@@ -1,27 +1,64 @@
+import { useEffect, useState } from "react";
+
 import { cn } from "#/lib/cn.ts";
 import { formatDayShort, monthFromNow } from "#/lib/dates.ts";
 import { useMe } from "#/lib/me.ts";
 import { useClock } from "#/state/clock.ts";
 import { useCompose } from "#/state/compose.tsx";
+import { restoreDrafts } from "#/state/draft.ts";
 import { Avatar } from "#/ui/avatar.tsx";
 import { ChevronDownIcon } from "#/ui/icons.tsx";
 
+/** With whatever was being written when the page was closed. */
+async function loadComposer(personId: string) {
+  const [{ Composer }] = await Promise.all([import("./composer.tsx"), restoreDrafts(personId)]);
+  return { Composer };
+}
+
+const box =
+  "rounded-2xl bg-raised shadow-raised transition-shadow duration-200 ease-soft focus-within:shadow-raised-focus";
+
 /**
- * The composer in the feed while nobody writes in it. It is part of the first HTML and needs no
- * code of its own, so the real one can be fetched when someone reaches for it.
+ * The composer in the feed. What is in the first HTML only looks like one: the real one comes right
+ * after, because there is a lot in it that nobody needs in order to read.
  */
 export function InlineComposer({ className }: { className?: string }) {
   const { person } = useMe();
-  const clock = useClock();
-  const compose = useCompose();
+  const { isOpen } = useCompose();
+  const [loaded, setLoaded] = useState<Awaited<ReturnType<typeof loadComposer>>>();
+  const personId = person?.id;
+  const [wasPressed, setPressed] = useState(false);
+
+  useEffect(() => {
+    if (personId) void loadComposer(personId).then(setLoaded);
+  }, [personId]);
+
   if (!person) return null;
+  return (
+    <div className={className}>
+      {loaded ? (
+        <loaded.Composer place="inline" paused={isOpen} autoFocus={wasPressed} className={box} />
+      ) : (
+        <Resting person={person} onPress={() => setPressed(true)} />
+      )}
+    </div>
+  );
+}
+
+interface RestingProps {
+  person: { name: string; avatar: string | null };
+  onPress: () => void;
+}
+
+function Resting({ person, onPress }: RestingProps) {
+  const clock = useClock();
   return (
     <button
       type="button"
-      onClick={() => compose.open()}
+      onClick={onPress}
       className={cn(
-        "relative flex h-12 w-full cursor-text items-center rounded-2xl bg-raised pr-3 pl-13 text-left shadow-raised select-none",
-        className,
+        box,
+        "relative flex h-12 w-full cursor-text items-center pr-3 pl-13 text-left select-none",
       )}
     >
       <Avatar person={person} size={24} className="absolute! left-4" />

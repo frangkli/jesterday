@@ -656,6 +656,10 @@ export const contract = {
       .input(z.object({ q: z.string().check(z.maxLength(200)), cursor: Cursor }))
       .output(page(PersonCard)),
     trends: get("/trends").output(z.array(Trend)),
+    /** For `#` while writing: tags that start like that, the most used first, at most eight. */
+    tags: get("/find-tags")
+      .input(z.object({ q: z.string().check(z.maxLength(50)) }))
+      .output(z.array(Trend)),
   },
 
   notifications: {
@@ -701,6 +705,10 @@ export const contract = {
       .output(Done),
     pin: put("/lists/{id}/pinned")
       .input(z.extend(Switch, { id: Id }))
+      .output(Done),
+    /** The order of the pinned ones. Ids of others are ignored, and pinned ones left out go last. */
+    order: put("/pinned-lists")
+      .input(z.object({ ids: z.array(Id).check(z.maxLength(20)) }))
       .output(Done),
   },
 

@@ -163,6 +163,39 @@ export const MuteIcon = icon(16, () => (
 export const FlagIcon = icon(16, () => (
   <path d="M3.75 13.75V3.1c1.5-.75 2.85-.5 4.25.1s2.75.75 4.25.1v5.9c-1.5.65-2.85.5-4.25-.1s-2.75-.85-4.25-.1" />
 ));
+export const QuoteIcon = icon(16, () => (
+  <>
+    <path d="M6.6 4.25c-2.1.6-3.35 2.2-3.35 4.55v2.1c0 .5.4.9.9.9h1.7c.5 0 .9-.4.9-.9V9.2c0-.5-.4-.9-.9-.9h-2.5" />
+    <path d="M12.6 4.25c-2.1.6-3.35 2.2-3.35 4.55v2.1c0 .5.4.9.9.9h1.7c.5 0 .9-.4.9-.9V9.2c0-.5-.4-.9-.9-.9h-2.5" />
+  </>
+));
+export const SmallReplyIcon = icon(16, () => (
+  <path d="M8.1 2.6a5.5 5.5 0 1 1-2.54 10.38l-2.2.6a.5.5 0 0 1-.61-.61l.57-2.13A5.5 5.5 0 0 1 8.1 2.6Z" />
+));
+export const ShareIcon = icon(16, () => (
+  <>
+    <path d="M8 9.75V2.6M5.4 5 8 2.4 10.6 5" />
+    <path d="M3.25 8.5v3c0 1.1.9 2 2 2h5.5a2 2 0 0 0 2-2v-3" />
+  </>
+));
+export const EyeOffIcon = icon(16, () => (
+  <>
+    <path d="M6.6 4.05A6.2 6.2 0 0 1 8 3.9c2.75 0 4.9 1.65 6.15 4.1a8.6 8.6 0 0 1-1.35 1.95M4.3 5.05A8.2 8.2 0 0 0 1.85 8C3.1 10.45 5.25 12.1 8 12.1c1.15 0 2.2-.3 3.15-.8" />
+    <path d="M6.75 6.9a1.75 1.75 0 0 0 2.4 2.4M2.75 2.75l10.5 10.5" />
+  </>
+));
+export const BellOffIcon = icon(16, () => (
+  <>
+    <path d="M5.1 3.55A3.9 3.9 0 0 1 11.9 6.3v1.6M4 6.3c0 .5.1 1.9-.35 2.7l-.8 1.45c-.2.35.05.8.45.8h7.95" />
+    <path d="M6.6 13.5c.35.35.85.55 1.4.55s1.05-.2 1.4-.55M2.75 2.75l10.5 10.5" />
+  </>
+));
+export const FollowIcon = icon(16, () => (
+  <>
+    <circle cx="6.5" cy="5.25" r="2.6" />
+    <path d="M1.9 13.1c.6-1.8 2.4-3 4.6-3 .95 0 1.8.2 2.55.6M12 9.5v4M10 11.5h4" />
+  </>
+));
 export const KeyboardIcon = icon(16, () => (
   <>
     <rect x="1.75" y="4" width="12.5" height="8" rx="2" />
@@ -237,13 +270,84 @@ export const LogOutIcon = icon(16, () => (
   </>
 ));
 
+export const SmallCheckListIcon = icon(16, () => (
+  <>
+    <path d="M2.75 4h7M2.75 8h4.5M2.75 12h4.5" />
+    <path d="m9.25 10.75 1.75 1.75 3-3.5" />
+  </>
+));
+export const BlockIcon = icon(16, () => (
+  <>
+    <circle cx="8" cy="8" r="5.5" />
+    <path d="m4.25 4.25 7.5 7.5" />
+  </>
+));
+export const LockIcon = icon(16, () => (
+  <>
+    <rect x="3.25" y="7" width="9.5" height="6.5" rx="1.75" />
+    <path d="M5.25 6.75V5a2.75 2.75 0 0 1 5.5 0v1.75" />
+  </>
+));
+export const PenIcon = icon(16, () => (
+  <path d="m10.9 2.9 2.2 2.2a.9.9 0 0 1 0 1.27L6.4 13.1l-3.4.75.75-3.4 6.6-6.75a.9.9 0 0 1 .55-.8Z" />
+));
+export const GripIcon = icon(16, () => (
+  <g fill="currentColor" stroke="none">
+    {[4, 8, 12].flatMap((y) => [
+      <circle key={`${y} left`} cx="6" cy={y} r="1.1" />,
+      <circle key={`${y} right`} cx="10" cy={y} r="1.1" />,
+    ])}
+  </g>
+));
+export const ClockIcon = icon(16, () => (
+  <>
+    <circle cx="8" cy="8" r="5.5" />
+    <path d="M8 5v3.25l2 1.25" />
+  </>
+));
+export const SmallPlusIcon = icon(16, () => <path d="M8 3.25v9.5M3.25 8h9.5" />);
+
 /* On photos and videos, 20px */
+export const CameraIcon = icon(20, () => (
+  <>
+    <path d="M7.4 4.3c.3-.5.8-.8 1.4-.8h2.4c.6 0 1.1.3 1.4.8l.7 1.2h1.45c1.1 0 2 .9 2 2v6.75c0 1.1-.9 2-2 2H5.25a2 2 0 0 1-2-2V7.5c0-1.1.9-2 2-2H6.7l.7-1.2Z" />
+    <circle cx="10" cy="10.75" r="2.75" />
+  </>
+));
+export const StackIcon = icon(20, () => (
+  <>
+    <rect x="3.5" y="6.5" width="10" height="10" rx="2" />
+    <path d="M7 3.75h7.25a2.25 2.25 0 0 1 2.25 2.25v7.25" />
+  </>
+));
 export const PlayIcon = icon(20, () => (
   <path
     d="M6.75 4.6v10.8c0 .75.82 1.2 1.45.8l8.4-5.4a.95.95 0 0 0 0-1.6l-8.4-5.4a.95.95 0 0 0-1.45.8Z"
     fill="currentColor"
     stroke="none"
   />
+));
+export const PauseIcon = icon(20, () => (
+  <path d="M7.25 5v10M12.75 5v10" strokeWidth={2.75} strokeLinecap="round" />
+));
+const SPEAKER = "M9.5 4.25 6 7.25H3.9a.9.9 0 0 0-.9.9v3.7c0 .5.4.9.9.9H6l3.5 3V4.25Z";
+export const SoundIcon = icon(20, () => (
+  <>
+    <path d={SPEAKER} fill="currentColor" />
+    <path d="M12.6 7.6a3.4 3.4 0 0 1 0 4.8M14.9 5.3a6.65 6.65 0 0 1 0 9.4" />
+  </>
+));
+export const MutedIcon = icon(20, () => (
+  <>
+    <path d={SPEAKER} fill="currentColor" />
+    <path d="m12.75 8 4 4M16.75 8l-4 4" />
+  </>
+));
+export const ExpandIcon = icon(20, () => (
+  <path d="M11.75 3.75h4.5v4.5M8.25 16.25h-4.5v-4.5M16 4l-4.25 4.25M4 16l4.25-4.25" />
+));
+export const ShrinkIcon = icon(20, () => (
+  <path d="M16.25 8.25h-4.5v-4.5M3.75 11.75h4.5v4.5M12 8l4.25-4.25M8 12l-4.25 4.25" />
 ));
 
 /* Printed on keys, 12px */

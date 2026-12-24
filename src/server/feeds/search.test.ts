@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import { addPeople, addPosts, follow, hoursAgo, useDatabase } from "../../../test/scene.ts";
-import { listTrends, parseQuery, searchPosts } from "./search.ts";
+import { findTags, listTrends, parseQuery, searchPosts } from "./search.ts";
 
 const world = useDatabase();
 
@@ -218,4 +218,7 @@ test("trends are the tags that the most different people used this week", async 
     { tag: "fox", posts: 3 },
     { tag: "loud", posts: 3 },
   ]);
+  expect(await findTags(db, null, "#FO")).toEqual([{ tag: "fox", posts: 3 }]);
+  expect(await findTags(db, null, "ox")).toEqual([]);
+  expect(await findTags(db, null, "%")).toEqual([]);
 });

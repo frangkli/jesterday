@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-import type { FeedRow, Gone, PersonCard, PlainPost, Post } from "#/shared/contract.ts";
+import type { FeedRow, Gone, Person, PersonCard, PlainPost, Post } from "#/shared/contract.ts";
 
 /** What a change makes of one thing. Null takes it out of the list it is in. */
 type Change = (node: object) => object | null;
@@ -74,6 +74,15 @@ export function changePerson(
   changeCached(client, (node) => (isCard(node) && node.id === id ? change(node) : node));
 }
 
+const isPerson = (node: object): node is Person => "handle" in node && "avatar" in node;
+
+/** Someone has a new name, handle or photo. It shows on everything they are named on. */
+export function changeName(client: QueryClient, { id, handle, name, avatar }: Person) {
+  changeCached(client, (node) =>
+    isPerson(node) && node.id === id ? { ...node, handle, name, avatar } : node,
+  );
+}
+
 /** A feed row that closed while the reader was there. The next fetch leaves it out. */
 export interface ClosedRow {
   kind: "closed";
@@ -93,13 +102,31 @@ export const closed = (row: PostRow): ClosedRow => ({
   was: () => row,
 });
 
-/** Closes every post row in these queries that matches, in place, so nothing else jumps. */
+/**
+ * Closes every post row that matches, in place, so nothing else jumps. `under` are the lists to look
+ * in, by how their keys start. Without it, all of them.
+ */
 export function closeRows(
   client: QueryClient,
   matches: (row: PostRow) => boolean,
-  under?: readonly unknown[],
+  under: readonly (readonly unknown[] | undefined)[] = [undefined],
 ) {
-  changeCached(client, (node) => (isPostRow(node) && matches(node) ? closed(node) : node), under);
+  for (const key of under)
+    changeCached(client, (node) => (isPostRow(node) && matches(node) ? closed(node) : node), key);
+}
+
+/** Takes someone's posts out of these conversations. Fetching them again brings them back. */
+export function leaveOut(
+  client: QueryClient,
+  authorId: string,
+  gone: Gone["gone"],
+  under: readonly unknown[],
+) {
+  changeCached(
+    client,
+    (node): object => (isWhole(node) && node.author.id === authorId ? { id: node.id, gone } : node),
+    under,
+  );
 }
 
 const isClosedRow = (node: object): node is ClosedRow => "kind" in node && node.kind === "closed";

@@ -1,10 +1,14 @@
-import { useNavigate } from "@tanstack/react-router";
-import type { ComponentProps, ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate, useRouter } from "@tanstack/react-router";
+import { type ComponentProps, type ReactNode, type RefObject, useRef } from "react";
 
+import { useSignInFirst } from "#/lib/changes.ts";
 import { cn } from "#/lib/cn.ts";
 import { formatWeekday } from "#/lib/dates.ts";
+import { useMe } from "#/lib/me.ts";
 import { plural } from "#/lib/plural.ts";
 import { useLike, useSave } from "#/lib/posts.ts";
+import { profileQuery } from "#/lib/queries.ts";
 import type { PlainPost } from "#/shared/contract.ts";
 import { useClock } from "#/state/clock.ts";
 import { Count, formatCount } from "#/ui/count.tsx";
@@ -12,6 +16,7 @@ import { HeartIcon, MoreIcon, ReplyIcon, RepostIcon, SaveIcon } from "#/ui/icons
 import { createMenu, MenuTrigger } from "#/ui/menu-trigger.tsx";
 import { toast } from "#/ui/toast.ts";
 
+import { useIsSelective } from "./fold.tsx";
 import { postLink } from "./row.tsx";
 
 interface ActionProps extends ComponentProps<"button"> {
@@ -104,7 +109,9 @@ export function LikeAction({ post, className }: { post: PlainPost; className?: s
 export function useToggleSaved() {
   const save = useSave();
   const navigate = useNavigate();
+  const signInFirst = useSignInFirst();
   return (post: PlainPost) => {
+    if (signInFirst()) return;
     save(post);
     if (post.mine.saved) toast("Removed from saved");
     else toast("Saved", { label: "View", onClick: () => void navigate({ to: "/saved" }) });
@@ -113,11 +120,13 @@ export function useToggleSaved() {
 
 /** Opens a post with the keyboard already in its reply box. */
 export function useReplyTo() {
-  const navigate = useNavigate();
+  const router = useRouter();
+  const signInFirst = useSignInFirst();
   return (post: PlainPost) => {
+    if (signInFirst(router.buildLocation(postLink(post)).href)) return;
     const field = document.querySelector<HTMLElement>(`[data-reply-field="${post.id}"]`);
     if (field) field.focus();
-    else void navigate({ ...postLink(post), state: { reply: true } });
+    else void router.navigate({ ...postLink(post), state: { reply: true } });
   };
 }
 
@@ -136,54 +145,70 @@ function ReplyAction({ post, hasCount }: { post: PlainPost; hasCount?: boolean }
 }
 
 /** What is in them is in post-menus.tsx. */
-export const repostMenu = createMenu<PlainPost>();
+export const repostMenu = createMenu<RepostOptions>();
 export const moreMenu = createMenu<MoreOptions>();
+
+export interface RepostOptions {
+  post: PlainPost;
+  /** Another date is chosen beside the button that opened the menu. */
+  button: RefObject<HTMLButtonElement | null>;
+}
 
 export interface MoreOptions {
   post: PlainPost;
   /** Where there is no button for it, saving is in here too. */
   canSave: boolean;
+  /** Whether putting it away leaves a line where it is. */
+  folds: boolean;
 }
 
 function RepostAction({ post }: { post: PlainPost }) {
   const clock = useClock();
+  const button = useRef<HTMLButtonElement>(null);
+  const { person: me } = useMe();
+  const signInFirst = useSignInFirst();
   const { repost } = post.mine;
   const mine =
     repost &&
     (repost.live
       ? "You reposted this"
       : `Your repost goes out ${formatWeekday(new Date(repost.dueAt), clock)}`);
+  const props = {
+    label: `${mine ?? "Repost"}. ${counted(post.counts.reposts, "repost")}`,
+    count: post.counts.reposts,
+    tone: "reposted",
+    on: repost?.live,
+    // Green once it is on its way. The number stays grey until it has gone up.
+    children: <RepostIcon className={cn(repost && "text-reposted")} />,
+  } as const;
+  if (!me) return <Action {...props} onClick={() => signInFirst()} />;
   return (
     <MenuTrigger
       handle={repostMenu}
-      payload={post}
+      payload={{ post, button }}
       tooltip={mine ?? undefined}
+      trigger={<Action ref={button} data-repost {...props} />}
+    />
+  );
+}
+
+function MoreAction({ post, canSave = false }: { post: PlainPost; canSave?: boolean }) {
+  const folds = useIsSelective();
+  const client = useQueryClient();
+  // The menu says whether you follow its author. By the time it opens, it knows.
+  const prepare = () => void client.prefetchQuery(profileQuery(post.author.handle));
+  return (
+    <MenuTrigger
+      handle={moreMenu}
+      payload={{ post, canSave, folds }}
       trigger={
-        <Action
-          label={`${mine ?? "Repost"}. ${counted(post.counts.reposts, "repost")}`}
-          count={post.counts.reposts}
-          tone="reposted"
-          on={repost?.live}
-        >
-          {/* Green once it is on its way. The number stays grey until it has gone up. */}
-          <RepostIcon className={cn(repost && "text-reposted")} />
+        <Action label="More" onPointerEnter={prepare} onFocus={prepare}>
+          <MoreIcon />
         </Action>
       }
     />
   );
 }
-
-const MoreAction = ({ post, canSave = false }: { post: PlainPost; canSave?: boolean }) => (
-  <MenuTrigger
-    handle={moreMenu}
-    payload={{ post, canSave }}
-    trigger={
-      <Action label="More">
-        <MoreIcon />
-      </Action>
-    }
-  />
-);
 
 export function PostActions({ post, className }: { post: PlainPost; className?: string }) {
   const { saved } = post.mine;

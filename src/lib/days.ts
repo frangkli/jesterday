@@ -1,4 +1,4 @@
-import { addMonths, MAX_MONTHS } from "#/shared/schedule.ts";
+import { latestDue, soonestDue } from "#/shared/schedule.ts";
 
 /** Days as this device counts them, for choosing one. What people read comes from dates.ts. */
 const DAY = 86_400_000;
@@ -46,18 +46,20 @@ export function withTime(day: Date, time: Date) {
   return next;
 }
 
-/** The soonest and latest day a post can go out, seen from `now`. */
+/** When a post can go out, seen from `now`. */
 export interface DueRange {
   now: Date;
+  soonest: Date;
+  latest: Date;
+  /** The days those are on. Only part of each can be used. */
   first: Date;
   last: Date;
 }
 
-export const dueRange = (now: Date): DueRange => ({
-  now,
-  first: startOfDay(addDays(now, 7)),
-  last: startOfDay(addMonths(now, MAX_MONTHS)),
-});
+export function dueRange(now: Date): DueRange {
+  const [soonest, latest] = [soonestDue(now), latestDue(now)];
+  return { now, soonest, latest, first: startOfDay(soonest), last: startOfDay(latest) };
+}
 
 export type DayStatus = "ok" | "soon" | "late";
 
@@ -67,9 +69,14 @@ export function dayStatus(date: Date, { first, last }: DueRange): DayStatus {
   return day > last ? "late" : "ok";
 }
 
-export function clampDay(date: Date, range: DueRange) {
-  const status = dayStatus(date, range);
-  if (status === "soon") return withTime(range.first, date);
-  if (status === "late") return withTime(range.last, date);
-  return date;
+/** The same for a moment, to the minute, because that is as exact as anyone can choose. */
+export function dueStatus(date: Date, { soonest, latest }: DueRange): DayStatus {
+  if (date < withTime(soonest, soonest)) return "soon";
+  return date > latest ? "late" : "ok";
+}
+
+/** The nearest moment a post can go out. */
+export function clampDue(date: Date, { soonest, latest }: DueRange) {
+  if (date < soonest) return soonest;
+  return date > latest ? latest : date;
 }

@@ -31,6 +31,15 @@ export function useGoBack() {
   };
 }
 
+export function BackButton() {
+  const goBack = useGoBack();
+  return (
+    <IconButton label="Back" data-back onClick={goBack} className="mr-1.5 -ml-2 text-ink">
+      <BackIcon />
+    </IconButton>
+  );
+}
+
 interface TitleHeaderProps {
   title: ReactNode;
   /** A page you come to from another one. The ones in the navigation have no way back. */
@@ -38,17 +47,10 @@ interface TitleHeaderProps {
   end?: ReactNode;
 }
 
-export function TitleHeader({ title, back, end }: TitleHeaderProps) {
-  const goBack = useGoBack();
-  return (
-    <PageHeader>
-      {back && (
-        <IconButton label="Back" data-back onClick={goBack} className="mr-1.5 -ml-2 text-ink">
-          <BackIcon />
-        </IconButton>
-      )}
-      <h1 className="min-w-0 truncate text-15 font-strong">{title}</h1>
-      {end && <div className="ml-auto">{end}</div>}
-    </PageHeader>
-  );
-}
+export const TitleHeader = ({ title, back, end }: TitleHeaderProps) => (
+  <PageHeader>
+    {back && <BackButton />}
+    <h1 className="min-w-0 truncate text-15 font-strong">{title}</h1>
+    {end && <div className="ml-auto">{end}</div>}
+  </PageHeader>
+);

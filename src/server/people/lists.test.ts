@@ -123,6 +123,10 @@ test("at most five are pinned, and they come first in the order you pinned them"
   await pin(4, false);
   expect((await names(ann)).slice(0, 3)).toEqual(["3", "1", "2"]);
 
+  // Another order. The one that is left out stays behind the others, and a list of nobody’s is ignored.
+  await world.as(ann).lists.order({ ids: [lists[1]!, newId(), lists[2]!, lists[0]!] });
+  expect((await names(ann)).slice(0, 4)).toEqual(["2", "3", "1", expect.stringMatching(/[46]/)]);
+
   // Pinning someone else's list also follows it.
   const { id } = await create(bob, { name: "Bob’s" });
   await world.as(ann).lists.pin({ id, on: true });
