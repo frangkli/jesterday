@@ -139,7 +139,7 @@ function DraftRow({ item: { at, body, isOnlyHere }, onOpen, onDelete }: DraftRow
   const details = detailsOf(body);
   if (isOnlyHere) details.push("Only on this device");
   return (
-    <div className="group/draft relative flex items-start gap-3 rounded-lg px-2.5 py-3 transition-colors duration-140 hover:bg-fill">
+    <div className="group/draft relative flex items-start gap-3 rounded-lg px-2.5 py-3 hover-fade hover:bg-fill">
       <button
         type="button"
         onClick={onOpen}

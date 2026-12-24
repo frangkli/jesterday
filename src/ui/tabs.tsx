@@ -21,7 +21,7 @@ export function Tabs<Value extends string>({ value, tabs, className }: TabsProps
             value={tab.value}
             nativeButton={false}
             render={tab.link}
-            className="hit flex h-full shrink-0 items-center text-15 font-medium text-ink-3 transition-colors duration-140 select-none hover:text-ink data-active:text-ink"
+            className="hit flex h-full shrink-0 items-center text-15 font-medium text-ink-3 hover-fade select-none hover:text-ink data-active:text-ink"
           >
             {tab.label}
           </Base.Tab>

@@ -27,7 +27,7 @@ export const ReplyPolicyMenu = ({ value, onChange }: ReplyPolicyMenuProps) => (
       <button
         type="button"
         aria-label={`${WORDS[value]} Change it`}
-        className="hit rounded-[3px] text-ink-2 underline decoration-ink/30 underline-offset-2 transition-colors duration-140 hover:text-ink hover:decoration-ink data-popup-open:text-ink"
+        className="hit rounded-[3px] text-ink-2 underline decoration-ink/30 underline-offset-2 hover-fade hover:text-ink hover:decoration-ink data-popup-open:text-ink"
       >
         {WORDS[value]}
       </button>

@@ -51,7 +51,7 @@ function Recent({ onSearch }: { onSearch: (words: string) => void }) {
         <button
           type="button"
           onClick={forgetAllSearches}
-          className="hit rounded-[3px] text-13 text-ink-3 transition-colors duration-140 hover:text-ink"
+          className="hit rounded-[3px] text-13 text-ink-3 hover-fade hover:text-ink"
         >
           Clear
         </button>

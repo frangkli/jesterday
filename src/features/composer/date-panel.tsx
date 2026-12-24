@@ -371,7 +371,7 @@ export function DatePanel({
                         <p
                           role="status"
                           className={cn(
-                            "-mt-1 pb-3 text-13 transition-colors duration-140",
+                            "-mt-1 pb-3 text-13 hover-fade",
                             outOfRange ? "text-liked" : "text-ink-3",
                           )}
                         >

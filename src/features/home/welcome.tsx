@@ -78,7 +78,7 @@ export function Welcome({ arrivals }: { arrivals: Arrival[] }) {
       </ul>
       <Link
         to="/about"
-        className="hit my-10 self-start rounded-[3px] text-14 text-ink-3 transition-colors duration-140 hover:text-ink"
+        className="hit my-10 self-start rounded-[3px] text-14 text-ink-3 hover-fade hover:text-ink"
       >
         How it works
       </Link>
@@ -106,7 +106,7 @@ function ArrivedLine({ arrival, delay }: { arrival: Arrival; delay: number }) {
         <span dir="auto" className="comes-up" style={{ animationDelay: `${delay + ROLL_MS}ms` }}>
           {text}
         </span>{" "}
-        <span className="text-15 tracking-normal text-ink-3 transition-colors duration-140 group-hover/line:text-ink">
+        <span className="text-15 tracking-normal text-ink-3 hover-fade group-hover/line:text-ink group-hover/line:duration-0">
           {author.name}
         </span>
       </span>
@@ -207,13 +207,7 @@ function YourLine() {
           </m.span>
         </div>
       </div>
-      <span
-        className={cn(
-          dateText,
-          "text-right transition-colors duration-140",
-          hasWords ? "text-ink" : "text-ink-3",
-        )}
-      >
+      <span className={cn(dateText, "text-right hover-fade", hasWords ? "text-ink" : "text-ink-3")}>
         <PassingDays days={days} delay={FIRST_MS} />
       </span>
     </form>

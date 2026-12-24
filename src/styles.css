@@ -256,6 +256,21 @@
   --breakpoint-wide: 1260px;
 }
 
+/*
+ * For whatever changes colour under a mouse. The colour is there at once, and fades when the mouse has
+ * gone on. `.press` does the same.
+ */
+@utility hover-fade {
+  transition-property: color, background-color;
+  transition-duration: 150ms;
+  transition-timing-function: var(--ease-soft);
+  &:hover,
+  &[data-highlighted],
+  &[data-popup-open] {
+    transition-duration: 0ms;
+  }
+}
+
 @layer base {
   html {
     background: var(--page);
@@ -385,14 +400,17 @@
   .press {
     transition:
       scale 160ms var(--ease-out),
-      background-color 120ms var(--ease-soft),
-      color 120ms var(--ease-soft),
+      background-color 150ms var(--ease-soft),
+      color 150ms var(--ease-soft),
       box-shadow 160ms var(--ease-soft),
       opacity 120ms var(--ease-soft);
   }
+  .press:is(:hover, [data-popup-open]) {
+    transition-duration: 160ms, 0ms, 0ms, 160ms, 120ms;
+  }
   .press:active:not(:disabled, [data-disabled], [aria-disabled="true"]) {
     scale: 0.97;
-    transition-duration: 60ms, 60ms, 60ms, 60ms, 60ms;
+    transition-duration: 60ms, 0ms, 0ms, 60ms, 60ms;
   }
 
   /* Menus, cards and dialogs grow out of the thing that opened them. */

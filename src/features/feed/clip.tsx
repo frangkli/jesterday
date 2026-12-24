@@ -200,7 +200,7 @@ export function Video({ clip }: { clip: Media }) {
           !isAtRest && "opacity-0",
         )}
       >
-        <span className="flex size-13 items-center justify-center rounded-full bg-black/55 backdrop-blur-md transition-colors duration-140 group-hover/play:bg-black/70">
+        <span className="flex size-13 items-center justify-center rounded-full bg-black/55 backdrop-blur-md hover-fade group-hover/play:bg-black/70 group-hover/play:duration-0">
           <PlayIcon className="size-6" />
         </span>
       </button>

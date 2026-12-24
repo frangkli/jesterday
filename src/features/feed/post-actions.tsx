@@ -57,7 +57,7 @@ function Action({ label, count, tone = "plain", on, children, className, ...prop
       type="button"
       aria-label={label}
       className={cn(
-        "group/action relative flex h-8 items-center text-13 transition-colors duration-140 outline-none select-none after:absolute after:-inset-x-[11px] after:-inset-y-1 max-tablet:h-9",
+        "group/action relative flex h-8 items-center text-13 hover-fade outline-none select-none after:absolute after:-inset-x-[11px] after:-inset-y-1 max-tablet:h-9",
         on ? tones[tone].on : "text-ink-3",
         !on && tones[tone].hover,
         className,
@@ -66,7 +66,7 @@ function Action({ label, count, tone = "plain", on, children, className, ...prop
     >
       <span
         className={cn(
-          "absolute -inset-x-2 top-1/2 h-7 -translate-y-1/2 rounded-lg transition-colors duration-140 group-focus-visible/action:outline-2 group-focus-visible/action:outline-focus",
+          "absolute -inset-x-2 top-1/2 h-7 -translate-y-1/2 rounded-lg hover-fade group-hover/action:duration-0 group-focus-visible/action:outline-2 group-focus-visible/action:outline-focus group-data-popup-open/action:duration-0",
           tones[tone].halo,
         )}
       />

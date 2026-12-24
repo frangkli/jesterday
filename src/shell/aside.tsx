@@ -108,8 +108,7 @@ const Section = ({ title, end, children }: SectionProps) => (
   </section>
 );
 
-const quietLink =
-  "hit rounded-[3px] text-13 text-ink-3 transition-colors duration-140 hover:text-ink";
+const quietLink = "hit rounded-[3px] text-13 text-ink-3 hover-fade hover:text-ink";
 
 /** For someone who followed a link here. */
 const NewHere = () => (
@@ -168,7 +167,7 @@ function NextPost({ item: { what, post, dueAt } }: { item: ScheduledItem }) {
       to="/scheduled"
       className="press group/next -mx-2 flex items-baseline gap-4 rounded-lg px-2 py-2 hover:bg-fill active:scale-100!"
     >
-      <span className="line-clamp-2 min-w-0 grow text-14 text-pretty wrap-break-word text-ink-2 transition-colors duration-140 group-hover/next:text-ink">
+      <span className="line-clamp-2 min-w-0 grow text-14 text-pretty wrap-break-word text-ink-2 hover-fade group-hover/next:text-ink group-hover/next:duration-0">
         {words}
       </span>
       <Day at={dueAt} className="min-w-12 shrink-0 text-right text-13 text-ink-3" />
@@ -282,7 +281,7 @@ function Trends() {
               search={{ q: `#${tag}` }}
               className="press group/trend -mx-2 flex items-baseline gap-4 rounded-lg px-2 py-2 hover:bg-fill active:scale-100!"
             >
-              <span className="min-w-0 grow truncate text-14 text-ink-2 transition-colors duration-140 group-hover/trend:text-ink">
+              <span className="min-w-0 grow truncate text-14 text-ink-2 hover-fade group-hover/trend:text-ink group-hover/trend:duration-0">
                 #{tag}
               </span>
               <span className="shrink-0 text-13 text-ink-3 tabular-nums">

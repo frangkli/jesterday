@@ -99,7 +99,7 @@ export function SharedMenu<Payload>({
 
 /** The look of one row, shared by every menu in the product. */
 export const menuRow =
-  "flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-14 text-ink select-none max-tablet:h-11 max-tablet:text-15 [&_svg]:shrink-0 [&_svg]:text-ink-2";
+  "hover-fade flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-14 text-ink select-none max-tablet:h-11 max-tablet:text-15 [&_svg]:shrink-0 [&_svg]:text-ink-2";
 
 interface MenuItemProps extends Omit<ComponentProps<typeof Base.Item>, "className"> {
   icon?: ReactNode;

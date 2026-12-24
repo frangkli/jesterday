@@ -82,7 +82,7 @@ export const TagsAndWarning = ({ tagged, onTag, sensitive, onSensitive }: TagsAn
     <Chip onClick={onSensitive} aria-pressed={sensitive}>
       <span
         className={cn(
-          "flex size-4 items-center justify-center rounded-[5px] transition-colors duration-140",
+          "flex size-4 items-center justify-center rounded-[5px] hover-fade",
           sensitive ? "bg-solid text-on-solid" : "shadow-[inset_0_0_0_1.25px_currentColor]",
         )}
       >

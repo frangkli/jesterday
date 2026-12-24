@@ -64,6 +64,6 @@ export const TextButton = (props: Omit<ComponentProps<"button">, "type" | "class
   <button
     {...props}
     type="button"
-    className="hit rounded-[3px] font-medium text-ink-2 transition-colors duration-140 hover:text-ink"
+    className="hit rounded-[3px] font-medium text-ink-2 hover-fade hover:text-ink"
   />
 );

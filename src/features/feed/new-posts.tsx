@@ -111,7 +111,7 @@ export function NewPostsRow({ feed, onAway }: { feed: string; onAway: (isAway: b
               data-show-new
               disabled={isRefreshing}
               onClick={show}
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl text-14 font-medium text-ink transition-colors duration-140 select-none hover:bg-fill disabled:text-ink-3 max-tablet:rounded-none"
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl text-14 font-medium text-ink hover-fade select-none hover:bg-fill disabled:text-ink-3 max-tablet:rounded-none"
             >
               <NewWords
                 count={shown.count}

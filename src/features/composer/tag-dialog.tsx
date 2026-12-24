@@ -75,7 +75,7 @@ function PeoplePicker({ tagged, onChange }: Omit<TagDialogProps, "handle">) {
                 aria-pressed={isChosen}
                 disabled={isFull && !isChosen}
                 onClick={() => toggle(person)}
-                className="flex h-13 w-full items-center gap-3 rounded-lg px-2.5 text-left transition-colors duration-140 enabled:hover:bg-fill disabled:opacity-45"
+                className="flex h-13 w-full items-center gap-3 rounded-lg px-2.5 text-left hover-fade enabled:hover:bg-fill disabled:opacity-45"
               >
                 <Avatar person={person} size={32} />
                 <span className="min-w-0 grow leading-tight">
