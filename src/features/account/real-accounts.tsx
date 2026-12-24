@@ -81,7 +81,7 @@ function FirstStep({ flow, title }: { flow: ClerkFlow; title: string }) {
             <XLogo />
             {busy === "x" ? "Opening X…" : "Continue with X"}
           </Button>
-          <Note flow={flow} about={["x"]} />
+          {problem?.action === "x" && <Note flow={flow} about={["x"]} />}
           <p className="my-5 flex items-center gap-3 text-13 text-ink-3 before:h-px before:grow before:bg-line after:h-px after:grow after:bg-line">
             or
           </p>
@@ -105,8 +105,9 @@ function FirstStep({ flow, title }: { flow: ClerkFlow; title: string }) {
           {busy === "email" ? "Sending a code…" : "Continue with email"}
         </Button>
       </form>
-      <Note flow={flow} about={["email"]} />
-      <p className="mt-4 text-14 text-ink-3">New here? This is how you get an account, too.</p>
+      <Note flow={flow} about={["email"]}>
+        New here? This is how you get an account, too.
+      </Note>
     </>
   );
 }
@@ -114,6 +115,10 @@ function FirstStep({ flow, title }: { flow: ClerkFlow; title: string }) {
 function CodeStep({ flow }: { flow: ClerkFlow }) {
   const { email, busy, problem, checkCode, sendAgain, startAgain } = flow;
   const note = useId();
+  const [isSentAgain, setSentAgain] = useState(false);
+  let words = "";
+  if (busy === "code") words = "Checking…";
+  else if (isSentAgain && busy !== "resend") words = "A new code is on its way.";
   return (
     <>
       <StepTitle title="Check your email">
@@ -121,16 +126,24 @@ function CodeStep({ flow }: { flow: ClerkFlow }) {
         works for ten minutes.
       </StepTitle>
       <CodeField
-        onComplete={(code) => void checkCode(code)}
+        onComplete={(code) => {
+          setSentAgain(false);
+          void checkCode(code);
+        }}
         isWrong={problem?.action === "code"}
         isBusy={busy === "code"}
         describedBy={note}
       />
       <Note id={note} flow={flow} about={["code", "resend"]}>
-        {busy === "code" && "Checking…"}
+        {words}
       </Note>
-      <p className="mt-6 flex flex-wrap justify-between gap-x-4 gap-y-3 text-14">
-        <SendAgain key={email} onPress={() => void sendAgain()} />
+      <p className="mt-4 flex flex-wrap justify-between gap-x-4 gap-y-3 text-14">
+        <SendAgain
+          onPress={() => {
+            setSentAgain(true);
+            void sendAgain();
+          }}
+        />
         <TextButton onClick={() => void startAgain()}>Use another address</TextButton>
       </p>
     </>
@@ -170,7 +183,7 @@ const TextButton = ({ onClick, children }: { onClick: () => void; children: Reac
   </button>
 );
 
-/** What went wrong, right below the thing it is about. */
+/** What went wrong, right below the thing it is about. Its line is always there, so nothing jumps. */
 function Note({
   id,
   flow: { problem },
@@ -187,7 +200,7 @@ function Note({
     <p
       id={id}
       role="alert"
-      className={cn("mt-2.5 text-14 empty:hidden", words ? "text-liked" : "text-ink-3")}
+      className={cn("mt-2.5 min-h-5 text-14", words ? "text-liked" : "text-ink-3")}
     >
       {words ?? children}
     </p>
