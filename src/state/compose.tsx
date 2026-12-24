@@ -18,7 +18,7 @@ interface Compose {
   /** Goes to the composer in the feed when it is on screen, and opens the dialog when it isn't. */
   open: (start?: Start) => void;
   setOpen: (open: boolean) => void;
-  /** What the keyboard was on before the composer took it. Asking forgets it. */
+  /** What the keyboard was on before one of them took it. Asking forgets it. */
   takePrevious: () => HTMLElement | null;
   /** The post that is being answered in a dialog. */
   answering: PlainPost | null;
@@ -46,6 +46,10 @@ export function ComposeProvider({ children }: { children: ReactNode }) {
   const [answering, setAnswering] = useState<PlainPost | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const previous = useRef<HTMLElement>(null);
+  const remember = () => {
+    const { activeElement } = document;
+    previous.current = activeElement instanceof HTMLElement ? activeElement : null;
+  };
   useLayer(shortcutsOpen, () => setShortcutsOpen(false));
 
   // Without waiting for anything if it can, or an iPhone doesn't bring up its keyboard.
@@ -63,8 +67,7 @@ export function ComposeProvider({ children }: { children: ReactNode }) {
       value={{
         isOpen,
         open: (start = {}) => {
-          const { activeElement } = document;
-          previous.current = activeElement instanceof HTMLElement ? activeElement : null;
+          remember();
           if (start.quote || start.text) void begin(start);
           else show();
         },
@@ -75,7 +78,10 @@ export function ComposeProvider({ children }: { children: ReactNode }) {
           return element?.isConnected && element !== document.body ? element : null;
         },
         answering,
-        setAnswering,
+        setAnswering: (post) => {
+          if (post) remember();
+          setAnswering(post);
+        },
         shortcutsOpen,
         setShortcutsOpen,
       }}
