@@ -161,7 +161,7 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
   const first = post.author.id === me.id ? "yourself" : post.author.name.split(" ")[0];
 
   const words = (
-    <div className={cn("min-w-0 grow", isOnPage && "self-center")}>
+    <div className={cn("min-w-0 grow basis-0", isOnPage && "self-center")}>
       <WritingField
         ref={field}
         data-reply-field={post.id}
@@ -207,6 +207,7 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
           label="Add a photo or video"
           disabled={!canAdd || isWaiting}
           onClick={() => picker.current?.click()}
+          className={cn(isOnPage && "max-tablet:-ml-2")}
         >
           <PhotoIcon />
         </IconButton>
