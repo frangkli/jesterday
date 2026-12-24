@@ -3,7 +3,7 @@ import { sql } from "kysely";
 import type { Person, PersonCard } from "#/shared/contract.ts";
 
 import type { Database } from "../db.ts";
-import { isWelcome } from "../posts/lists.ts";
+import { isWelcome } from "../feeds/rules.ts";
 import { loadCards, loadPeople, notBlocked, type Viewer } from "./read.ts";
 
 const SUGGESTED = 20;
@@ -21,7 +21,7 @@ export async function suggestedPeople(db: Database, viewer: Viewer): Promise<Per
       FROM follows WHERE follower_id IN (SELECT id FROM friend) GROUP BY followed_id
     )
     SELECT users.id FROM users LEFT JOIN through ON through.id = users.id
-    WHERE users.id IS DISTINCT FROM ${viewer} AND ${isWelcome(viewer, "users.id")}
+    WHERE users.id IS DISTINCT FROM ${viewer} AND ${isWelcome({ viewer }, "users.id")}
       AND NOT EXISTS (
         SELECT FROM follows WHERE follower_id = ${viewer} AND followed_id = users.id
       )

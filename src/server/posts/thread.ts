@@ -3,8 +3,8 @@ import { sql } from "kysely";
 import type { Gone, Post } from "#/shared/contract.ts";
 
 import { type Database, exact, readCursor, writeCursor } from "../db.ts";
+import { isWanted, loadReader } from "../feeds/rules.ts";
 import type { Viewer } from "../people/read.ts";
-import { isWelcome } from "./lists.ts";
 import { findPost, isGone, loadPosts, requirePost } from "./read.ts";
 
 const PAGE = 20;
@@ -23,7 +23,7 @@ export async function loadThread(
   if (!post.replyTo) return { post, above: [] };
   const { rows } = await sql<{ id: string }>`
     WITH RECURSIVE above AS (
-      SELECT ${post.replyTo.id}::text AS id, 1 AS steps
+      SELECT parent_id AS id, 1 AS steps FROM posts WHERE id = ${id}
       UNION ALL
       SELECT posts.parent_id, steps + 1 FROM above JOIN posts ON posts.id = above.id
       WHERE posts.parent_id IS NOT NULL AND steps < ${MAX_ABOVE}
@@ -81,11 +81,13 @@ async function pageOfReplies(
     cursor,
   }: { id: string; authorId: string; sort: Sort; cursor?: string | undefined },
 ) {
+  const reader = await loadReader(db, viewer);
   const from = readCursor(cursor);
   const [, rankBefore, idBefore] = /^(\d+):(.{16})$/.exec(from?.id ?? "") ?? [];
-  const likes = sql`(
-    SELECT count(*) FROM likes WHERE post_id = posts.id AND created_at <= clock.as_of
-  )`;
+  // Taking off the few that came after is much faster than counting all that came before.
+  const likes = sql`(posts.likes - (
+    SELECT count(*) FROM likes WHERE post_id = posts.id AND created_at > clock.as_of
+  ))`;
   const time = sql`extract(epoch FROM published_at)`;
   const rank = {
     // The author, people you follow and you come first. After that newer is better, and each time
@@ -93,7 +95,7 @@ async function pageOfReplies(
     relevant: sql`(
       CASE WHEN author_id IN (${authorId}, ${viewer ?? ""}) OR EXISTS (
         SELECT FROM follows WHERE follower_id = ${viewer ?? ""} AND followed_id = posts.author_id
-      ) THEN 1e10 ELSE 0 END + ${time} + 6 * 3600 * log(2, 1 + ${likes})
+      ) THEN 1e10 ELSE 0 END + ${time} + 6 * 3600 * ln((1 + ${likes})::float8) / ln(2::float8)
     )::bigint`,
     recent: sql`(${time} * 1e6)::bigint`,
     likes,
@@ -102,8 +104,7 @@ async function pageOfReplies(
     SELECT id, rank, ${exact("reply.asOf")} AS as_of FROM (
       SELECT posts.id, ${rank} AS rank, clock.as_of
       FROM posts, (SELECT ${from?.at ?? sql`now()`}::timestamptz AS as_of) AS clock
-      WHERE parent_id = ${id} AND published_at <= clock.as_of AND deleted_at IS NULL
-        AND ${isWelcome(viewer, "posts.authorId")}
+      WHERE parent_id = ${id} AND published_at <= clock.as_of AND ${isWanted(reader, "posts")}
     ) AS reply
     WHERE ${rankBefore ? sql`(rank, id) < (${rankBefore}::numeric, ${idBefore})` : sql`true`}
     ORDER BY rank DESC, id DESC
@@ -126,7 +127,7 @@ async function answersUnder(db: Database, authorId: string, ids: string[]) {
   if (ids.length === 0) return answers;
   const { rows } = await sql<{ reply: string; id: string }>`
     WITH RECURSIVE thread AS (
-      SELECT id AS reply, id, 0 AS steps FROM unnest(${ids}::text[]) AS id
+      SELECT id AS reply, id, 0 AS steps FROM posts WHERE id = ANY(${ids})
       UNION ALL
       SELECT thread.reply, answer.id, steps + 1 FROM thread CROSS JOIN LATERAL (
         SELECT posts.id FROM posts

@@ -4,17 +4,11 @@ import type { FeedPage } from "#/shared/contract.ts";
 
 import { type Database, exact, readCursor, writeCursor } from "../db.ts";
 import { forbidden } from "../errors.ts";
+import { isWanted, isWelcome, loadReader } from "../feeds/rules.ts";
 import { loadCards, notBlocked, type Viewer } from "../people/read.ts";
 import { findPost, isGone, loadPosts } from "./read.ts";
 
 const PAGE = 30;
-
-/** Leaves out people the viewer muted, and those where either blocked the other. */
-export const isWelcome = (viewer: Viewer, column: string) => sql<boolean>`(
-  ${notBlocked(viewer, column)} AND NOT EXISTS (
-    SELECT FROM mutes WHERE muter_id = ${viewer ?? ""} AND muted_id = ${sql.ref(column)}
-  )
-)`;
 
 interface Source {
   from: RawBuilder<unknown>;
@@ -72,15 +66,16 @@ export async function listQuotes(
   { id, cursor }: { id: string; cursor?: string | undefined },
 ) {
   await findPost(db, viewer, id);
+  const reader = await loadReader(db, viewer);
   return pageOfPosts(db, viewer, cursor, {
     from: sql`posts`,
-    where: sql`quote_id = ${id} AND published_at IS NOT NULL AND deleted_at IS NULL
-      AND ${isWelcome(viewer, "posts.authorId")}`,
+    where: sql`quote_id = ${id} AND ${isWanted(reader, "posts")}`,
     id: "posts.id",
     at: "posts.publishedAt",
   });
 }
 
+/** What someone saved stays here even when they mute its author. */
 export const listSaved = (db: Database, viewer: string, cursor: string | undefined) =>
   pageOfPosts(db, viewer, cursor, {
     from: sql`saves JOIN posts ON posts.id = saves.post_id`,
@@ -99,20 +94,21 @@ export async function listPeople(
   const { authorId } = await findPost(db, viewer, id);
   if (what === "likes" && authorId !== viewer)
     throw forbidden("Only its author can see who liked a post.");
+  const reader = await loadReader(db, viewer);
   const { ids, next } = await pageOfIds(
     db,
     cursor,
     what === "likes"
       ? {
           from: sql`likes`,
-          where: sql`post_id = ${id} AND ${isWelcome(viewer, "likes.userId")}`,
+          where: sql`post_id = ${id} AND ${isWelcome(reader, "likes.userId")}`,
           id: "likes.userId",
           at: "likes.createdAt",
         }
       : {
           from: sql`posts`,
           where: sql`repost_of_id = ${id} AND published_at IS NOT NULL AND deleted_at IS NULL
-            AND ${isWelcome(viewer, "posts.authorId")}`,
+            AND ${isWelcome(reader, "posts.authorId")}`,
           id: "posts.authorId",
           at: "posts.publishedAt",
         },

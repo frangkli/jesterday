@@ -266,6 +266,8 @@ const NewMedia = z.object({
   color: z.optional(z.nullable(z.string().check(z.regex(/^#[0-9a-f]{6}$/i)))),
   /** Bytes of the smaller copy of a photo, or of the still picture of a video. */
   smallBytes: z.optional(z.int().check(z.positive(), z.maximum(5 * 1024 * 1024))),
+  /** What the smaller copy is. Left out, it is like the photo, and JPEG for a still picture. */
+  smallType: z.optional(z.string().check(z.regex(/^image\/(jpeg|png|webp|avif)$/))),
 });
 
 /* The rest */
@@ -651,7 +653,8 @@ export const contract = {
   media: {
     /**
      * Files stay out of the API: this hands out addresses and the client sends the bytes there with
-     * PUT and the same content type. `putSmall` is for the smaller copy, when `smallBytes` was given.
+     * PUT and the content type it named, within 15 minutes. `putSmall` is for the smaller copy, when
+     * `smallBytes` was given.
      */
     start: post("/media")
       .input(NewMedia)

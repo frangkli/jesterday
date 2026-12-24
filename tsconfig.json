@@ -18,5 +18,5 @@
     "noEmit": true,
     "paths": { "#/*": ["./src/*"] }
   },
-  "include": ["src", "test", "scripts", "e2e", ".railway", "*.config.ts"]
+  "include": ["src", "test", "scripts", "sample", "e2e", ".railway", "*.config.ts"]
 }

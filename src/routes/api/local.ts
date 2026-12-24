@@ -19,6 +19,8 @@ const samplePeople = () =>
     .selectFrom("users")
     .select(["id", "handle", "name", "avatar"])
     .where("sample", "=", true)
+    // Most sample people only read. Nobody wants to pick from hundreds.
+    .where("posts", ">", 0)
     .orderBy("createdAt")
     .orderBy("id");
 

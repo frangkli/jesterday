@@ -4,8 +4,7 @@ import type { Notification } from "#/shared/contract.ts";
 
 import { announce } from "../bus.ts";
 import { type Database, exact, readCursor, writeCursor } from "../db.ts";
-import { isClean, loadReader, type Reader } from "../feeds/rules.ts";
-import { isWelcome } from "../posts/lists.ts";
+import { isClean, isWelcome, loadReader, type Reader } from "../feeds/rules.ts";
 import { isGone, loadPosts } from "../posts/read.ts";
 import { loadPeople } from "./read.ts";
 
@@ -27,8 +26,8 @@ const groupKey = sql`CASE WHEN notice.kind IN ('like', 'repost', 'follow')
 // Both are checked when someone is told and again here, because people block, mute and delete later.
 
 /** Nobody did it when time did, and you did it when your own repost went out. */
-const isFromWelcome = (viewer: string) => sql<boolean>`(
-  notice.actor_id IS NULL OR ${isWelcome(viewer, "notice.actorId")}
+const isFromWelcome = (reader: Reader) => sql<boolean>`(
+  notice.actor_id IS NULL OR ${isWelcome(reader, "notice.actorId")}
 )`;
 
 const isAboutWanted = (reader: Reader) => sql<boolean>`(
@@ -96,7 +95,7 @@ export async function listNotifications(
         FROM notifications notice
         WHERE user_id = ${viewer} AND created_at < ${until} AND created_at >= ${from ?? "-infinity"}
           AND ${isInTab}
-          AND ${isFromWelcome(viewer)}
+          AND ${isFromWelcome(reader)}
         GROUP BY 1, kind, post_id
       ) notice LEFT JOIN posts post ON post.id = notice.post_id
       WHERE ${after ? sql`(notice.at, notice.id) < (${after.at}, ${after.id})` : sql`true`}
@@ -151,7 +150,7 @@ export async function countUnread(db: Database, viewer: string): Promise<number>
         AND created_at > (SELECT notifications_seen_at FROM users WHERE id = ${viewer})
       ORDER BY created_at DESC, id DESC LIMIT ${MOST_UNREAD}
     ) notice LEFT JOIN posts post ON post.id = notice.post_id
-    WHERE ${isFromWelcome(viewer)} AND ${isAboutWanted(reader)}
+    WHERE ${isFromWelcome(reader)} AND ${isAboutWanted(reader)}
   `.execute(db);
   return rows[0]!.count;
 }

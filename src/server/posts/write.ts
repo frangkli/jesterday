@@ -9,6 +9,8 @@ import { isValidText, MAX_WEIGHT, parseEntities } from "#/shared/text.ts";
 import { announce } from "../bus.ts";
 import type { Database } from "../db.ts";
 import { forbidden, invalid } from "../errors.ts";
+import { typeOf } from "../media/file.ts";
+import { storage } from "../media/storage.ts";
 import { type Notice, notify } from "../notify.ts";
 import { notBlocked } from "../people/read.ts";
 import type { DB } from "../schema.gen.ts";
@@ -34,6 +36,7 @@ export async function schedulePost(
   viewer: string,
   { id, parts, dueAt, quoteId, replyPolicy, sensitive, tagged, draftId }: NewPost,
 ): Promise<ScheduledItem> {
+  await checkFiles(db, viewer, parts);
   await db.transaction().execute(async (tx) => {
     await lockWriter(tx, viewer);
     if (await isSaved(tx, viewer, id, "post")) return;
@@ -115,6 +118,7 @@ export async function replyTo(
 ): Promise<Post> {
   const { canReply } = await requirePost(db, viewer, postId);
   if (!canReply) throw forbidden("You can’t reply to this post.");
+  await checkFiles(db, viewer, [part]);
   await db.transaction().execute(async (tx) => {
     const parent = await lockPost(tx, viewer, postId);
     if (await isSaved(tx, viewer, id, "reply")) return;
@@ -187,13 +191,35 @@ async function findRepeatable(tx: Database, viewer: string, id: string) {
   if (!publishedAt) throw invalid("That post hasn’t gone out yet.");
 }
 
+const mediaIdsOf = (parts: NewPart[]) => parts.flatMap((part) => part.media.map(({ id }) => id));
+
+/**
+ * An upload has an id before its file arrives. Without this, one that failed would only show in a
+ * month. Before the transaction, because asking a bucket takes a moment.
+ */
+async function checkFiles(db: Database, viewer: string, parts: NewPart[]) {
+  const ids = mediaIdsOf(parts);
+  if (ids.length === 0) return;
+  const uploads = await db
+    .selectFrom("media")
+    .select(["key", "smallKey"])
+    .where("id", "in", ids)
+    .where("ownerId", "=", viewer)
+    .execute();
+  const keys = uploads.flatMap(({ key, smallKey }) => (smallKey ? [key, smallKey] : [key]));
+  // GIFs from elsewhere have a whole address and no file here.
+  const ours = keys.filter(typeOf);
+  const arrived = await Promise.all(ours.map((key) => storage().has(key)));
+  if (arrived.includes(false)) throw invalid("A photo or video hasn’t finished uploading.");
+}
+
 /** Checks and saves what someone wrote. Returns who is mentioned in it. */
 async function insertWritten(
   tx: Database,
   written: NewPart[],
   post: Omit<InsertObject<DB, "posts">, "parts" | "hasMedia"> & { id: string; authorId: string },
 ) {
-  const mediaIds = written.flatMap((part) => part.media.map(({ id }) => id));
+  const mediaIds = mediaIdsOf(written);
   const uploads =
     mediaIds.length > 0
       ? await tx
