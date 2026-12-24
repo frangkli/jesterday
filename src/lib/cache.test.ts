@@ -61,12 +61,10 @@ test("a deleted post leaves a note where it was, and its reposts just go", () =>
   });
 });
 
-test("taking back your repost leaves a note on the day it was due", () => {
+test("a repost that was taken back leaves a note on the day it was due", () => {
   const client = new QueryClient();
-  const mine = {
-    ...post("one").mine,
-    repost: { id: "again", dueAt: "2026-12-24T12:00:00.000Z", live: true },
-  };
+  const dueAt = "2026-12-24T12:00:00.000Z";
+  const mine = { ...post("one").mine, repost: { id: "again", dueAt, live: true } };
   const shown = post("one", { mine });
   client.setQueryData(
     ["feed"],
@@ -77,13 +75,18 @@ test("taking back your repost leaves a note on the day it was due", () => {
     ),
   );
 
-  markRepostDeleted(client, "one", person("me").id);
+  markRepostDeleted(client, { id: "again", repostOf: "one", authorId: person("me").id, dueAt });
 
   expect(rowsOf(client)).toMatchObject([
-    { kind: "post" },
-    { kind: "deleted", key: "mine", what: "repost", dueAt: "2026-12-24T12:00:00.000Z" },
-    { kind: "post" },
+    { kind: "post", post: { mine: { repost: null } } },
+    { kind: "deleted", key: "mine", author: { handle: "me" }, what: "repost", dueAt },
+    { kind: "post", repostedBy: { handle: "bo" } },
   ]);
+
+  // Someone else's says nothing about yours.
+  client.setQueryData(["feed"], feed(row(shown, { repostedBy: person("bo") })));
+  markRepostDeleted(client, { id: "other", repostOf: "one", authorId: person("bo").id, dueAt });
+  expect(rowsOf(client)).toMatchObject([{ kind: "deleted", author: { handle: "bo" }, dueAt }]);
 });
 
 test("rows that closed can be opened again", () => {
