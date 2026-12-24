@@ -1,10 +1,4 @@
-import {
-  type ClipboardEvent,
-  type KeyboardEvent,
-  type ReactNode,
-  type RefObject,
-  useRef,
-} from "react";
+import { type KeyboardEvent, type ReactNode, type RefObject, useRef } from "react";
 
 import { cn } from "#/lib/cn.ts";
 import { MAX_TEXT_UNITS, MAX_WEIGHT, parseEntities, weightedLength } from "#/shared/text.ts";
@@ -21,7 +15,6 @@ interface WritingFieldProps {
   onFocus?: () => void;
   onBlur?: () => void;
   onKeyDown?: (event: KeyboardEvent) => void;
-  onPaste?: (event: ClipboardEvent) => void;
   readOnly?: boolean;
   /** Finds the field by the post it answers. */
   "data-reply-field"?: string;

@@ -1,4 +1,4 @@
-import { type ClipboardEvent, type KeyboardEvent, useEffect, useRef } from "react";
+import { type KeyboardEvent, useEffect, useRef } from "react";
 
 import { cn } from "#/lib/cn.ts";
 import { type DraftPart, isEmptyPart, lastLink } from "#/state/draft.ts";
@@ -21,7 +21,6 @@ interface ComposerPartProps {
   readOnly: boolean;
   onChange: (changes: Partial<DraftPart>) => void;
   onFocus: () => void;
-  onPaste: (event: ClipboardEvent) => void;
   onRemove: () => void;
   onDescribe: (key: string) => void;
 }
@@ -37,7 +36,6 @@ export function ComposerPart({
   readOnly,
   onChange,
   onFocus,
-  onPaste,
   onRemove,
   onDescribe,
 }: ComposerPartProps) {
@@ -66,7 +64,6 @@ export function ComposerPart({
         value={text}
         onChange={(next) => onChange({ text: next })}
         onKeyDown={onKeyDown}
-        onPaste={onPaste}
         readOnly={readOnly}
         placeholder={placeholder}
         label={index === 0 ? "Write a post" : `Part ${index + 1}`}

@@ -115,6 +115,7 @@ export function dueOf({ dueAt, isTimed }: Draft, clock: Clock) {
 
 /** What the server is sent, which is also what it gets as a draft, apart from the empty parts. */
 export function toBody(draft: Draft): DraftBody {
+  const hasMedia = draft.parts.some(({ media }) => media.length > 0);
   return {
     parts: draft.parts.map(({ text, media, poll, closedLink }) => ({
       text,
@@ -125,8 +126,9 @@ export function toBody(draft: Draft): DraftBody {
     dueAt: draft.dueAt,
     quoteId: draft.quote?.id ?? null,
     replyPolicy: draft.replyPolicy,
-    sensitive: draft.sensitive,
-    tagged: draft.tagged,
+    // Both are about photos, and stay behind when the last one is taken out.
+    sensitive: hasMedia && draft.sensitive,
+    tagged: hasMedia ? draft.tagged : [],
   };
 }
 
