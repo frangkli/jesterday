@@ -10,8 +10,11 @@ const Env = z
     /** Sample people and skipping time. */
     LOCAL_TOOLS: z.stringbool().default(false),
 
+    /** Real accounts. Without both keys nobody can sign in, apart from the sample people. */
     CLERK_PUBLISHABLE_KEY: z.string().optional(),
     CLERK_SECRET_KEY: z.string().optional(),
+    /** "JWKS Public Key" in Clerk's dashboard. With it, sessions are checked without asking Clerk. */
+    CLERK_JWT_KEY: z.string().optional(),
 
     /** Uploads go to this folder, unless a bucket is set. */
     MEDIA_DIR: z.string().default(".data/media"),

@@ -4,8 +4,15 @@ import type { Database } from "../db.ts";
 import { removeFiles } from "../media/storage.ts";
 import { recount } from "./recount.ts";
 
-/** Removes people and everything they made. What others counted because of them is counted again. */
-export async function removePeople(db: Database, ids: string[]) {
+/**
+ * Removes people and everything they made. What others counted because of them is counted again.
+ * When `beforeCommit` fails, nothing is removed.
+ */
+export async function removePeople(
+  db: Database,
+  ids: string[],
+  beforeCommit?: () => Promise<void>,
+) {
   const files = await db.transaction().execute(async (tx) => {
     // From here on nobody can add a post, a like or a follow that points at them.
     await sql`SELECT FROM users WHERE id = ANY(${ids}) ORDER BY id FOR UPDATE`.execute(tx);
@@ -32,6 +39,7 @@ export async function removePeople(db: Database, ids: string[]) {
         ) AS files`.execute(tx);
     await tx.deleteFrom("users").where("id", "in", ids).execute();
     await recount(tx, touched[0]!);
+    await beforeCommit?.();
     return touched[0]!.files.filter((key) => key !== null);
   });
   await removeFiles(files);
