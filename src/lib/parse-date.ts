@@ -2,10 +2,12 @@ import { addMonths } from "#/shared/schedule.ts";
 
 import {
   addDays,
+  clampDue,
   type DayStatus,
   dayStatus,
   daysInMonth,
   type DueRange,
+  dueStatus,
   MONTHS,
   startOfDay,
   withTime,
@@ -471,7 +473,8 @@ export function suggestDates(input: string, time: Date, range: DueRange): DateSu
   const rest = untrimmed.replace(/[\s,]+$/, "").trim();
   // Only a time was typed, so it applies to the day already chosen.
   if (!rest && typed) {
-    return [{ label: "Same day", date: withTime(time, typed), status: "ok", timed: true }];
+    const date = withTime(time, typed);
+    return [{ label: "Same day", date, status: dueStatus(date, range), timed: true }];
   }
   const { found: onCalendar, hour } = readCalendar(rest, range);
   const at = typed ?? (hour === undefined ? null : atTime(hour, 0));
@@ -483,12 +486,12 @@ export function suggestDates(input: string, time: Date, range: DueRange): DateSu
   ];
   const seen = new Set<number>();
   const suggestions = found
-    .map(({ label, date }) => ({
-      label,
-      date: withTime(startOfDay(date), at ?? time),
-      status: dayStatus(date, range),
-      timed: at !== null,
-    }))
+    .map(({ label, date: day }) => {
+      const wanted = withTime(startOfDay(day), at ?? time);
+      // Without a time of its own, a day you can use always has a moment you can use.
+      const date = at === null && dayStatus(day, range) === "ok" ? clampDue(wanted, range) : wanted;
+      return { label, date, status: dueStatus(date, range), timed: at !== null };
+    })
     .filter(({ date }) => {
       if (Number.isNaN(date.getTime()) || seen.has(date.getTime())) return false;
       seen.add(date.getTime());
@@ -499,7 +502,7 @@ export function suggestDates(input: string, time: Date, range: DueRange): DateSu
   return usable.length > 0 ? usable.slice(0, 4) : suggestions.slice(0, 1);
 }
 
-/** The nearest day you can use, for when what was typed is outside the range. */
-export function nearestDay(status: DayStatus, { first, last }: DueRange) {
-  return status === "late" ? last : first;
+/** The nearest moment you can use, for when what was typed is outside the range. */
+export function nearestTo({ date, status }: DateSuggestion, range: DueRange) {
+  return clampDue(withTime(status === "late" ? range.last : range.first, date), range);
 }

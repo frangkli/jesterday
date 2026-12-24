@@ -118,6 +118,22 @@ export const formatFull = (date: Date, clock: Clock) =>
 export const formatShortTime = (date: Date, clock: Clock) =>
   formatTime(date, clock).replace(":00", "");
 
+/** Whether someone chose a time, instead of leaving it at the time it is while they write. */
+const hasOwnTime = (date: Date, clock: Clock) =>
+  formatTime(date, clock) !== formatTime(clock.now, clock);
+
+/** "Sat, Jan 23", with the time once it was chosen: "Sat, Jan 23, 9 AM" */
+export function formatWhen(date: Date, clock: Clock) {
+  const day = formatWeekday(date, clock);
+  return hasOwnTime(date, clock) ? `${day}, ${formatShortTime(date, clock)}` : day;
+}
+
+/** `formatWhen` for a phone. What is left out is in the sentence above the button. */
+export const formatWhenShort = (date: Date, clock: Clock) =>
+  hasOwnTime(date, clock) && !needsYear(date, clock)
+    ? `${formatDay(date, clock)}, ${formatShortTime(date, clock)}`
+    : formatDayShort(date, clock);
+
 /** "now", "4m", "3h", "2d", then the date. */
 export function formatAge(date: Date, clock: Clock) {
   const minutes = Math.floor((clock.now.getTime() - date.getTime()) / MINUTE);
