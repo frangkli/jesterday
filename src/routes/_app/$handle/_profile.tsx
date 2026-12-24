@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 
+import { PendingProfile } from "#/features/people/pending.tsx";
 import { ProfileHeader } from "#/features/people/profile-header.tsx";
 import { orNotFound, title } from "#/lib/load.ts";
 import { profileQuery } from "#/lib/queries.ts";
@@ -20,6 +21,7 @@ export const Route = createFileRoute("/_app/$handle/_profile")({
     meta: [title(loaderData ? `${loaderData.name} (@${handle})` : "Not found")],
   }),
   component: Page,
+  pendingComponent: PendingProfile,
   notFoundComponent: MissingPerson,
 });
 
