@@ -161,6 +161,10 @@ test("the first sign-in suggests a profile, and setting it up makes a user", asy
   expect(await api.me.setup({ handle: "ann", name: "Ann" })).toEqual(made);
   expect(await api.me.get()).toMatchObject({ person: { id: made.id }, setup: null });
 
+  const live = await api.live();
+  expect((await live.next()).value).toEqual({ kind: "resync" });
+  await live.return();
+
   // The website sends cookies instead. The second one says since when this browser is signed in.
   const page = (cookie: string) => fetch(`${url}/api/v1/me`, { headers: { cookie } });
   const known = await page(`__session=${tokenFor(account)}; __client_uat=1`);
