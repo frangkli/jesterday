@@ -60,3 +60,24 @@ export const PHOTOS = {
 } satisfies Record<string, SamplePhoto>;
 
 export type PhotoName = keyof typeof PHOTOS;
+
+/**
+ * Videos and a GIF in sample/clips, made from the photos above: file, width, height, seconds, average
+ * colour and what is in them. Each has a .jpg of its first moment next to it.
+ */
+type SampleClip = [
+  file: string,
+  width: number,
+  height: number,
+  seconds: number,
+  color: string,
+  alt: string,
+];
+
+export const CLIPS = {
+  bulldog: ["bulldog.gif", 300, 300, 3, "#67615e", "A bulldog, and then only its eye"],
+  canal: ["canal.mp4", 960, 640, 9, "#b8a88a", "Slowly along a canal, past two moored boats"],
+  rain: ["rain.mp4", 600, 800, 6, "#69665e", "Rain on a window, with red lights behind it"],
+} satisfies Record<string, SampleClip>;
+
+export type ClipName = keyof typeof CLIPS;
