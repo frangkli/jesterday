@@ -35,5 +35,8 @@ let parsed: z.infer<typeof Env> | undefined;
 
 /** Read on first use, so a build or a component test needs no environment. */
 export function env() {
-  return (parsed ??= Env.parse(process.env));
+  // An empty value is how some hosts write "not set".
+  return (parsed ??= Env.parse(
+    Object.fromEntries(Object.entries(process.env).filter(([, value]) => value !== "")),
+  ));
 }

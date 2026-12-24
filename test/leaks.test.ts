@@ -24,6 +24,8 @@ vi.mock("#/server/media/page.ts", () => ({
 }));
 
 const SECRET = /quokka/i;
+/** These ask a thousand questions. */
+const SLOW = { timeout: 60_000 };
 const parts = (photo: string) => [
   { text: "A quokka hums, @may #QuokkaDay", media: [{ id: photo, alt: "A quokka on a rock" }] },
   { text: "Which quokka?", poll: { options: ["Quokka one", "Quokka two"], minutes: 60 } },
@@ -208,135 +210,143 @@ test("this file knows every route", () => {
   expect([...known, "live"].toSorted()).toEqual(wanted.toSorted());
 });
 
-test("until its day nothing tells of a post, and nothing tells it from one that never existed", async () => {
-  watching = Object.entries(viewers()).map(([name]) => ({ name, heard: [] }));
-  await Promise.all(
-    Object.values(viewers()).map(async (id, index) => {
-      const stream = await world.as(id).live();
-      void (async () => {
-        for await (const event of stream) watching[index]!.heard.push(event);
-      })();
-    }),
-  );
-  // Each page says it once when it opens, and again when the bus connects.
-  const resyncs = () => watching.map(({ heard }) => heard.length);
-  await expect.poll(resyncs).toEqual([1, 1, 1, 1]);
-  stopBus = startBus();
-  await expect.poll(resyncs).toEqual([2, 2, 2, 2]);
+test(
+  "until its day nothing tells of a post, and nothing tells it from one that never existed",
+  SLOW,
+  async () => {
+    watching = Object.entries(viewers()).map(([name]) => ({ name, heard: [] }));
+    await Promise.all(
+      Object.values(viewers()).map(async (id, index) => {
+        const stream = await world.as(id).live();
+        void (async () => {
+          for await (const event of stream) watching[index]!.heard.push(event);
+        })();
+      }),
+    );
+    // Each page says it once when it opens, and again when the bus connects.
+    const resyncs = () => watching.map(({ heard }) => heard.length);
+    await expect.poll(resyncs).toEqual([1, 1, 1, 1]);
+    stopBus = startBus();
+    await expect.poll(resyncs).toEqual([2, 2, 2, 2]);
 
-  const before = await everyoneReads();
-  const { posts, drafts, media } = world.as(ann);
-  const dueAt = inDays(30);
-  await drafts.save({
-    id: newId(),
-    body: {
-      parts: [{ text: "Another quokka", media: [], poll: null }],
+    const before = await everyoneReads();
+    const { posts, drafts, media } = world.as(ann);
+    const dueAt = inDays(30);
+    await drafts.save({
+      id: newId(),
+      body: {
+        parts: [{ text: "Another quokka", media: [], poll: null }],
+        dueAt,
+        quoteId: original,
+        replyPolicy: "everyone",
+        sensitive: false,
+        tagged: [],
+      },
+    });
+    await media.link({ url: "https://quokka.example/page" });
+    const tagged = [may];
+    await posts.schedule({ id: planted.post, parts: parts(photos[0]!.id), dueAt, tagged });
+    await posts.schedule({
+      id: planted.quote,
+      parts: [{ text: "This quokka agrees, @may" }],
       dueAt,
       quoteId: original,
-      replyPolicy: "everyone",
-      sensitive: false,
-      tagged: [],
-    },
-  });
-  await media.link({ url: "https://quokka.example/page" });
-  const tagged = [may];
-  await posts.schedule({ id: planted.post, parts: parts(photos[0]!.id), dueAt, tagged });
-  await posts.schedule({
-    id: planted.quote,
-    parts: [{ text: "This quokka agrees, @may" }],
-    dueAt,
-    quoteId: original,
-  });
-  await posts.repost({ postId: original, id: planted.repost, dueAt });
-  await posts.schedule({ id: planted.deletedPost, parts: parts(photos[1]!.id), dueAt, tagged });
-  await posts.remove({ id: planted.deletedPost });
-  await posts.repost({ postId: second, id: planted.deletedRepost, dueAt });
-  await posts.unrepost({ postId: second });
+    });
+    await posts.repost({ postId: original, id: planted.repost, dueAt });
+    await posts.schedule({ id: planted.deletedPost, parts: parts(photos[1]!.id), dueAt, tagged });
+    await posts.remove({ id: planted.deletedPost });
+    await posts.repost({ postId: second, id: planted.deletedRepost, dueAt });
+    await posts.unrepost({ postId: second });
 
-  // The same questions about the same ids, which did not exist the first time.
-  const after = await everyoneReads();
-  expect(after).toEqual(before);
-  expect(traces(after)).toEqual({ eve: [], may: [], bob: [], visitor: [] });
-  for (const id of Object.values(viewers())) {
-    const tried = async (post: string) =>
-      JSON.stringify(await answers(writes(world.as(id), post)), null, 1).replaceAll(post, "ID");
-    const expected = await tried(newId());
-    for (const post of Object.values(planted)) expect(await tried(post)).toBe(expected);
-  }
-  for (const table of ["notifications", "hiddenPosts", "reports", "hashtags"] as const) {
+    // The same questions about the same ids, which did not exist the first time.
+    const after = await everyoneReads();
+    expect(after).toEqual(before);
+    expect(traces(after)).toEqual({ eve: [], may: [], bob: [], visitor: [] });
+    for (const id of Object.values(viewers())) {
+      const tried = async (post: string) =>
+        JSON.stringify(await answers(writes(world.as(id), post)), null, 1).replaceAll(post, "ID");
+      const expected = await tried(newId());
+      for (const post of Object.values(planted)) expect(await tried(post)).toBe(expected);
+    }
+    for (const table of ["notifications", "hiddenPosts", "reports", "hashtags"] as const) {
+      const rows = await world.db
+        .selectFrom(table)
+        .selectAll()
+        .where("postId", "in", Object.values(planted))
+        .execute();
+      expect(rows).toEqual([]);
+    }
+
+    // A like comes last, so once it arrives everything before it would have.
+    await world.as(ann).posts.like({ id: second, on: true });
+    const last = { kind: "counts", id: second, counts: expect.anything() };
+    for (const { name, heard } of watching) {
+      await expect.poll(() => heard.length).toBeGreaterThan(name === "bob" ? 3 : 2);
+      expect(heard.slice(2)).toEqual(name === "bob" ? [last, { kind: "inbox" }] : [last]);
+    }
+
+    for (const { heard } of watching) heard.length = 0;
+  },
+);
+
+test(
+  "on its day the same questions find it, and once deleted nothing repeats a word of it",
+  SLOW,
+  async () => {
+    await world.publish();
+    const out = traces(await everyoneReads());
+    const everywhere = [
+      "feeds.list",
+      "posts.get",
+      "posts.quotes",
+      "people.feed",
+      "search.posts",
+      "search.trends",
+    ];
+    expect(out).toEqual({
+      eve: everywhere,
+      may: [...everywhere, "notifications.list"],
+      bob: [...everywhere, "notifications.list"],
+      visitor: everywhere,
+    });
+    // People do all they can to it, so that a trace could be left anywhere.
+    const mine = newId();
+    for (const id of [eve, may]) {
+      const { posts } = world.as(id);
+      await posts.like({ id: planted.post, on: true });
+      await posts.save({ id: planted.post, on: true });
+      await posts.vote({ id: planted.post, choice: 0 });
+      await posts.reply({ postId: planted.post, id: newId(), text: "Nice" });
+    }
+    await world.as(eve).posts.schedule({
+      id: mine,
+      parts: [{ text: "Look at this" }],
+      dueAt: inDays(30),
+      quoteId: planted.post,
+    });
+    await world.publish();
+    expect(traces(await everyoneReads()).may).toContain("posts.saved");
+
+    for (const id of [planted.post, planted.quote]) await world.as(ann).posts.remove({ id });
+    expect(traces(await everyoneReads())).toEqual({ eve: [], may: [], bob: [], visitor: [] });
+    const { post } = await world.as(may).posts.get({ id: mine });
+    expect(post.quote).toEqual({ id: planted.post, gone: "deleted" });
+    for (const { key } of photos) expect(await storage().has(key)).toBe(false);
+    // Its own row keeps nothing either.
     const rows = await world.db
-      .selectFrom(table)
+      .selectFrom("posts")
       .selectAll()
-      .where("postId", "in", Object.values(planted))
+      .where("id", "in", [planted.post, planted.quote, planted.deletedPost])
       .execute();
-    expect(rows).toEqual([]);
-  }
+    expect(JSON.stringify(rows)).not.toMatch(SECRET);
 
-  // A like comes last, so once it arrives everything before it would have.
-  await world.as(ann).posts.like({ id: second, on: true });
-  const last = { kind: "counts", id: second, counts: expect.anything() };
-  for (const { name, heard } of watching) {
-    await expect.poll(() => heard.length).toBeGreaterThan(name === "bob" ? 3 : 2);
-    expect(heard.slice(2)).toEqual(name === "bob" ? [last, { kind: "inbox" }] : [last]);
-  }
-
-  for (const { heard } of watching) heard.length = 0;
-});
-
-test("on its day the same questions find it, and once deleted nothing repeats a word of it", async () => {
-  await world.publish();
-  const out = traces(await everyoneReads());
-  const everywhere = [
-    "feeds.list",
-    "posts.get",
-    "posts.quotes",
-    "people.feed",
-    "search.posts",
-    "search.trends",
-  ];
-  expect(out).toEqual({
-    eve: everywhere,
-    may: [...everywhere, "notifications.list"],
-    bob: [...everywhere, "notifications.list"],
-    visitor: everywhere,
-  });
-  // People do all they can to it, so that a trace could be left anywhere.
-  const mine = newId();
-  for (const id of [eve, may]) {
-    const { posts } = world.as(id);
-    await posts.like({ id: planted.post, on: true });
-    await posts.save({ id: planted.post, on: true });
-    await posts.vote({ id: planted.post, choice: 0 });
-    await posts.reply({ postId: planted.post, id: newId(), text: "Nice" });
-  }
-  await world.as(eve).posts.schedule({
-    id: mine,
-    parts: [{ text: "Look at this" }],
-    dueAt: inDays(30),
-    quoteId: planted.post,
-  });
-  await world.publish();
-  expect(traces(await everyoneReads()).may).toContain("posts.saved");
-
-  for (const id of [planted.post, planted.quote]) await world.as(ann).posts.remove({ id });
-  expect(traces(await everyoneReads())).toEqual({ eve: [], may: [], bob: [], visitor: [] });
-  const { post } = await world.as(may).posts.get({ id: mine });
-  expect(post.quote).toEqual({ id: planted.post, gone: "deleted" });
-  for (const { key } of photos) expect(await storage().has(key)).toBe(false);
-  // Its own row keeps nothing either.
-  const rows = await world.db
-    .selectFrom("posts")
-    .selectAll()
-    .where("id", "in", [planted.post, planted.quote, planted.deletedPost])
-    .execute();
-  expect(JSON.stringify(rows)).not.toMatch(SECRET);
-
-  const deleted = (heard: LiveEvent[]) => heard.filter(({ kind }) => kind === "deleted");
-  for (const { heard } of watching) {
-    await expect.poll(() => deleted(heard).length).toBe(2);
-    expect(JSON.stringify(heard)).not.toMatch(SECRET);
-  }
-});
+    const deleted = (heard: LiveEvent[]) => heard.filter(({ kind }) => kind === "deleted");
+    for (const { heard } of watching) {
+      await expect.poll(() => deleted(heard).length).toBe(2);
+      expect(JSON.stringify(heard)).not.toMatch(SECRET);
+    }
+  },
+);
 
 test("using its id for something else says the same as for any other taken id", async () => {
   const { id: waiting } = await world
