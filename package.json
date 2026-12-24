@@ -3,11 +3,14 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#/*": "./src/*"
+  },
   "scripts": {
     "dev": "vp run db && vp dev --host",
     "check": "vp check && tsrs",
-    "db": "docker compose up -d --wait && node --env-file=.env.development scripts/migrate.ts && node --env-file=.env.development scripts/seed.ts",
-    "db:types": "node --env-file=.env.development scripts/types.ts",
+    "db": "docker compose up -d --wait && node --env-file=.env.development --env-file-if-exists=.env.local scripts/migrate.ts && node --env-file=.env.development --env-file-if-exists=.env.local scripts/seed.ts",
+    "db:types": "node --env-file=.env.development --env-file-if-exists=.env.local scripts/types.ts",
     "build": "vp build",
     "start": "node .output/server/index.mjs",
     "test:e2e": "vp build && playwright test"
