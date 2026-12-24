@@ -49,6 +49,28 @@ test("sample posts follow the rules everyone else has to follow", async () => {
   }
 });
 
+test("the first person finds something on every page", async () => {
+  const me = await world.db
+    .selectFrom("users")
+    .select("id")
+    .where("handle", "=", "frangkli")
+    .executeTakeFirstOrThrow();
+  const api = world.as(me.id);
+  const found = {
+    forYou: (await api.feeds.list({ name: "for-you" })).rows.length,
+    following: (await api.feeds.list({ name: "following" })).rows.length,
+    posts: (await api.people.feed({ handle: "frangkli", tab: "posts" })).rows.length,
+    media: (await api.people.feed({ handle: "samwhitlock", tab: "media" })).rows.length,
+    scheduled: (await api.scheduled.list()).length,
+    notifications: (await api.notifications.list({})).items.length,
+    trends: (await api.search.trends()).length,
+    lists: (await api.lists.all({})).length,
+    drafts: (await api.drafts.list()).length,
+  };
+  for (const [page, count] of Object.entries(found))
+    expect([page, count > 1]).toEqual([page, true]);
+});
+
 test("removing people leaves the others with the right numbers, and no files behind", async () => {
   const gone = await world.db
     .selectFrom("users")

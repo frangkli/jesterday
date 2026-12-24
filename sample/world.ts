@@ -240,7 +240,7 @@ export class World {
   private deletionTimes(written: number, due: number, deleted: SampleDeletion["deleted"]) {
     const at = deleted === "live" ? between(due, this.now) : between(written, due);
     return {
-      id: newId(written),
+      id: idAt(written),
       writtenAt: new Date(written),
       dueAt: new Date(due),
       publishedAt: new Date(due),
@@ -250,7 +250,7 @@ export class World {
 
   private addPost(author: Person, sample: SamplePost, due: number) {
     const written = this.writtenAt(author, due, sample.waited ? span(sample.waited) : usualWait());
-    const id = newId(written);
+    const id = idAt(written);
     const at = due + random() * 900;
     const isOut = due <= this.now;
     const quoted = sample.quote ? this.post(sample.quote) : null;
@@ -314,7 +314,7 @@ export class World {
   private addPhoto(author: Person, postId: string, name: PhotoName, written: number): StoredMedia {
     const [, width, height, color, alt] = PHOTOS[name];
     const key = this.keepPhoto(name);
-    const photo = { id: newId(written), kind: "image" as const, key, width, height, color };
+    const photo = { id: idAt(written), kind: "image" as const, key, width, height, color };
     this.media.push({
       ...photo,
       ownerId: author.id,
@@ -338,7 +338,7 @@ export class World {
       const indent = spaces.length;
       while (above.at(-1)!.indent >= indent) above.pop();
       const parent = above.at(-1)!;
-      const id = newId(at);
+      const id = idAt(at);
       const likes = Math.floor(random() ** 3 * 24);
       const part: StoredPart = { text, media: [], poll: null, link: null };
       this.posts.push({
@@ -423,7 +423,7 @@ export class World {
     const isOut = due <= this.now;
     this.posts.push({
       ...repost,
-      id: newId(written),
+      id: idAt(written),
       writtenAt: new Date(written),
       dueAt: new Date(due),
       publishedAt: isOut ? new Date(due) : null,
@@ -466,7 +466,7 @@ export class World {
     if ((to === actor && kind !== "published") || this.told.has(once)) return;
     this.told.add(once);
     this.notifications.push({
-      id: newId(at),
+      id: idAt(at),
       userId: to.id,
       kind,
       actorId: actor?.id ?? null,
@@ -479,7 +479,7 @@ export class World {
     for (const { owner, name, description, private: isPrivate, members, followers } of LISTS) {
       const ownerId = this.writer(owner).id;
       const created = this.now - between(40, 120) * DAY;
-      const listId = newId(created);
+      const listId = idAt(created);
       const createdAt = new Date(created);
       this.lists.push({ id: listId, ownerId, name, description, private: isPrivate, createdAt });
       for (const handle of members.split(" "))
@@ -507,7 +507,7 @@ export class World {
         tagged: [],
       };
       this.drafts.push({
-        id: newId(updated),
+        id: idAt(updated),
         userId: this.me.id,
         body: toJson(body),
         updatedAt: new Date(updated),
@@ -528,6 +528,9 @@ export class World {
     }
   }
 }
+
+/** Later ones sort after earlier ones, as they do in the app. */
+const idAt = (at: number) => newId(Math.floor(at));
 
 /** Milliseconds from now, negative for the past. Null when the file leaves it open. */
 function dueIn(item: { ago?: string; in?: string }) {
