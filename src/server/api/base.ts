@@ -4,6 +4,8 @@ import { contract } from "#/shared/contract.ts";
 
 import { viewerOf } from "../auth/viewer.ts";
 
+export { forbidden, invalid, notFound } from "../errors.ts";
+
 const base = implement(contract).$context<{ headers: Headers }>();
 
 /** For everything that also works signed out. `viewer` is a user id, or null. */
@@ -17,8 +19,3 @@ export const signedIn = base.use(async ({ context, next }) => {
   if (viewer === null) throw new ORPCError("UNAUTHORIZED", { message: "Sign in first." });
   return next({ context: { viewer } });
 });
-
-export const notFound = (what = "That") =>
-  new ORPCError("NOT_FOUND", { message: `${what} doesn’t exist.` });
-export const forbidden = (message: string) => new ORPCError("FORBIDDEN", { message });
-export const invalid = (message: string) => new ORPCError("BAD_REQUEST", { message });

@@ -19,3 +19,9 @@ export interface StoredPart {
   /** The address whose preview is shown under the text. The preview itself is in `link_cards`. */
   link: string | null;
 }
+
+/** For jsonb. Postgres refuses a zero character and half an emoji, which a cut-off text can end in. */
+export const toJson = (value: unknown) =>
+  JSON.stringify(value, (_key, item: unknown) =>
+    typeof item === "string" ? item.toWellFormed().replaceAll("\0", "") : item,
+  );

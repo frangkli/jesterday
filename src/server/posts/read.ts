@@ -1,13 +1,23 @@
+import { ORPCError } from "@orpc/server";
 import { sql } from "kysely";
 
-import type { Gone, LinkCard, Media, PlainPost, Poll, Post } from "#/shared/contract.ts";
+import type { Counts, Gone, LinkCard, Media, PlainPost, Poll, Post } from "#/shared/contract.ts";
 
 import type { Database } from "../db.ts";
+import { notFound } from "../errors.ts";
 import { mediaUrl } from "../media/url.ts";
 import { loadPeople, type Viewer } from "../people/read.ts";
 import type { StoredMedia, StoredPart } from "./parts.ts";
 
 export const isGone = (post: Post | PlainPost | Gone): post is Gone => "gone" in post;
+
+export const COUNTS = ["replies", "reposts", "quotes", "likes", "saves", "views"] as const;
+
+const blockedBetween = (me: string) => sql<boolean>`EXISTS (
+  SELECT FROM blocks
+  WHERE (blocker_id = ${me} AND blocked_id = posts.author_id)
+     OR (blocked_id = ${me} AND blocker_id = posts.author_id)
+)`;
 
 /** Every column a post is drawn from, and what the viewer may do with it. */
 function selectPosts(db: Database, viewer: Viewer, ids: readonly string[]) {
@@ -38,12 +48,7 @@ function selectPosts(db: Database, viewer: Viewer, ids: readonly string[]) {
         "posts.publishedAt",
         "posts.deletedAt",
         "posts.pollClosesAt",
-        "posts.replies",
-        "posts.reposts",
-        "posts.quotes",
-        "posts.likes",
-        "posts.saves",
-        "posts.views",
+        ...COUNTS.map((count) => `posts.${count}` as const),
         "parent.authorId as parentAuthorId",
         "repost.id as repostId",
         "repost.dueAt as repostDueAt",
@@ -51,11 +56,7 @@ function selectPosts(db: Database, viewer: Viewer, ids: readonly string[]) {
       ])
       .select((eb) => [
         eb.fn.coalesce("root.replyPolicy", "posts.replyPolicy").as("replyPolicy"),
-        sql<boolean>`EXISTS (
-          SELECT FROM blocks
-          WHERE (blocker_id = ${me} AND blocked_id = posts.author_id)
-             OR (blocked_id = ${me} AND blocker_id = posts.author_id)
-        )`.as("blocked"),
+        blockedBetween(me).as("blocked"),
         sql<boolean>`EXISTS (SELECT FROM likes WHERE post_id = posts.id AND user_id = ${me})`.as(
           "liked",
         ),
@@ -89,9 +90,10 @@ function selectPosts(db: Database, viewer: Viewer, ids: readonly string[]) {
 }
 
 type Row = Awaited<ReturnType<typeof selectPosts>>[number];
+type Visibility = Pick<Row, "authorId" | "publishedAt" | "deletedAt" | "blocked">;
 
 /** The one place that decides whether someone may see a post. Null means yes. */
-function whyHidden(row: Row | undefined, viewer: Viewer): Gone["gone"] | null {
+function whyHidden(row: Visibility | undefined, viewer: Viewer): Gone["gone"] | null {
   // Waiting posts are "missing" to everyone else, exactly like an address that never existed.
   if (!row || (row.publishedAt === null && (row.deletedAt || row.authorId !== viewer)))
     return "missing";
@@ -110,6 +112,15 @@ export const toMedia = (stored: StoredMedia): Media => ({
   seconds: stored.seconds,
   alt: stored.alt,
   color: stored.color,
+});
+
+export const countsOf = ({ replies, reposts, quotes, likes, saves, views }: Counts): Counts => ({
+  replies,
+  reposts,
+  quotes,
+  likes,
+  saves,
+  views,
 });
 
 type Votes = Map<string, { choice: number | null; votes: number[] }>;
@@ -243,14 +254,7 @@ export async function loadPosts(
           (row.replyPolicy === "following" && row.followed)),
       sensitive: row.sensitive,
       tagged: row.tagged.flatMap((id) => people.get(id) ?? []),
-      counts: {
-        replies: row.replies,
-        reposts: row.reposts,
-        quotes: row.quotes,
-        likes: row.likes,
-        saves: row.saves,
-        views: row.views,
-      },
+      counts: countsOf(row),
       mine: {
         liked: row.liked,
         saved: row.saved,
@@ -285,4 +289,45 @@ export async function loadPosts(
 
 export async function loadPost(db: Database, viewer: Viewer, id: string): Promise<Post | Gone> {
   return (await loadPosts(db, viewer, [id])).get(id)!;
+}
+
+const ERRORS = {
+  missing: () => notFound("This post"),
+  deleted: () => new ORPCError("DELETED", { status: 410, message: "This post was deleted." }),
+  blocked: () => new ORPCError("BLOCKED", { status: 403, message: "You can’t see this post." }),
+};
+
+/** One post, or an error if this viewer may not see it. */
+export async function requirePost(db: Database, viewer: Viewer, id: string): Promise<Post> {
+  const post = await loadPost(db, viewer, id);
+  if (isGone(post)) throw ERRORS[post.gone]();
+  return post;
+}
+
+/** What a post is, without what it says. Fails like `requirePost`. */
+export async function findPost(db: Database, viewer: Viewer, id: string) {
+  return visible(await selectPost(db, viewer, id).executeTakeFirst(), viewer);
+}
+
+/**
+ * For acting on a post, which has to be out for that. It stays as it is until your transaction
+ * ends. To avoid deadlocks, lock newer posts before older ones, and posts before people.
+ */
+export async function lockPost(tx: Database, viewer: string, id: string) {
+  const out = selectPost(tx, viewer, id).where("publishedAt", "is not", null);
+  return visible(await out.forNoKeyUpdate().executeTakeFirst(), viewer);
+}
+
+const selectPost = (db: Database, viewer: Viewer, id: string) =>
+  db
+    .selectFrom("posts")
+    .select(["id", "authorId", "kind", "rootId", "publishedAt", "deletedAt", ...COUNTS])
+    .select(blockedBetween(viewer ?? "").as("blocked"))
+    .where("id", "=", id)
+    .where("kind", "<>", "repost");
+
+function visible<Found extends Visibility>(row: Found | undefined, viewer: Viewer): Found {
+  const gone = whyHidden(row, viewer);
+  if (gone || !row) throw ERRORS[gone ?? "missing"]();
+  return row;
 }
