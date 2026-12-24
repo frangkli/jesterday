@@ -5,7 +5,7 @@ import { useState } from "react";
 import { DateMenu } from "#/features/composer/date-menu.tsx";
 import { REPLY_POLICIES } from "#/features/composer/reply-policy.tsx";
 import { listPicker } from "#/features/lists/open-dialogs.ts";
-import { ReportForm } from "#/features/people/report-form.tsx";
+import { askReason } from "#/features/report/ask-reason.ts";
 import { copyLink } from "#/lib/copy-link.ts";
 import { formatWeekday } from "#/lib/dates.ts";
 import { useMe } from "#/lib/me.ts";
@@ -26,7 +26,6 @@ import { defaultDue } from "#/shared/schedule.ts";
 import { useClock } from "#/state/clock.ts";
 import { useCompose } from "#/state/compose.tsx";
 import { ask } from "#/ui/ask.ts";
-import { createDialog } from "#/ui/dialog-handle.ts";
 import {
   BellOffIcon,
   BlockIcon,
@@ -48,7 +47,6 @@ import {
   SmallTrashIcon,
 } from "#/ui/icons.tsx";
 import { MenuChoice, MenuItem, MenuSeparator, SharedMenu, SubMenu } from "#/ui/menu.tsx";
-import { SharedDialog } from "#/ui/shared-dialog.tsx";
 import { toast } from "#/ui/toast.ts";
 
 import { useAskToDelete, useAskToUnrepost } from "./deletion.tsx";
@@ -62,11 +60,8 @@ import {
 } from "./post-actions.tsx";
 import { postLink } from "./row.tsx";
 
-const reporting = createDialog<PlainPost>();
-
 /** The menus under every post, once for the whole page. */
 export function PostMenus() {
-  const report = useReportPost();
   const [choosing, setChoosing] = useState<RepostOptions | null>(null);
   const [isChoosing, setIsChoosing] = useState(false);
   return (
@@ -95,17 +90,6 @@ export function PostMenus() {
           onOpenChange={setIsChoosing}
         />
       )}
-      <SharedDialog handle={reporting} title="Report">
-        {({ id, kind, author }, close) => (
-          <ReportForm
-            about={`this ${kind} by ${author.name}`}
-            onReport={(reason) => {
-              report(id, reason, () => toast("Thanks for telling us"));
-              close();
-            }}
-          />
-        )}
-      </SharedDialog>
     </>
   );
 }
@@ -316,6 +300,7 @@ function OthersItems({ post, folds }: { post: PlainPost; folds: boolean }) {
   const mute = useMute();
   const block = useBlock();
   const untag = useUntag();
+  const report = useReportPost();
   const { person: me } = useMe();
   const isMuted = profile?.relation?.muting ?? false;
 
@@ -377,7 +362,16 @@ function OthersItems({ post, folds }: { post: PlainPost; folds: boolean }) {
       >
         Block @{author.handle}
       </MenuItem>
-      <MenuItem icon={<FlagIcon />} danger onClick={() => reporting.openWithPayload(post)}>
+      <MenuItem
+        icon={<FlagIcon />}
+        danger
+        onClick={() =>
+          askReason({
+            about: `this ${post.kind}`,
+            send: (reason) => report(post.id, reason, () => toast("Thanks for telling us")),
+          })
+        }
+      >
         Report
       </MenuItem>
     </>
