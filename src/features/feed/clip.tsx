@@ -128,6 +128,8 @@ export function Video({ clip }: { clip: Media }) {
   const [isPlaying, setPlaying] = useState(false);
   const [isMuted, setMuted] = useState(true);
   const [isFull, setFull] = useState(false);
+  // Not started yet, or played to its end.
+  const [isAtRest, setAtRest] = useState(true);
   const [time, setTime] = useState(0);
   const { isAwake, wake, rest } = useAwake();
   useAutoplay(video, false);
@@ -139,8 +141,6 @@ export function Video({ clip }: { clip: Media }) {
   }, []);
 
   const seconds = clip.seconds ?? 0;
-  // Not started, or played to its end.
-  const isAtRest = !isPlaying && (time === 0 || time >= Math.floor(seconds));
   const showsTools = !isAtRest && (isAwake || !isPlaying);
 
   const toggle = () => video.current && togglePlaying(video.current);
@@ -162,7 +162,7 @@ export function Video({ clip }: { clip: Media }) {
       onPointerMove={({ pointerType }) => pointerType !== "touch" && wake()}
       onPointerLeave={({ pointerType }) => pointerType !== "touch" && rest()}
       onFocus={wake}
-      className="photo-edge absolute inset-0 rounded-[inherit] text-white"
+      className="photo-edge @container absolute inset-0 rounded-[inherit] text-white"
     >
       {/* Captions would have to come from whoever posted it, and there is no way to add them. */}
       {/* oxlint-disable-next-line jsx-a11y/media-has-caption */}
@@ -176,8 +176,12 @@ export function Video({ clip }: { clip: Media }) {
         playsInline
         preload={clip.poster ? "none" : "metadata"}
         onPointerUp={press}
-        onPlay={() => setPlaying(true)}
+        onPlay={() => {
+          setPlaying(true);
+          setAtRest(false);
+        }}
         onPause={() => setPlaying(false)}
+        onEnded={() => setAtRest(true)}
         onVolumeChange={({ currentTarget }) => setMuted(currentTarget.muted)}
         onTimeUpdate={({ currentTarget }) => setTime(Math.floor(currentTarget.currentTime))}
         className={cn(
@@ -229,7 +233,7 @@ export function Video({ clip }: { clip: Media }) {
         <Tool label={isPlaying ? "Pause" : "Play"} onClick={toggle}>
           {isPlaying ? <PauseIcon /> : <PlayIcon />}
         </Tool>
-        <span className="flex h-9 grow items-center gap-3 px-1.5 text-13 tabular-nums max-tablet:h-11">
+        <span className="flex h-9 min-w-0 grow items-center gap-3 px-1.5 text-13 tabular-nums max-tablet:h-11">
           <Progress
             video={video}
             seconds={seconds}
@@ -239,7 +243,8 @@ export function Video({ clip }: { clip: Media }) {
             }}
           />
           <span className="shrink-0">
-            {clock(time)} / {clock(seconds)}
+            {clock(time)}
+            <span className="@max-[300px]:hidden"> / {clock(seconds)}</span>
           </span>
         </span>
         <Tool label={isFull ? "Leave full screen" : "Full screen"} onClick={expand}>

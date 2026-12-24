@@ -35,7 +35,13 @@ export function Answers({ post, sort, onSort }: AnswersProps) {
           key={sort}
           name={`${post.id} ${sort}`}
           failed="The replies didn’t load"
-          skeleton={<FeedSkeleton count={3} />}
+          skeleton={
+            post.counts.replies > 0 ? (
+              <FeedSkeleton count={Math.min(post.counts.replies, 4)} hasPhotos={false} />
+            ) : (
+              <NoReplies />
+            )
+          }
         >
           <Selective value={true}>
             <Replies post={post} sort={sort} />
@@ -117,6 +123,8 @@ function AnswersBar({ post, sort, onSort }: AnswersProps) {
   );
 }
 
+const NoReplies = () => <p className="py-14 text-center text-14 text-ink-3">No replies yet</p>;
+
 function Replies({ post, sort }: { post: Post; sort: ReplySort }) {
   const list = useSuspenseInfiniteQuery(repliesQuery(post.id, sort));
   const fetched = list.data.pages.flatMap(({ items }) => items);
@@ -135,8 +143,8 @@ function Replies({ post, sort }: { post: Post; sort: ReplySort }) {
         keyOf={(item) => item.post.id}
         row={Reply}
       />
-      {items.length === 0 && <p className="py-14 text-center text-14 text-ink-3">No replies yet</p>}
-      <More query={list} skeleton={<FeedSkeleton count={2} />} />
+      {items.length === 0 && <NoReplies />}
+      <More query={list} skeleton={<FeedSkeleton count={2} hasPhotos={false} />} />
     </>
   );
 }

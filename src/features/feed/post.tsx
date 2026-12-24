@@ -322,37 +322,37 @@ export function Quote({ quote }: { quote: PlainPost | Gone }) {
   return (
     <Link
       {...postLink(quote)}
-      className="press mt-2.5 mb-1.5 flex gap-3 rounded-xl px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--ring)] hover:bg-fill active:scale-100!"
+      className="press mt-2.5 mb-1.5 block rounded-xl px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--ring)] hover:bg-fill active:scale-100!"
     >
-      <span className="min-w-0 grow">
-        <span className="flex items-baseline gap-2 text-14">
-          <Avatar person={author} size={20} className="self-center" />
-          <span className="truncate font-strong">{author.name}</span>
-          <Age at={publishedAt ?? dueAt} className="-ml-0.5 shrink-0 text-ink-3" />
-          {kind === "post" && (
-            <span className="ml-auto shrink-0 pl-2 text-13 text-ink-3">
-              Written <Day at={writtenAt} />
-            </span>
-          )}
-        </span>
+      <span className="flex items-baseline gap-2 text-14">
+        <Avatar person={author} size={20} className="self-center" />
+        <span className="truncate font-strong">{author.name}</span>
+        <Age at={publishedAt ?? dueAt} className="-ml-0.5 shrink-0 text-ink-3" />
+        {kind === "post" && (
+          <span className="ml-auto shrink-0 pl-2 text-13 text-ink-3">
+            Written <Day at={writtenAt} />
+          </span>
+        )}
+      </span>
+      <span className="mt-1.5 flex gap-3">
         <span
           dir="auto"
-          className="mt-1.5 line-clamp-5 text-14 wrap-break-word whitespace-pre-wrap text-ink"
+          className="line-clamp-5 min-w-0 grow text-14 wrap-break-word whitespace-pre-wrap text-ink"
         >
           {part?.text || <MediaWords part={part} />}
         </span>
+        {photo && !quote.sensitive && (
+          <span className="photo-edge relative size-18 shrink-0 rounded-lg">
+            <img
+              src={photo.poster ?? photo.small}
+              alt={photo.alt}
+              loading="lazy"
+              className="size-full rounded-lg object-cover dark:brightness-92"
+              style={{ backgroundColor: photo.color ?? undefined }}
+            />
+          </span>
+        )}
       </span>
-      {photo && !quote.sensitive && (
-        <span className="photo-edge relative size-18 shrink-0 self-end rounded-lg">
-          <img
-            src={photo.poster ?? photo.small}
-            alt={photo.alt}
-            loading="lazy"
-            className="size-full rounded-lg object-cover dark:brightness-92"
-            style={{ backgroundColor: photo.color ?? undefined }}
-          />
-        </span>
-      )}
     </Link>
   );
 }

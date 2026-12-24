@@ -65,7 +65,7 @@ export function Welcome({ arrivals }: { arrivals: Arrival[] }) {
         <span>Written</span>
         <span className="col-start-3 text-right max-tablet:col-start-2">Read</span>
       </div>
-      <ul className="pb-16">
+      <ul>
         <li>
           <YourLine />
         </li>
@@ -75,6 +75,12 @@ export function Welcome({ arrivals }: { arrivals: Arrival[] }) {
           </li>
         ))}
       </ul>
+      <Link
+        to="/about"
+        className="hit my-10 self-start rounded-[3px] text-14 text-ink-3 transition-colors duration-140 hover:text-ink"
+      >
+        How it works
+      </Link>
     </main>
   );
 }
