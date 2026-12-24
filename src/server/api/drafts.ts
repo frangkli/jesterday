@@ -1,6 +1,6 @@
 import { db } from "../db.ts";
 import { listDrafts, removeDraft, saveDraft } from "../posts/drafts.ts";
-import { signedIn } from "./base.ts";
+import { done, signedIn } from "./base.ts";
 
 export const drafts = {
   list: signedIn.drafts.list.handler(({ context }) => listDrafts(db(), context.viewer)),
@@ -9,6 +9,6 @@ export const drafts = {
   ),
   remove: signedIn.drafts.remove.handler(async ({ context, input }) => {
     await removeDraft(db(), context.viewer, input.id);
-    return { ok: true };
+    return done;
   }),
 };

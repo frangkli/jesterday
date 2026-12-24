@@ -2,7 +2,7 @@ import { sql } from "kysely";
 
 import type { Draft, DraftBody } from "#/shared/contract.ts";
 
-import type { Database } from "../db.ts";
+import { type Database, transact } from "../db.ts";
 import { invalid } from "../errors.ts";
 import { toJson } from "./parts.ts";
 import { lockWriter } from "./write.ts";
@@ -35,7 +35,7 @@ export async function saveDraft(
 ): Promise<Draft> {
   const json = toJson(body);
   if (json.length > MAX_SIZE) throw invalid("This draft is too long to save.");
-  return db.transaction().execute(async (tx) => {
+  return transact(db, async (tx) => {
     await lockWriter(tx, viewer);
     const others = await tx
       .selectFrom("drafts")

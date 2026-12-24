@@ -6,13 +6,13 @@ import type { Me, Profile } from "#/shared/contract.ts";
 import { newId } from "#/shared/id.ts";
 import { type HandleProblem, handleProblem, LIMITS } from "#/shared/limits.ts";
 
-import type { Database } from "../db.ts";
+import { type Database, transact } from "../db.ts";
 import { env } from "../env.ts";
 import { invalid } from "../errors.ts";
 import { copyPicture } from "../media/picture.ts";
 import { removeFiles, storage } from "../media/storage.ts";
 import { countUnread } from "../people/notifications.ts";
-import { loadProfile } from "../people/profile.ts";
+import { loadProfile, loadWaiting } from "../people/profile.ts";
 import { loadCards, type Viewer } from "../people/read.ts";
 import { oneLine } from "../text.ts";
 import { currentAccount, deleteAccount, hasRealAccounts, suggestionFrom } from "./clerk.ts";
@@ -29,18 +29,12 @@ export async function loadMe(db: Database, viewer: Viewer): Promise<Me> {
     const setup = await suggestSetup(db);
     return { person: null, setup, unread: 0, scheduled: 0, features };
   }
-  const [cards, unread, { scheduled }] = await Promise.all([
+  const [cards, unread, waiting] = await Promise.all([
     loadCards(db, viewer, [viewer]),
     countUnread(db, viewer),
-    db
-      .selectFrom("posts")
-      .select(sql<number>`count(*)::int`.as("scheduled"))
-      .where("authorId", "=", viewer)
-      .where("publishedAt", "is", null)
-      .where("deletedAt", "is", null)
-      .executeTakeFirstOrThrow(),
+    loadWaiting(db, viewer),
   ]);
-  return { person: cards[0] ?? null, setup: null, unread, scheduled, features };
+  return { person: cards[0] ?? null, setup: null, unread, scheduled: waiting.count, features };
 }
 
 /** For someone who signed in and has no profile yet. */
@@ -69,12 +63,12 @@ async function freeHandle(db: Database, wanted: string) {
   if (plain === "") return "";
   for (const ending of ["", "1", "2", "3", String(Math.floor(Math.random() * 9000) + 1000)]) {
     const handle = plain.slice(0, LIMITS.handleMax - ending.length) + ending;
-    if ((await problemWith(db, null, handle)) === null) return handle;
+    if ((await findHandleProblem(db, null, handle)) === null) return handle;
   }
   return "";
 }
 
-export async function problemWith(
+export async function findHandleProblem(
   db: Database,
   viewer: Viewer,
   handle: string,
@@ -110,7 +104,7 @@ export async function setUpProfile(db: Database, input: NewProfile) {
   const avatar = photo ? await copyPicture(photo) : null;
   const id = newId();
   try {
-    await db.transaction().execute(async (tx) => {
+    await transact(db, async (tx) => {
       await tx
         .insertInto("users")
         .values({ id, ...about, avatar })
@@ -148,7 +142,7 @@ export async function updateProfile(
   if (handle !== undefined) checkHandle(handle);
   const unused: (string | null)[] = [];
   try {
-    await db.transaction().execute(async (tx) => {
+    await transact(db, async (tx) => {
       const before = await tx
         .selectFrom("users")
         .select(["avatar", "banner"])
@@ -161,8 +155,12 @@ export async function updateProfile(
         ...(bio === undefined ? {} : { bio: cleanBio(bio) }),
         ...(location === undefined ? {} : { location: oneLine(location) }),
         ...(website === undefined ? {} : { website: cleanWebsite(website) }),
-        ...(avatarId === undefined ? {} : { avatar: await takePhoto(tx, viewer, avatarId) }),
-        ...(bannerId === undefined ? {} : { banner: await takePhoto(tx, viewer, bannerId) }),
+        ...(avatarId === undefined
+          ? {}
+          : { avatar: await takePhoto(tx, viewer, avatarId, unused) }),
+        ...(bannerId === undefined
+          ? {}
+          : { banner: await takePhoto(tx, viewer, bannerId, unused) }),
       };
       if (Object.keys(changes).length === 0) return;
       await tx.updateTable("users").set(changes).where("id", "=", viewer).execute();
@@ -176,8 +174,16 @@ export async function updateProfile(
   return loadProfile(db, viewer, viewer);
 }
 
-/** From here on the photo belongs to the profile, so its upload is no longer a loose one to clean up. */
-async function takePhoto(tx: Database, viewer: string, id: string | null) {
+/**
+ * From here on the photo belongs to the profile, so its upload is no longer a loose one to clean up.
+ * A profile has one size of it. The smaller copy is added to `unused`.
+ */
+async function takePhoto(
+  tx: Database,
+  viewer: string,
+  id: string | null,
+  unused: (string | null)[],
+) {
   if (id === null) return null;
   const upload = await tx
     .deleteFrom("media")
@@ -185,10 +191,11 @@ async function takePhoto(tx: Database, viewer: string, id: string | null) {
     .where("ownerId", "=", viewer)
     .where("postId", "is", null)
     .where("kind", "=", "image")
-    .returning("key")
+    .returning(["key", "smallKey"])
     .executeTakeFirst();
   if (!upload || !(await storage().has(upload.key)))
     throw invalid("That photo is missing. Add it again.");
+  unused.push(upload.smallKey);
   return upload.key;
 }
 

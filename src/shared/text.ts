@@ -262,6 +262,10 @@ export function weightedLength(text: string): number {
   return weight;
 }
 
+/** Whether there is nothing to see in it: only spaces, joiners, fillers or the empty braille cell. */
+export const isBlank = (text: string): boolean =>
+  !/[^\s\p{Cc}\p{Default_Ignorable_Code_Point}\u2800]/u.test(text);
+
 /** Server-side gate for a post's text. A post with media may be empty: check that separately. */
 export function isValidText(text: string): boolean {
   if (text.length > MAX_TEXT_UNITS || /[\0\uFFFE\uFEFF\uFFFF]/.test(text) || !text.isWellFormed())

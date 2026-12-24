@@ -1,7 +1,6 @@
-import type { Relation, ReportReason } from "#/shared/contract.ts";
-import { newId } from "#/shared/id.ts";
+import type { Relation } from "#/shared/contract.ts";
 
-import type { Database } from "../db.ts";
+import { type Database, transact } from "../db.ts";
 import { forbidden, invalid, notFound } from "../errors.ts";
 import { notify } from "../notify.ts";
 import { loadCards } from "./read.ts";
@@ -62,15 +61,6 @@ export function setMute(db: Database, viewer: string, id: string, on: boolean) {
   });
 }
 
-export async function reportPerson(db: Database, viewer: string, id: string, reason: ReportReason) {
-  if (id === viewer) throw invalid("You can’t report yourself.");
-  if ((await loadCards(db, viewer, [id])).length === 0) throw notFound("This person");
-  await db
-    .insertInto("reports")
-    .values({ id: newId(), reporterId: viewer, userId: id, reason })
-    .execute();
-}
-
 /**
  * Holds both people, always in the same order, until the change is saved. So nobody can follow
  * someone who is blocking them at that moment, and two changes never wait for each other.
@@ -82,7 +72,7 @@ function change(
   act: (tx: Database) => Promise<void>,
 ): Promise<Relation> {
   if (id === viewer) throw invalid("You can’t do that to yourself.");
-  return db.transaction().execute(async (tx) => {
+  return transact(db, async (tx) => {
     const found = await tx
       .selectFrom("users")
       .select("id")

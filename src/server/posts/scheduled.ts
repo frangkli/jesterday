@@ -1,6 +1,7 @@
 import type { ScheduledItem } from "#/shared/contract.ts";
 
 import type { Database } from "../db.ts";
+import { notFound } from "../errors.ts";
 import { loadPosts } from "./read.ts";
 
 const selectItems = (db: Database, viewer: string) =>
@@ -30,7 +31,7 @@ async function toItems(db: Database, viewer: string, rows: Row[]): Promise<Sched
 }
 
 /** Everything this person has waiting, soonest first. */
-export async function loadScheduled(db: Database, viewer: string) {
+export async function listScheduled(db: Database, viewer: string) {
   const waiting = selectItems(db, viewer)
     .where("publishedAt", "is", null)
     .where("deletedAt", "is", null);
@@ -43,5 +44,6 @@ export async function loadScheduledItem(db: Database, viewer: string, id: string
     viewer,
     await selectItems(db, viewer).where("id", "=", id).execute(),
   );
-  return item!;
+  if (!item) throw notFound("This post");
+  return item;
 }

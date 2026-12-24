@@ -9,7 +9,7 @@ import { expect } from "vite-plus/test";
 
 import { router } from "#/server/api/router.ts";
 import { BusEvent } from "#/server/bus.ts";
-import { db } from "#/server/db.ts";
+import { db, transact } from "#/server/db.ts";
 import { signInAs } from "#/server/local/session.ts";
 import { newKey } from "#/server/media/file.ts";
 import { storage } from "#/server/media/storage.ts";
@@ -107,12 +107,13 @@ export async function createWorld() {
     /** Lets years go by for everything that waits, then publishes it. */
     async publish() {
       // Locked in the order the app uses, so that tests can do this while other things happen.
-      await sql`
+      const age = sql`
         WITH waiting AS (
           SELECT id FROM posts WHERE published_at IS NULL ORDER BY id DESC FOR UPDATE
         )
         UPDATE posts SET due_at = due_at - interval '2 years' FROM waiting
-        WHERE posts.id = waiting.id`.execute(db());
+        WHERE posts.id = waiting.id`;
+      await transact(db(), (tx) => age.execute(tx));
       return publishDue(db());
     },
 
@@ -147,11 +148,12 @@ export async function createWorld() {
           ) AS real
         FROM posts
         UNION ALL
-        SELECT id, json_build_object('posts', posts),
-          json_build_object('posts', (
-            SELECT count(*) FROM posts
-            WHERE author_id = users.id AND kind = 'post' AND published_at IS NOT NULL AND deleted_at IS NULL
-          ))
+        SELECT id, json_build_object('posts', posts, 'followers', followers, 'following', following),
+          json_build_object(
+            'posts', (SELECT count(*) FROM posts WHERE author_id = users.id AND kind = 'post' AND published_at IS NOT NULL AND deleted_at IS NULL),
+            'followers', (SELECT count(*) FROM follows WHERE followed_id = users.id),
+            'following', (SELECT count(*) FROM follows WHERE follower_id = users.id)
+          )
         FROM users`.execute(db());
       expect(rows.map(({ id, stored }) => [id, stored])).toEqual(
         rows.map(({ id, real }) => [id, real]),

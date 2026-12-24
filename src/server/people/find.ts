@@ -12,7 +12,7 @@ const FOUND = 8;
 const PAGE = 30;
 
 /** People followed by those you followed last, the most often first. Then whoever is popular. */
-export async function suggestedPeople(db: Database, viewer: Viewer): Promise<PersonCard[]> {
+export async function suggestPeople(db: Database, viewer: Viewer): Promise<PersonCard[]> {
   const { rows } = await sql<{ id: string }>`
     WITH friend AS (
       SELECT followed_id AS id FROM follows WHERE follower_id = ${viewer}

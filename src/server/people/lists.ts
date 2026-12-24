@@ -2,11 +2,10 @@ import { sql } from "kysely";
 
 import type { List, PersonCard } from "#/shared/contract.ts";
 
-import type { Database } from "../db.ts";
+import { type Database, transact } from "../db.ts";
 import { forbidden, invalid, notFound } from "../errors.ts";
 import { oneLine } from "../text.ts";
-import { pageOfPeople } from "./page.ts";
-import { loadPeople, notBlocked, type Viewer } from "./read.ts";
+import { loadPeople, notBlocked, pageOfPeople, type Viewer } from "./read.ts";
 
 const MOST_PINNED = 5;
 
@@ -15,7 +14,8 @@ const maySee = (viewer: Viewer) => sql<boolean>`(
   lists.owner_id = ${viewer} OR (NOT lists.private AND ${notBlocked(viewer, "lists.ownerId")})
 )`;
 
-function selectLists(db: Database, viewer: Viewer) {
+/** With `personId`, `has` says whether they are in it, for your own lists only. */
+function selectLists(db: Database, viewer: Viewer, personId: string | null = null) {
   return db
     .selectFrom("lists")
     .leftJoin("listFollows as mine", (join) =>
@@ -33,58 +33,50 @@ function selectLists(db: Database, viewer: Viewer) {
       sql<number>`(SELECT count(*)::int FROM list_follows WHERE list_id = lists.id)`.as(
         "followers",
       ),
+      sql<boolean | null>`CASE WHEN lists.owner_id = ${viewer} AND ${personId}::text IS NOT NULL
+        THEN EXISTS (SELECT FROM list_members WHERE list_id = lists.id AND user_id = ${personId})
+      END`.as("has"),
     ])
     .where(maySee(viewer));
 }
 
 type Row = Awaited<ReturnType<ReturnType<typeof selectLists>["execute"]>>[number];
 
-async function toLists(
-  db: Database,
-  rows: Row[],
-  has?: (row: Row) => List["has"],
-): Promise<List[]> {
+async function toLists(db: Database, rows: Row[]): Promise<List[]> {
   const owners = await loadPeople(
     db,
     rows.map((row) => row.ownerId),
   );
-  return rows.map((row) => ({
-    id: row.id,
-    owner: owners.get(row.ownerId)!,
-    name: row.name,
-    description: row.description,
-    private: row.private,
-    members: row.members,
-    followers: row.followers,
-    mine: { following: row.following, pinned: row.pinnedAt !== null },
-    has: has?.(row) ?? null,
-  }));
+  return rows.flatMap((row) => {
+    const owner = owners.get(row.ownerId);
+    // Whoever deletes their account at this moment takes their lists with them.
+    if (!owner) return [];
+    return {
+      id: row.id,
+      owner,
+      name: row.name,
+      description: row.description,
+      private: row.private,
+      members: row.members,
+      followers: row.followers,
+      mine: { following: row.following, pinned: row.pinnedAt !== null },
+      has: row.has,
+    };
+  });
 }
 
-/** Yours and the ones you follow, pinned first. `personId` fills in `has`, in your own lists. */
-export async function allLists(db: Database, viewer: string, personId?: string): Promise<List[]> {
-  const rows = await selectLists(db, viewer)
+/** Yours and the ones you follow, pinned first. */
+export async function loadLists(db: Database, viewer: string, personId?: string): Promise<List[]> {
+  const rows = await selectLists(db, viewer, personId)
     .where("mine.userId", "is not", null)
     .orderBy("mine.pinnedAt", (order) => order.asc().nullsLast())
     .orderBy("mine.createdAt", "desc")
     .orderBy("lists.id", "desc")
     .execute();
-  if (personId === undefined) return toLists(db, rows);
-  const holding = await db
-    .selectFrom("listMembers")
-    .select("listId")
-    .where("userId", "=", personId)
-    .where(
-      "listId",
-      "in",
-      rows.map((row) => row.id),
-    )
-    .execute();
-  const ids = new Set(holding.map((row) => row.listId));
-  return toLists(db, rows, (row) => (row.ownerId === viewer ? ids.has(row.id) : null));
+  return toLists(db, rows);
 }
 
-export async function getList(db: Database, viewer: Viewer, id: string): Promise<List> {
+export async function loadList(db: Database, viewer: Viewer, id: string): Promise<List> {
   const rows = await selectLists(db, viewer).where("lists.id", "=", id).execute();
   const [list] = await toLists(db, rows);
   if (!list) throw notFound("This list");
@@ -93,7 +85,7 @@ export async function getList(db: Database, viewer: Viewer, id: string): Promise
 
 /** For changing a list. Others hear that it does not exist, or that it is not theirs if they may see it. */
 async function requireOwn(db: Database, viewer: string, id: string) {
-  const { owner } = await getList(db, viewer, id);
+  const { owner } = await loadList(db, viewer, id);
   if (owner.id !== viewer) throw forbidden("Only its owner can change this list.");
 }
 
@@ -112,7 +104,7 @@ function tidy(list: ListFields): ListFields {
 
 /** The client picks the id, so sending the same list twice still makes one. */
 export async function createList(db: Database, viewer: string, list: ListFields): Promise<List> {
-  await db.transaction().execute(async (tx) => {
+  await transact(db, async (tx) => {
     await tx
       .insertInto("lists")
       .values({ ...tidy(list), ownerId: viewer })
@@ -125,13 +117,13 @@ export async function createList(db: Database, viewer: string, list: ListFields)
       .onConflict((conflict) => conflict.doNothing())
       .execute();
   });
-  return getList(db, viewer, list.id);
+  return loadList(db, viewer, list.id);
 }
 
 export async function updateList(db: Database, viewer: string, list: ListFields): Promise<List> {
   const { id, ...fields } = tidy(list);
   await requireOwn(db, viewer, id);
-  await db.transaction().execute(async (tx) => {
+  await transact(db, async (tx) => {
     await tx.updateTable("lists").set(fields).where("id", "=", id).execute();
     // Nobody else keeps a list that became private, even if it opens again.
     if (fields.private)
@@ -141,7 +133,7 @@ export async function updateList(db: Database, viewer: string, list: ListFields)
         .where("userId", "<>", viewer)
         .execute();
   });
-  return getList(db, viewer, id);
+  return loadList(db, viewer, id);
 }
 
 export async function removeList(db: Database, viewer: string, id: string) {
@@ -156,18 +148,13 @@ export async function listPeople(
   what: "members" | "followers",
   cursor?: string,
 ): Promise<{ items: PersonCard[]; next: string | null }> {
-  await getList(db, viewer, id);
-  const table = what === "members" ? "listMembers" : "listFollows";
-  return pageOfPeople(
-    db,
-    viewer,
-    {
-      table,
-      person: "userId",
-      where: sql`list_id = ${id} AND ${notBlocked(viewer, `${table}.userId`)}`,
-    },
-    cursor,
-  );
+  await loadList(db, viewer, id);
+  return pageOfPeople(db, viewer, cursor, {
+    from: what === "members" ? sql`list_members person` : sql`list_follows person`,
+    where: sql`list_id = ${id} AND ${notBlocked(viewer, "person.userId")}`,
+    id: "person.userId",
+    at: "person.createdAt",
+  });
 }
 
 export async function setMember(
@@ -201,7 +188,7 @@ export async function setMember(
 }
 
 export async function followList(db: Database, viewer: string, id: string, on: boolean) {
-  const { owner } = await getList(db, viewer, id);
+  const { owner } = await loadList(db, viewer, id);
   if (on)
     await db
       .insertInto("listFollows")
@@ -219,8 +206,8 @@ export async function followList(db: Database, viewer: string, id: string, on: b
 
 /** Pinning a list also follows it. */
 export async function pinList(db: Database, viewer: string, id: string, on: boolean) {
-  await getList(db, viewer, id);
-  await db.transaction().execute(async (tx) => {
+  await loadList(db, viewer, id);
+  await transact(db, async (tx) => {
     // Holds your own row, so that two pins at once can't both be the fifth.
     await tx.selectFrom("users").where("id", "=", viewer).select("id").forNoKeyUpdate().execute();
     const pinned = await tx

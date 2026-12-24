@@ -3,7 +3,8 @@ import { sql } from "kysely";
 import type { FeedPage, Trend } from "#/shared/contract.ts";
 import { parseEntities } from "#/shared/text.ts";
 
-import { type Database, exact, readCursor, writeCursor } from "../db.ts";
+import type { Database } from "../db.ts";
+import { exact, readCursor, writeCursor } from "../page.ts";
 import { notBlocked, type Viewer } from "../people/read.ts";
 import { oneLine } from "../text.ts";
 import { type Line, lineColumns, lineTables, toRows } from "./lines.ts";
@@ -119,7 +120,7 @@ export async function searchPosts(
 }
 
 /** The tags used by the most different people this week. */
-export async function trends(db: Database, viewer: Viewer): Promise<Trend[]> {
+export async function listTrends(db: Database, viewer: Viewer): Promise<Trend[]> {
   const { rows } = await sql<Trend>`
     SELECT mode() WITHIN GROUP (ORDER BY shown_as) AS tag, count(*)::int AS posts
     FROM hashtags

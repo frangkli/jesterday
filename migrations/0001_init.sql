@@ -265,5 +265,6 @@ CREATE TABLE reports (
   user_id text COLLATE "C" NOT NULL REFERENCES users ON DELETE CASCADE,
   post_id text COLLATE "C",
   reason text NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE NULLS NOT DISTINCT (reporter_id, user_id, post_id)
 );

@@ -1,3 +1,5 @@
+import { setTimeout } from "node:timers/promises";
+
 import { sql } from "kysely";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
@@ -154,6 +156,55 @@ describe("the life of a scheduled post", () => {
   });
 });
 
+test("a post that can’t go out does not hold up the others, and is tried again", async () => {
+  const [bad, good] = [write(), write()];
+  for (const post of [bad, good]) await world.as(ann).posts.schedule(post);
+  await sql`
+    CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      RAISE EXCEPTION 'broken';
+    END $$`.execute(world.db);
+  await sql`
+    CREATE TRIGGER refuse BEFORE UPDATE OF published_at ON posts
+    FOR EACH ROW WHEN (NEW.id = ${sql.lit(bad.id)}) EXECUTE FUNCTION refuse()`.execute(world.db);
+  const complaints = vi.spyOn(console, "error").mockReturnValue();
+  await world.publish();
+  await sql`DROP FUNCTION refuse CASCADE`.execute(world.db);
+  expect(await world.told()).toEqual(["ann: published"]);
+  expect(complaints).toHaveBeenLastCalledWith(expect.stringContaining(bad.id), expect.any(Error));
+  complaints.mockRestore();
+
+  expect(await publishDue(world.db)).toBe(0);
+  vi.spyOn(Date, "now").mockReturnValueOnce(Date.now() + 61_000);
+  expect(await publishDue(world.db)).toBe(1);
+  expect(await world.told()).toEqual(["ann: published", "ann: published"]);
+  await world.expectRightCounts();
+});
+
+test("two processes at once put no post behind a moment that a feed already covers", async () => {
+  const [first, second] = [write({ dueAt: inDays(8) }), write({ dueAt: inDays(9) })];
+  // Two authors, because the number of posts of one is changed by one process at a time.
+  await world.as(ann).posts.schedule(first);
+  await world.as(bob).posts.schedule(second);
+  // The first one has its moment, and then takes a while.
+  await sql`
+    CREATE FUNCTION wait() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      PERFORM pg_sleep(0.5);
+      RETURN NEW;
+    END $$`.execute(world.db);
+  await sql`
+    CREATE TRIGGER wait BEFORE UPDATE OF published_at ON posts
+    FOR EACH ROW WHEN (NEW.id = ${sql.lit(first.id)}) EXECUTE FUNCTION wait()`.execute(world.db);
+  await sql`UPDATE posts SET due_at = due_at - interval '30 days'`.execute(world.db);
+  const slow = publishDue(world.db, 1);
+  await setTimeout(200);
+  await publishDue(world.db, 1);
+  const { asOf, rows } = await world.as(cat).feeds.list({ name: "for-you" });
+  await slow;
+  await sql`DROP FUNCTION wait CASCADE`.execute(world.db);
+  const { count } = await world.as(cat).feeds.fresh({ name: "for-you", since: asOf });
+  expect(rows.length + count).toBe(2);
+});
+
 describe("a poll", () => {
   test("ends once, for its author and everyone who voted", async () => {
     const { id } = await world
@@ -219,7 +270,9 @@ describe("scheduling", () => {
   });
 
   test("checks the text of every part", async () => {
-    await expect(schedule({ parts: [{ text: " \n" }] })).rejects.toThrow("Write something first.");
+    // The last two are blank too: a Hangul filler, and a braille cell without dots.
+    for (const text of ["", " \n", "\u200B\u2060", "\u3164", "\u2800"])
+      await expect(schedule({ parts: [{ text }] })).rejects.toThrow("Write something first.");
     await expect(schedule({ parts: [{ text: "ok" }, { text: "a".repeat(281) }] })).rejects.toThrow(
       "280",
     );
@@ -286,6 +339,8 @@ describe("scheduling", () => {
     await expect(schedule({ parts: [{ text: "", poll }] })).rejects.toThrow(
       "Write something first.",
     );
+    const blank = { ...poll, options: ["Yes", "\u200B\u3164"] };
+    await expect(schedule({ parts: [{ text: "a", poll: blank }] })).rejects.toThrow("is empty");
   });
 
   test("the last link gets the preview, unless it was closed or there is a photo", async () => {

@@ -133,6 +133,7 @@ test("at most five are pinned, and they come first in the order you pinned them"
 });
 
 test("says who is in your own lists, and in no one else’s", async () => {
+  expect(await world.as(ann).lists.all({ personId: bob })).toEqual([]);
   const [mine, empty, theirs] = [
     await create(ann, { name: "Mine" }),
     await create(ann, { name: "Empty" }),

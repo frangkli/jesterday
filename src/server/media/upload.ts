@@ -5,13 +5,14 @@ import type { Media } from "#/shared/contract.ts";
 import { newId } from "#/shared/id.ts";
 import { LIMITS } from "#/shared/limits.ts";
 
-import type { Database } from "../db.ts";
+import { type Database, transact } from "../db.ts";
 import { invalid } from "../errors.ts";
 import { toMedia } from "../posts/read.ts";
 import { type FileType, isFileType, newKey } from "./file.ts";
 import { removeFiles, storage } from "./storage.ts";
 
-const UPLOADS_PER_HOUR = 300;
+/** Enough for two of the longest posts, full of photos. */
+const UPLOADS_PER_HOUR = 2 * LIMITS.partsPerPost * LIMITS.mediaPerPart;
 const KINDS: Record<Media["kind"], { types: FileType[]; bytes: number }> = {
   image: {
     types: ["image/jpeg", "image/png", "image/webp", "image/avif"],
@@ -42,7 +43,7 @@ export async function startUpload(db: Database, viewer: string, upload: NewUploa
     throw invalid("That kind of file can’t be posted.");
   if (bytes > allowed.bytes)
     throw invalid(`That file is too big. The most is ${allowed.bytes / 1024 / 1024} MB.`);
-  if (kind === "video" && (seconds === null || seconds > LIMITS.videoSeconds + 1))
+  if (kind === "video" && (seconds === null || seconds <= 0 || seconds > LIMITS.videoSeconds + 1))
     throw invalid(`A video can be up to ${LIMITS.videoSeconds} seconds long.`);
 
   const { recent } = await db
@@ -86,7 +87,7 @@ const BATCH = 100;
 export async function removeUnusedUploads(db: Database) {
   let found: number;
   do {
-    found = await db.transaction().execute(async (tx) => {
+    found = await transact(db, async (tx) => {
       const unused = await tx
         .selectFrom("media")
         .select(["id", "key", "smallKey"])

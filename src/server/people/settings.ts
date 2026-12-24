@@ -3,29 +3,29 @@ import { sql } from "kysely";
 import type { Database } from "../db.ts";
 import { invalid } from "../errors.ts";
 import { oneLine } from "../text.ts";
-import { pageOfPeople } from "./page.ts";
+import { pageOfPeople } from "./read.ts";
 
 /** Every post in a feed is checked against all of them. */
 const MOST_WORDS = 200;
 
-export const mutedPeople = (db: Database, viewer: string, cursor?: string) =>
-  pageOfPeople(
-    db,
-    viewer,
-    { table: "mutes", person: "mutedId", where: sql`muter_id = ${viewer}` },
-    cursor,
-  );
+export const listMuted = (db: Database, viewer: string, cursor?: string) =>
+  pageOfPeople(db, viewer, cursor, {
+    from: sql`mutes`,
+    where: sql`muter_id = ${viewer}`,
+    id: "mutedId",
+    at: "createdAt",
+  });
 
-export const blockedPeople = (db: Database, viewer: string, cursor?: string) =>
-  pageOfPeople(
-    db,
-    viewer,
-    { table: "blocks", person: "blockedId", where: sql`blocker_id = ${viewer}` },
-    cursor,
-  );
+export const listBlocked = (db: Database, viewer: string, cursor?: string) =>
+  pageOfPeople(db, viewer, cursor, {
+    from: sql`blocks`,
+    where: sql`blocker_id = ${viewer}`,
+    id: "blockedId",
+    at: "createdAt",
+  });
 
 /** The latest first. */
-export async function mutedWords(db: Database, viewer: string): Promise<string[]> {
+export async function listMutedWords(db: Database, viewer: string): Promise<string[]> {
   const rows = await db
     .selectFrom("mutedWords")
     .select("word")
@@ -43,9 +43,9 @@ export async function setMutedWord(
   word: string,
   on: boolean,
 ): Promise<string[]> {
-  const plain = oneLine(word).normalize("NFC").toLowerCase();
+  const plain = oneLine(word).toLowerCase();
   if (on && plain) {
-    const words = await mutedWords(db, viewer);
+    const words = await listMutedWords(db, viewer);
     if (words.includes(plain)) return words;
     if (words.length >= MOST_WORDS)
       throw invalid(`You can mute ${MOST_WORDS} words. Remove one first.`);
@@ -61,5 +61,5 @@ export async function setMutedWord(
       .where("userId", "=", viewer)
       .where("word", "=", plain)
       .execute();
-  return mutedWords(db, viewer);
+  return listMutedWords(db, viewer);
 }

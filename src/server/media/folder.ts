@@ -1,6 +1,6 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { openAsBlob } from "node:fs";
-import { access, mkdir, open, rename, rm } from "node:fs/promises";
+import { access, link, mkdir, open, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { env } from "../env.ts";
@@ -27,18 +27,27 @@ export function allowedBytes(key: string, url: URL): number | null {
   return valid && until > Date.now() ? bytes : null;
 }
 
-/** Writes next to the final place and moves it there when whole, so half a file is never served. */
-async function writeWhole(key: string, write: (file: string) => Promise<void>) {
+/** Writes next to the final place, for `settle` to put it there when whole: half a file is never served. */
+async function writeWhole(
+  key: string,
+  write: (file: string) => Promise<void>,
+  settle: (from: string, to: string) => Promise<void>,
+) {
   const partial = `${fileOf(key)}.${randomUUID()}`;
   await mkdir(path.dirname(partial), { recursive: true });
   try {
     await write(partial);
-    await rename(partial, fileOf(key));
-  } catch (error) {
+    await settle(partial, fileOf(key));
+  } finally {
     await rm(partial, { force: true });
-    throw error;
   }
 }
+
+/** The first file stays, or people could change a photo that others have already seen. */
+const keepFirst = (from: string, to: string) =>
+  link(from, to).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== "EEXIST") throw error;
+  });
 
 export class BadUpload extends Error {}
 
@@ -48,7 +57,7 @@ export async function receive(
   { type, bytes }: { type: FileType; bytes: number },
   body: AsyncIterable<Uint8Array>,
 ) {
-  await writeWhole(key, async (partial) => {
+  const write = async (partial: string) => {
     await using file = await open(partial, "wx");
     let head = new Uint8Array();
     let received = 0;
@@ -63,7 +72,8 @@ export async function receive(
     }
     if (realType(head) !== type) throw new BadUpload("The file isn’t what its type says.");
     if (received !== bytes) throw new BadUpload("The file is smaller than you said.");
-  });
+  };
+  await writeWhole(key, write, keepFirst);
 }
 
 /** The part a `Range` header asks for. Null means the whole file, which is always a correct answer. */
@@ -84,10 +94,7 @@ export const folder = (): Storage => ({
     return `/api/upload/${key}?bytes=${bytes}&until=${until}&sign=${sign(key, bytes, until)}`;
   },
   async save(key, _type, data) {
-    await writeWhole(key, async (partial) => {
-      await using file = await open(partial, "wx");
-      await file.writeFile(data);
-    });
+    await writeWhole(key, (partial) => writeFile(partial, data), rename);
   },
   has: (key) =>
     access(fileOf(key)).then(

@@ -1,7 +1,16 @@
 import { ORPCError } from "@orpc/server";
 import { sql } from "kysely";
 
-import type { Counts, Gone, LinkCard, Media, PlainPost, Poll, Post } from "#/shared/contract.ts";
+import type {
+  Counts,
+  Gone,
+  LinkCard,
+  Media,
+  Person,
+  PlainPost,
+  Poll,
+  Post,
+} from "#/shared/contract.ts";
 
 import type { Database } from "../db.ts";
 import { notFound } from "../errors.ts";
@@ -11,7 +20,7 @@ import type { StoredMedia, StoredPart } from "./parts.ts";
 
 export const isGone = (post: Post | PlainPost | Gone): post is Gone => "gone" in post;
 
-export const COUNTS = ["replies", "reposts", "quotes", "likes", "saves", "views"] as const;
+const COUNTS = ["replies", "reposts", "quotes", "likes", "saves", "views"] as const;
 
 const isBlocked = (viewer: Viewer) => sql<boolean>`(NOT ${notBlocked(viewer, "posts.authorId")})`;
 
@@ -142,7 +151,7 @@ async function loadVotes(db: Database, viewer: Viewer, ids: string[]): Promise<V
   return found;
 }
 
-export function toPoll(
+function toPoll(
   poll: NonNullable<StoredPart["poll"]>,
   { closesAt, votes, choice, own }: PollState,
 ): Poll {
@@ -209,13 +218,13 @@ export async function loadPosts(
     loadLinks(db, shown),
   ]);
 
-  const toPost = (row: Row): PlainPost => {
+  const toPost = (row: Row, author: Person): PlainPost => {
     const own = row.authorId === viewer;
     const isOut = row.publishedAt !== null;
     const poll = votes.get(row.id);
     return {
       id: row.id,
-      author: people.get(row.authorId)!,
+      author,
       kind: row.kind === "reply" ? "reply" : "post",
       parts: row.parts.map((part) => ({
         text: part.text,
@@ -272,7 +281,10 @@ export async function loadPosts(
   const readOne = (id: string): PlainPost | Gone => {
     const row = byId.get(id);
     const gone = whyHidden(row, viewer);
-    return gone || !row ? { id, gone: gone ?? "missing" } : toPost(row);
+    if (gone || !row) return { id, gone: gone ?? "missing" };
+    const author = people.get(row.authorId);
+    // Whoever deletes their account at this moment is gone before their name is read.
+    return author ? toPost(row, author) : { id, gone: "missing" };
   };
   const found = new Map<string, Post | Gone>();
   for (const id of wanted) {

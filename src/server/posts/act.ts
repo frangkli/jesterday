@@ -1,10 +1,9 @@
 import { ORPCError } from "@orpc/server";
 import { sql } from "kysely";
 
-import type { Counts, Poll, Post, ReplyPolicy, ReportReason } from "#/shared/contract.ts";
-import { newId } from "#/shared/id.ts";
+import type { Counts, Poll, Post, ReplyPolicy } from "#/shared/contract.ts";
 
-import type { Database } from "../db.ts";
+import { type Database, transact } from "../db.ts";
 import { forbidden, invalid, notFound } from "../errors.ts";
 import { notify } from "../notify.ts";
 import { addCounts } from "./counts.ts";
@@ -18,7 +17,7 @@ export async function setLike(
   id: string,
   on: boolean,
 ): Promise<Counts> {
-  return db.transaction().execute(async (tx) => {
+  return transact(db, async (tx) => {
     const post = await lockPost(tx, viewer, id);
     if (!(await setRow(tx, "likes", viewer, id, on))) return countsOf(post);
     const [counts] = await addCounts(tx, [{ id, likes: on ? 1 : -1 }]);
@@ -33,7 +32,7 @@ export async function setSaved(
   id: string,
   on: boolean,
 ): Promise<Counts> {
-  return db.transaction().execute(async (tx) => {
+  return transact(db, async (tx) => {
     const post = await lockPost(tx, viewer, id);
     if (!(await setRow(tx, "saves", viewer, id, on))) return countsOf(post);
     const saves = post.saves + (on ? 1 : -1);
@@ -79,7 +78,7 @@ export async function vote(
   if (post.author.id === viewer) throw forbidden("You can’t vote in your own poll.");
   if (poll.choice !== null) return poll;
   if (poll.closed) throw new ORPCError("CLOSED", { status: 409, message: "This poll has ended." });
-  await db.transaction().execute(async (tx) => {
+  await transact(db, async (tx) => {
     await lockPost(tx, viewer, id);
     await tx
       .insertInto("pollVotes")
@@ -93,7 +92,7 @@ export async function vote(
 const pollOf = (post: Post) => post.parts.find((part) => part.poll)?.poll;
 
 export async function setPinned(db: Database, viewer: string, id: string, on: boolean) {
-  await db.transaction().execute(async (tx) => {
+  await transact(db, async (tx) => {
     if (!on) {
       await tx
         .updateTable("users")
@@ -149,24 +148,17 @@ export async function setConversationMuted(db: Database, viewer: string, id: str
         .execute());
 }
 
-export async function report(db: Database, viewer: string, id: string, reason: ReportReason) {
-  const { authorId } = await findPost(db, viewer, id);
-  await db
-    .insertInto("reports")
-    .values({ id: newId(), reporterId: viewer, userId: authorId, postId: id, reason })
-    .execute();
-}
-
 /** Counts each post once per call, and never your own. */
 export async function countViews(db: Database, viewer: string, ids: string[]) {
   // Locked in one order first, so two pages that show the same posts can't block each other.
-  await sql`
+  await transact(db, (tx) =>
+    sql`
     WITH seen AS (
       SELECT id FROM posts
       WHERE id = ANY(${ids}) AND author_id <> ${viewer} AND kind <> 'repost'
         AND published_at IS NOT NULL AND deleted_at IS NULL
       ORDER BY id DESC FOR NO KEY UPDATE
     )
-    UPDATE posts SET views = views + 1 FROM seen WHERE posts.id = seen.id
-  `.execute(db);
+    UPDATE posts SET views = views + 1 FROM seen WHERE posts.id = seen.id`.execute(tx),
+  );
 }

@@ -2,8 +2,9 @@ import { sql } from "kysely";
 
 import type { Gone, Post } from "#/shared/contract.ts";
 
-import { type Database, exact, readCursor, writeCursor } from "../db.ts";
+import type { Database } from "../db.ts";
 import { isWanted, loadReader } from "../feeds/rules.ts";
+import { exact, readCursor, writeCursor } from "../page.ts";
 import type { Viewer } from "../people/read.ts";
 import { findPost, isGone, loadPosts, requirePost } from "./read.ts";
 

@@ -4,6 +4,7 @@ import type { Person, PersonCard } from "#/shared/contract.ts";
 
 import type { Database } from "../db.ts";
 import { mediaUrl } from "../media/url.ts";
+import { pageOfIds, type Source } from "../page.ts";
 
 /** Whoever is asking. Null when signed out. */
 export type Viewer = string | null;
@@ -80,4 +81,15 @@ export async function loadCards(
     ]),
   );
   return ids.flatMap((id) => cards.get(id) ?? []);
+}
+
+/** People from any table that says since when, the latest first. */
+export async function pageOfPeople(
+  db: Database,
+  viewer: Viewer,
+  cursor: string | undefined,
+  source: Source,
+) {
+  const { ids, next } = await pageOfIds(db, cursor, source);
+  return { items: await loadCards(db, viewer, ids), next };
 }

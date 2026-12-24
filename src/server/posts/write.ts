@@ -4,16 +4,17 @@ import { type InsertObject, sql } from "kysely";
 import type { NewPart, Post, ReplyPolicy, ScheduledItem } from "#/shared/contract.ts";
 import { LIMITS } from "#/shared/limits.ts";
 import { DUE_MESSAGES, dueProblem } from "#/shared/schedule.ts";
-import { isValidText, MAX_WEIGHT, parseEntities } from "#/shared/text.ts";
+import { isBlank, isValidText, MAX_WEIGHT, parseEntities } from "#/shared/text.ts";
 
 import { announce } from "../bus.ts";
-import type { Database } from "../db.ts";
+import { type Database, transact } from "../db.ts";
 import { forbidden, invalid } from "../errors.ts";
 import { typeOf } from "../media/file.ts";
 import { storage } from "../media/storage.ts";
 import { type Notice, notify } from "../notify.ts";
 import { notBlocked } from "../people/read.ts";
 import type { DB } from "../schema.gen.ts";
+import { oneLine } from "../text.ts";
 import { addCounts } from "./counts.ts";
 import { type StoredPart, toJson } from "./parts.ts";
 import { findPost, lockPost, requirePost } from "./read.ts";
@@ -37,10 +38,10 @@ export async function schedulePost(
   { id, parts, dueAt, quoteId, replyPolicy, sensitive, tagged, draftId }: NewPost,
 ): Promise<ScheduledItem> {
   await checkFiles(db, viewer, parts);
-  await db.transaction().execute(async (tx) => {
+  await transact(db, async (tx) => {
     await lockWriter(tx, viewer);
     if (await isSaved(tx, viewer, id, "post")) return;
-    await checkWait(tx, viewer, dueAt);
+    const due = await checkWait(tx, viewer, dueAt);
     if (quoteId) await findRepeatable(tx, viewer, quoteId);
     await insertWritten(tx, parts, {
       id,
@@ -49,7 +50,7 @@ export async function schedulePost(
       quoteId: quoteId ?? null,
       replyPolicy,
       sensitive,
-      dueAt,
+      dueAt: due,
     });
     if (tagged.length > 0) {
       await tx
@@ -87,7 +88,9 @@ export async function scheduleRepost(
   viewer: string,
   { id, postId, dueAt }: { id: string; postId: string; dueAt: string },
 ): Promise<ScheduledItem> {
-  const saved = await db.transaction().execute(async (tx) => {
+  const saved = await transact(db, async (tx) => {
+    // Until this is saved the original can't be deleted, or it would leave the repost behind.
+    await tx.selectFrom("posts").select("id").where("id", "=", postId).forNoKeyUpdate().execute();
     await lockWriter(tx, viewer);
     if (await isSaved(tx, viewer, id, "repost")) return id;
     await findRepeatable(tx, viewer, postId);
@@ -99,10 +102,10 @@ export async function scheduleRepost(
       .where("deletedAt", "is", null)
       .executeTakeFirst();
     if (earlier) return earlier.id;
-    await checkWait(tx, viewer, dueAt);
+    const due = await checkWait(tx, viewer, dueAt);
     await tx
       .insertInto("posts")
-      .values({ id, authorId: viewer, kind: "repost", repostOfId: postId, dueAt })
+      .values({ id, authorId: viewer, kind: "repost", repostOfId: postId, dueAt: due })
       .execute();
     await announce(tx, { kind: "scheduled", to: viewer });
     return id;
@@ -119,7 +122,7 @@ export async function replyTo(
   const { canReply } = await requirePost(db, viewer, postId);
   if (!canReply) throw forbidden("You can’t reply to this post.");
   await checkFiles(db, viewer, [part]);
-  await db.transaction().execute(async (tx) => {
+  await transact(db, async (tx) => {
     const parent = await lockPost(tx, viewer, postId);
     if (await isSaved(tx, viewer, id, "reply")) return;
     const rootId = parent.rootId ?? parent.id;
@@ -168,8 +171,10 @@ async function isSaved(
   return true;
 }
 
+/** Returns the moment, which Postgres would not read in every time zone that a client may name. */
 async function checkWait(tx: Database, viewer: string, dueAt: string) {
-  const problem = dueProblem(new Date(dueAt), new Date(), "server");
+  const due = new Date(dueAt);
+  const problem = dueProblem(due, new Date(), "server");
   if (problem) throw new ORPCError(problem, { status: 422, message: DUE_MESSAGES[problem] });
   const { count } = await tx
     .selectFrom("posts")
@@ -183,6 +188,7 @@ async function checkWait(tx: Database, viewer: string, dueAt: string) {
       status: 422,
       message: `You can have ${LIMITS.scheduledPerPerson} posts waiting. Delete one, or wait until one goes out.`,
     });
+  return due;
 }
 
 /** Only what is out can be quoted or reposted. It may still be deleted before the quote is due. */
@@ -236,7 +242,8 @@ async function insertWritten(
   if (written.filter((part) => part.poll).length > 1) throw invalid("A post can have one poll.");
 
   const parts = written.map((part): StoredPart => {
-    const text = part.text.normalize("NFC").trimEnd();
+    const typed = part.text.normalize("NFC").trimEnd();
+    const text = isBlank(typed) ? "" : typed;
     const media = part.media.map(({ id, alt }) => {
       const { kind, key, smallKey, width, height, seconds, color } = uploads.find(
         (upload) => upload.id === id,
@@ -255,11 +262,15 @@ async function insertWritten(
     )
       throw invalid(`A post can have up to ${LIMITS.mediaPerPart} photos, one GIF or one video.`);
     if (part.poll && media.length > 0) throw invalid("A post can have a poll or photos, not both.");
+    const poll = part.poll
+      ? { options: part.poll.options.map(oneLine), minutes: part.poll.minutes }
+      : null;
+    if (poll?.options.includes("")) throw invalid("One of the choices in your poll is empty.");
     const link =
       part.noLink || media.length > 0
         ? undefined
         : parseEntities(text).findLast(({ type }) => type === "url");
-    return { text, media, poll: part.poll ?? null, link: link?.value ?? null };
+    return { text, media, poll, link: link?.value ?? null };
   });
 
   await tx

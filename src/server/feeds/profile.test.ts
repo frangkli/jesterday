@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import { addPeople, addPosts, follow, hoursAgo, useDatabase } from "../../../test/scene.ts";
-import { profileFeed, type ProfileTab } from "./profile.ts";
+import { loadProfileFeed, type ProfileTab } from "./profile.ts";
 
 const world = useDatabase();
 
 async function read(viewer: string | null, tab: ProfileTab, of = "ann") {
-  const { rows } = await profileFeed(world.db, viewer, of, tab);
+  const { rows } = await loadProfileFeed(world.db, viewer, of, tab);
   return rows.map((row) => {
     if (row.kind === "deleted") return `- ${row.what} ${row.count}`;
     const parent = row.parent
@@ -106,7 +106,7 @@ test("pages neither repeat nor skip rows that share a time, nor the pinned one",
   const seen: string[] = [];
   let cursor: string | null | undefined;
   do {
-    const page = await profileFeed(db, null, "ann", "posts", cursor ?? undefined);
+    const page = await loadProfileFeed(db, null, "ann", "posts", cursor ?? undefined);
     seen.push(...page.rows.map((row) => row.key));
     cursor = page.next;
   } while (cursor);

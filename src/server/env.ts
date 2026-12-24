@@ -6,7 +6,6 @@ const Env = z
     /** Where people reach us, such as https://example.com. Left out locally. */
     APP_URL: z.url().optional(),
     PUBLISH_EVERY_MS: z.coerce.number().int().positive().default(1000),
-    WORKER_NAME: z.string().default(String(process.pid)),
     /** Sample people and skipping time. */
     LOCAL_TOOLS: z.stringbool().default(false),
 
@@ -35,5 +34,8 @@ let parsed: z.infer<typeof Env> | undefined;
 
 /** Read on first use, so a build or a component test needs no environment. */
 export function env() {
-  return (parsed ??= Env.parse(process.env));
+  // An empty value is how some hosts write "not set".
+  return (parsed ??= Env.parse(
+    Object.fromEntries(Object.entries(process.env).filter(([, value]) => value !== "")),
+  ));
 }

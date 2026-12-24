@@ -80,11 +80,4 @@ test("removing people leaves the others with the right numbers, and no files beh
   expect(await storage().has(key)).toBe(false);
   expect(await storage().has(gone[0]!.avatar!)).toBe(false);
   await world.expectRightCounts();
-  const { rows } = await sql`
-    SELECT handle FROM users
-    WHERE followers <> (SELECT count(*) FROM follows WHERE followed_id = users.id)
-       OR following <> (SELECT count(*) FROM follows WHERE follower_id = users.id)`.execute(
-    world.db,
-  );
-  expect(rows).toEqual([]);
 });

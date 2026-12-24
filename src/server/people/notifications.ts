@@ -3,8 +3,9 @@ import { type RawBuilder, sql } from "kysely";
 import type { Notification } from "#/shared/contract.ts";
 
 import { announce } from "../bus.ts";
-import { type Database, exact, readCursor, writeCursor } from "../db.ts";
+import { type Database, transact } from "../db.ts";
 import { isClean, isWelcome, loadReader, type Reader } from "../feeds/rules.ts";
+import { exact, readCursor, writeCursor } from "../page.ts";
 import { isGone, loadPosts } from "../posts/read.ts";
 import { loadPeople } from "./read.ts";
 
@@ -157,7 +158,7 @@ export async function countUnread(db: Database, viewer: string): Promise<number>
 
 /** Tells the person's other pages too, so the number goes there as well. */
 export async function markSeen(db: Database, viewer: string) {
-  await db.transaction().execute(async (tx) => {
+  await transact(db, async (tx) => {
     await tx
       .updateTable("users")
       .set({ notificationsSeenAt: sql<Date>`now()` })

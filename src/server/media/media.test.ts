@@ -95,16 +95,27 @@ test("what was not announced is refused, and leaves nothing behind", async () =>
   expect(await files()).toEqual(before);
 });
 
+test("sending a file again changes nothing", async () => {
+  const { media, put } = await start({});
+  await send(put, photo);
+  const other = Uint8Array.from(photo, (byte, index) => (index < 100 ? byte : 0));
+  await send(put, other);
+  const kept = await read(media.url);
+  expect(new Uint8Array(await kept.arrayBuffer())).toEqual(new Uint8Array(photo));
+  expect((await readdir(process.env.MEDIA_DIR!)).filter((name) => name.length > 50)).toEqual([]);
+});
+
 test("kinds, sizes and the number of uploads have limits", async () => {
   await expect(start({ kind: "video", type: "image/webp" })).rejects.toThrow("can’t be posted");
   await expect(start({ bytes: 26 * 1024 * 1024 })).rejects.toThrow("25 MB");
   await expect(start({ kind: "video", type: "video/mp4", seconds: 200 })).rejects.toThrow(
     "140 seconds",
   );
+  await expect(start({ kind: "video", type: "video/mp4", seconds: -1 })).rejects.toThrow("140");
   const bob = await world.person("bob");
   await sql`
     INSERT INTO media (id, owner_id, kind, type, key, bytes, width, height)
-    SELECT n, ${bob}, 'image', 'image/webp', n, 1, 1, 1 FROM generate_series(1, 300) AS n`.execute(
+    SELECT n, ${bob}, 'image', 'image/webp', n, 1, 1, 1 FROM generate_series(1, 1000) AS n`.execute(
     world.db,
   );
   await expect(

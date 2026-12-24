@@ -2,8 +2,9 @@ import { type RawBuilder, sql } from "kysely";
 
 import type { FeedPage } from "#/shared/contract.ts";
 
-import { type Database, exact, readCursor, writeCursor } from "../db.ts";
+import type { Database } from "../db.ts";
 import { forbidden } from "../errors.ts";
+import { exact, readCursor, writeCursor } from "../page.ts";
 import { areApart } from "../people/profile.ts";
 import { notBlocked, type Viewer } from "../people/read.ts";
 import { isGone, loadPost } from "../posts/read.ts";
@@ -56,7 +57,7 @@ function linesOf(viewer: Viewer, id: string, tab: ProfileTab): Lines {
  * What someone did, the newest first. Muting changes nothing here: whoever opens a profile wants to
  * see it.
  */
-export async function profileFeed(
+export async function loadProfileFeed(
   db: Database,
   viewer: Viewer,
   id: string,
