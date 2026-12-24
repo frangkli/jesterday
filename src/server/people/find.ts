@@ -52,12 +52,12 @@ async function matchPeople(
     OR lower(name) LIKE ${`${start}%`} OR lower(name) LIKE ${`% ${start}%`})`;
   const { rows } = await sql<{ id: string }>`
     SELECT id FROM users
-    WHERE (${starts} OR ${text} <% lower(handle) OR ${text} <% lower(name))
+    WHERE (${starts} OR lower(handle) % ${text} OR ${text} <% lower(name))
       AND ${notBlocked(viewer, "users.id")}
     ORDER BY ${starts} DESC, lower(handle) = ${text} DESC,
       EXISTS (SELECT FROM follows WHERE follower_id = ${viewer} AND followed_id = users.id) DESC,
       CASE WHEN ${starts} THEN 0
-        ELSE greatest(word_similarity(${text}, lower(handle)), word_similarity(${text}, lower(name)))
+        ELSE greatest(similarity(${text}, lower(handle)), word_similarity(${text}, lower(name)))
       END DESC,
       followers DESC, id
     LIMIT ${limit} OFFSET ${offset}
