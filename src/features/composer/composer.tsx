@@ -148,7 +148,7 @@ export function Composer({
       }
     }
     const date = root.current?.querySelector<HTMLElement>("[data-date]");
-    if (date) flyToScheduled(date);
+    if (date) flyToScheduled(date, formatDayShort(due, clock));
     setSentFor(post());
     if (isInline) {
       // Stays on the composer, so Tab and J go on from here.

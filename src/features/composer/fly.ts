@@ -12,7 +12,7 @@ const middleOf = (element: Element) => {
  * Carries the date from the Post button to Scheduled in the navigation. The box you wrote in closes and
  * nothing new appears in the feed, so without this a post would seem to be gone.
  */
-export function flyToScheduled(date: HTMLElement) {
+export function flyToScheduled(date: HTMLElement, words: string) {
   const icon = [...document.querySelectorAll("nav a[href='/scheduled'] svg")].find(
     (one) => one.getBoundingClientRect().width > 0,
   );
@@ -31,7 +31,7 @@ export function flyToScheduled(date: HTMLElement) {
     width: `${width + 2 * EDGE.x}px`,
     height: `${height + 2 * EDGE.y}px`,
   });
-  inner.textContent = date.textContent;
+  inner.textContent = words;
   outer.append(inner);
   document.body.append(outer);
 

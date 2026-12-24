@@ -2,6 +2,7 @@ import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import type { Person, ScheduledItem } from "#/shared/contract.ts";
+import { isBlank } from "#/shared/text.ts";
 import { type Draft, isEmptyPart, lastLink, toBody } from "#/state/draft.ts";
 
 import { api } from "./api.ts";
@@ -65,8 +66,9 @@ export class AlreadyPosted extends Error {
     "This draft was already posted from another window. What you changed is still here.";
 }
 
+/** In the form in which the server keeps them. */
 const wordsOf = (parts: { text: string }[]) =>
-  parts.map(({ text }) => text.normalize("NFC").trimEnd()).join("\n");
+  parts.map(({ text }) => (isBlank(text) ? "" : text.normalize("NFC").trimEnd())).join("\n");
 
 interface Outcome {
   onDone: () => void;
