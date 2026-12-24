@@ -159,17 +159,22 @@ function WentOut({ notice }: { notice: Notification }) {
         <CalendarIcon {...(isToday ? {} : small)} />
       </span>
       <div className="min-w-0 grow">
-        <p className="flex items-baseline justify-between gap-4 text-15">
+        {/* As above any post: when it went out on the left, when it was written on the right. */}
+        <p className="flex items-baseline gap-1.5 text-15">
           <span className="font-strong">{title}</span>
           <Age at={at} className="shrink-0 text-14 text-ink-3" />
+          {!isRepost && (
+            <span className="ml-auto shrink-0 pl-2 text-13 text-ink-3">
+              Written <Day at={post.writtenAt} />
+            </span>
+          )}
         </p>
         {isToday ? (
           <PostNow post={post} isRepost={isRepost} />
         ) : (
-          <>
+          <div className="pb-1.5">
             <Excerpt post={post} />
-            <span className="block h-1.5" />
-          </>
+          </div>
         )}
       </div>
     </Frame>
@@ -182,9 +187,6 @@ function PostNow({ post: cached, isRepost }: { post: Post; isRepost: boolean }) 
   return (
     <>
       <PostBody post={post} />
-      <p className="mt-1 text-13 text-ink-3">
-        Written <Day at={post.writtenAt} />
-      </p>
       <PostActions post={post} className="mt-0.5" />
     </>
   );
@@ -223,7 +225,7 @@ function AnswerRow({
         <div className="flex items-center gap-1.5 text-15">
           <PersonName person={author} />
           <span className="shrink-0">{words}</span>
-          <Age at={notice.at} className="shrink-0 text-14 text-ink-3" />
+          <Age at={notice.at} className="shrink-0 text-14 text-ink-3 max-[359px]:hidden" />
           <ReplyActions post={post} className="-my-1.5 ml-auto pl-3 max-[359px]:pl-1" />
         </div>
         <PostBody post={post} />
@@ -231,6 +233,9 @@ function AnswerRow({
     </Frame>
   );
 }
+
+/** In the middle of a sentence a long name goes on in the next line. */
+const wrapping = "whitespace-normal! wrap-anywhere";
 
 interface DoneProps {
   notice: Notification;
@@ -269,11 +274,11 @@ function Done({ notice, icon, words }: DoneProps) {
       <div className={post ? "min-w-0 grow" : "min-w-0 grow pt-2.5"}>
         <div className="flex items-baseline justify-between gap-4">
           <p className="min-w-0 text-15 text-pretty">
-            <PersonName person={first} />
+            <PersonName person={first} className={wrapping} />
             {second && total === 2 && (
               <>
                 {" "}
-                and <PersonName person={second} />
+                and <PersonName person={second} className={wrapping} />
               </>
             )}
             {total > 2 && (

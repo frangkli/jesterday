@@ -125,7 +125,7 @@ function Results({ q, tab }: SearchPageProps) {
         />
         {tagged && me && (
           <Button size={32} className="ml-auto" onClick={() => compose.open({ text: `${q} ` })}>
-            Post with this tag
+            Post<span className="-ml-1 max-[380px]:hidden">with this tag</span>
           </Button>
         )}
       </div>
