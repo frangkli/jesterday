@@ -24,7 +24,7 @@ export function createMover(
   onZoom: (zoom: number) => void,
 ) {
   const { width, height } = picture;
-  let parts: { stage: HTMLElement; frame: HTMLElement; image: HTMLElement };
+  let parts: { frame: HTMLElement; image: HTMLElement };
   let shown: View = { x: 0, y: 0, zoom: 1 };
   let wanted: View = shown;
   let next = 0;
@@ -141,7 +141,7 @@ export function createMover(
 
   return {
     attach: (stage: HTMLElement, frame: HTMLElement, image: HTMLElement) => {
-      parts = { stage, frame, image };
+      parts = { frame, image };
       draw();
       const listeners = new AbortController();
       const { signal } = listeners;

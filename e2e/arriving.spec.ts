@@ -50,6 +50,19 @@ test("what someone writes before they sign up is in the composer afterwards", as
   await expect(page.getByText("Newcomer").first()).toBeAttached();
 });
 
+test("what is typed while the page still loads is not lost", async ({ page }) => {
+  await page.route("**/assets/*.js", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  await yourLine(page).fill("quick fingers");
+  // Only comes with the script.
+  await expect(page.getByRole("button", { name: "Post", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Notifications" })).toBeAttached();
+  await expect(yourLine(page)).toHaveValue("quick fingers");
+});
+
 test("a page of a post that waits or is gone says nothing about it", async ({ page, request }) => {
   await signIn(page.context(), "frangkli");
   const answer = await page.request.get("/api/v1/scheduled");
