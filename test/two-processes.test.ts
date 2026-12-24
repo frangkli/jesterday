@@ -1,6 +1,4 @@
-import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
-import net from "node:net";
 
 import { sql } from "kysely";
 import { afterAll, beforeAll, expect, test } from "vite-plus/test";
@@ -10,11 +8,11 @@ import { createApi } from "#/shared/client.ts";
 import type { LiveEvent } from "#/shared/contract.ts";
 import { newId } from "#/shared/id.ts";
 
+import { startServer, stopServers } from "./server.ts";
 import { createWorld, type World } from "./world.ts";
 
 // Runs the production build twice against one database, like a deploy where old and new overlap.
 let world: World;
-const children: ChildProcess[] = [];
 
 beforeAll(async () => {
   world = await createWorld();
@@ -30,43 +28,18 @@ beforeAll(async () => {
     FOR EACH ROW EXECUTE FUNCTION note_published()`.execute(world.db);
 });
 afterAll(async () => {
-  for (const child of children) child.kill("SIGKILL");
+  stopServers();
   await world.end();
 });
 
-async function freePort() {
-  const server = net.createServer().listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  server.close();
-  if (!address || typeof address === "string") throw new Error("no port");
-  return address.port;
-}
-
-async function startApp(name: string) {
-  const port = await freePort();
-  const url = `http://127.0.0.1:${port}`;
+function startApp(name: string) {
   const database = new URL(world.url);
   database.searchParams.set("application_name", name);
-  const child = spawn(process.execPath, [".output/server/index.mjs"], {
-    env: {
-      ...process.env,
-      // As in Railway's image, where it switches off Nitro's own clean shutdown.
-      CI: "true",
-      // Vitest sets it, and Nitro takes it for its own.
-      TEST: "",
-      PORT: String(port),
-      DATABASE_URL: database.href,
-      LOCAL_TOOLS: "true",
-      PUBLISH_EVERY_MS: "20",
-    },
-    stdio: ["ignore", "ignore", "inherit"],
+  return startServer({
+    DATABASE_URL: database.href,
+    LOCAL_TOOLS: "true",
+    PUBLISH_EVERY_MS: "20",
   });
-  children.push(child);
-  await expect
-    .poll(async () => (await fetch(`${url}/health`).catch(() => null))?.status, { timeout: 10_000 })
-    .toBe(200);
-  return { url, child };
 }
 
 /** A page that stays open. Collects what the server says and how the stream ended. */

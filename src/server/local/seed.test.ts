@@ -1,7 +1,3 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
-
 import { sql } from "kysely";
 import { afterAll, beforeAll, expect, test } from "vite-plus/test";
 
@@ -14,17 +10,11 @@ import { removePeople } from "../auth/remove.ts";
 import { storage } from "../media/storage.ts";
 
 let world: World;
-let folder: string;
 beforeAll(async () => {
-  folder = await mkdtemp(path.join(tmpdir(), "media-"));
-  process.env.MEDIA_DIR = folder;
   world = await createWorld();
   await seed(world.db);
 }, 60_000);
-afterAll(async () => {
-  await world.end();
-  await rm(folder, { recursive: true });
-});
+afterAll(() => world.end());
 
 test("sample posts follow the rules everyone else has to follow", async () => {
   await world.expectRightCounts();
