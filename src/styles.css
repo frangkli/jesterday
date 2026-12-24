@@ -439,7 +439,8 @@
     background: var(--fill);
   }
   .row:focus-visible::after,
-  :has(+ * > .row:focus-visible) > .row::after {
+  .row:has(+ .row:focus-visible)::after,
+  [data-key]:has(+ [data-key] .row:focus-visible) .row::after {
     opacity: 0;
   }
 

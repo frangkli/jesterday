@@ -28,6 +28,10 @@ A social site like X with one twist: posts, quotes and reposts go out later, nev
 - `/api/v1` only grows. Never rename, remove or tighten something in `src/shared/contract.ts`.
 - Dates cross the API as ISO text. The server decides what time it is.
 - A change on its way to the server is laid over the cached data, not written into it. See `src/lib/posts.ts`.
+- What pages ask for is in `src/lib/queries.ts`, for a route's loader and its components alike. Use `load` and `orNotFound` from `src/lib/load.ts` in a loader.
+- Lists of posts are a `Feed`, lists of people a `PeopleList`, anything else long uses `Rows`. They draw only what is near the screen.
+- Everything that opens over a page calls `useLayer`, so the browser's Back button closes it. What is not in the first HTML goes into `src/shell/overlays.tsx`.
+- Dates people read go through `src/lib/dates.ts` with `useClock()`, or `Age` and `Day` from `src/ui/time.tsx`. Never `toLocaleString`: the server is in another time zone.
 - Something that several server processes must know goes through `announce` in `src/server/bus.ts`, inside the transaction.
 - Colours, sizes and timings come from `src/styles.css` and `src/lib/motion.ts`.
 - Comments say why, in plain words. No comment if the code already says it.

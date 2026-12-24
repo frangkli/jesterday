@@ -16,6 +16,7 @@ import {
   closeRows,
   isPost,
   markDeleted,
+  markRepostDeleted,
   note,
   type ShownRow,
 } from "./cache.ts";
@@ -194,6 +195,7 @@ export function useUnrepost() {
     send((change, client) => {
       const { repost } = post.mine;
       if (!repost) return;
+      const author = readMe(client)?.person;
       change(
         { kind: "repost", repost: null },
         {
@@ -201,7 +203,7 @@ export function useUnrepost() {
           scope: { id: `repost ${post.id}` },
           mutationFn: () => api.posts.unrepost({ postId: post.id }),
           onSuccess: () => {
-            markDeleted(client, repost.id);
+            if (author) markRepostDeleted(client, post.id, author.id);
             changePost(client, post.id, (cached) => ({
               ...cached,
               mine: { ...cached.mine, repost: null },
@@ -348,7 +350,7 @@ type Replies = InfiniteData<Awaited<ReturnType<typeof api.posts.replies>>>;
 const repliesOf = (postId: string) => orpc.posts.replies.key({ input: { id: postId } });
 
 /** Your own reply comes first, whatever the order, because you are looking for it. */
-export function addReply(client: QueryClient, parentId: string, post: Post) {
+function addReply(client: QueryClient, parentId: string, post: Post) {
   client.setQueriesData<Replies>({ queryKey: repliesOf(parentId) }, (replies) => {
     const [first, ...others] = replies?.pages ?? [];
     if (!replies || !first) return replies;

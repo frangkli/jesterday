@@ -13,6 +13,7 @@ import { formatTime } from "#/lib/dates.ts";
 import { useMe } from "#/lib/me.ts";
 import { usePending, usePendingReplies } from "#/lib/posts.ts";
 import { postQuery, repliesQuery } from "#/lib/queries.ts";
+import { useSeen } from "#/lib/seen.ts";
 import type { Gone, Post } from "#/shared/contract.ts";
 import { MissingPage } from "#/shell/page-error.tsx";
 import { TitleHeader } from "#/shell/page-header.tsx";
@@ -114,8 +115,10 @@ function EarlierPost({ post: cached }: { post: Post }) {
 function MainPost({ post }: { post: Post }) {
   const { author, kind, publishedAt, dueAt, writtenAt, counts, tagged } = post;
   const { views } = counts;
+  const article = useRef<HTMLElement>(null);
+  useSeen(article, publishedAt ? post.id : undefined);
   return (
-    <article data-post={post.id} className="relative pt-4 max-tablet:px-4">
+    <article ref={article} data-post={post.id} className="relative pt-4 max-tablet:px-4">
       <div className="flex items-center gap-3">
         <PersonAvatar person={author} size={40} />
         <div className="min-w-0 leading-tight">

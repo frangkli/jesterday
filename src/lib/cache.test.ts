@@ -4,7 +4,7 @@ import { expect, test } from "vite-plus/test";
 import type { FeedRow } from "#/shared/contract.ts";
 
 import { person, plainPost, post, row } from "../../test/posts.ts";
-import { changePost, closeRows, markDeleted, reopenRows } from "./cache.ts";
+import { changePost, closeRows, markDeleted, markRepostDeleted, reopenRows } from "./cache.ts";
 
 const feed = (...rows: FeedRow[]) => ({ pages: [{ rows, next: null }], pageParams: [undefined] });
 const rowsOf = (client: QueryClient) =>
@@ -59,6 +59,31 @@ test("a deleted post leaves a note where it was, and its reposts just go", () =>
     post: { id: "one", gone: "deleted" },
     above: [],
   });
+});
+
+test("taking back your repost leaves a note on the day it was due", () => {
+  const client = new QueryClient();
+  const mine = {
+    ...post("one").mine,
+    repost: { id: "again", dueAt: "2026-12-24T12:00:00.000Z", live: true },
+  };
+  const shown = post("one", { mine });
+  client.setQueryData(
+    ["feed"],
+    feed(
+      row(shown),
+      row(shown, { key: "mine", repostedBy: person("me") }),
+      row(shown, { key: "theirs", repostedBy: person("bo") }),
+    ),
+  );
+
+  markRepostDeleted(client, "one", person("me").id);
+
+  expect(rowsOf(client)).toMatchObject([
+    { kind: "post" },
+    { kind: "deleted", key: "mine", what: "repost", dueAt: "2026-12-24T12:00:00.000Z" },
+    { kind: "post" },
+  ]);
 });
 
 test("rows that closed can be opened again", () => {

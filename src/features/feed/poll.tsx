@@ -13,7 +13,7 @@ import { Count } from "#/ui/count.tsx";
 import { CheckIcon } from "#/ui/icons.tsx";
 
 /** Whole percentages that add up to 100. The rounding goes to whoever is closest to the next one. */
-export function percentages(votes: number[]) {
+function percentages(votes: number[]) {
   const total = votes.reduce((sum, count) => sum + count, 0);
   if (total === 0) return votes.map(() => 0);
   const exact = votes.map((count) => (count / total) * 100);

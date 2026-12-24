@@ -114,8 +114,9 @@ function Notices({ tab }: { tab: "all" | "mentions" }) {
 function NoticeRow({ item: notice }: { item: Notification }) {
   const router = useRouter();
   const { icon, words } = KINDS[notice.kind];
-  const { post, people, total } = notice;
-  const [first, second] = people;
+  const { kind, post, people, total } = notice;
+  // About your own post going out there is nobody to name.
+  const [first, second] = kind === "published" ? [] : people;
   const [part] = post?.parts ?? [];
 
   const onClick = ({ target }: MouseEvent) => {
@@ -178,7 +179,7 @@ function NoticeRow({ item: notice }: { item: Notification }) {
           <p
             className={cn(
               // Their own words are what you came for. Yours only remind you which post it was.
-              ANSWERS.has(notice.kind)
+              ANSWERS.has(kind)
                 ? "text-15 text-pretty wrap-break-word"
                 : "mt-0.5 truncate text-14 text-ink-3",
             )}

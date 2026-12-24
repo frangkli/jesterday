@@ -115,19 +115,24 @@ export const note = ({ key, post, repostedBy }: PostRow): FeedRow => ({
   author: repostedBy ?? post.author,
   what: repostedBy ? "repost" : "post",
   count: 1,
-  dueAt: post.dueAt,
+  dueAt: (repostedBy && post.mine.repost?.dueAt) ?? post.dueAt,
   wasLive: true,
 });
 
-/** Turns a deleted post or repost into the note that takes its place, wherever it is on screen. */
+/** Turns a deleted post into the note that takes its place, wherever it is on screen. */
 export function markDeleted(client: QueryClient, id: string) {
   const gone: Gone = { id, gone: "deleted" };
   changeCached(client, (node) => {
-    if (isPostRow(node)) {
-      if (node.key === id || (node.post.id === id && !node.repostedBy)) return note(node);
+    if (isPostRow(node) && node.post.id === id)
       // Its reposts go along with it, without a note of their own.
-      return node.post.id === id ? closed(node) : node;
-    }
+      return node.repostedBy ? closed(node) : note(node);
     return isPost(node) && node.id === id ? gone : node;
   });
+}
+
+/** The same for a repost of yours. Other people's have ids that nobody else gets to know. */
+export function markRepostDeleted(client: QueryClient, postId: string, myId: string) {
+  changeCached(client, (node) =>
+    isPostRow(node) && node.post.id === postId && node.repostedBy?.id === myId ? note(node) : node,
+  );
 }

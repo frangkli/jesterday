@@ -2,6 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { type MouseEvent, type ReactNode, useRef } from "react";
 
 import { cn } from "#/lib/cn.ts";
+import { useSeen } from "#/lib/seen.ts";
 import type { PlainPost } from "#/shared/contract.ts";
 
 /** Where a post lives. Use it in links and with the router's `navigate`. */
@@ -23,6 +24,8 @@ interface RowProps {
 export function Row({ children, post, label, className }: RowProps) {
   const router = useRouter();
   const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const row = useRef<HTMLElement>(null);
+  useSeen(row, post?.id);
 
   /** Links and buttons inside do their own thing, and selecting text isn't a click. */
   const isOnRow = ({ target, currentTarget }: MouseEvent) =>
@@ -39,6 +42,7 @@ export function Row({ children, post, label, className }: RowProps) {
 
   return (
     <article
+      ref={row}
       data-post={post?.id}
       data-row
       tabIndex={0}

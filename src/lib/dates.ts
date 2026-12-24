@@ -96,12 +96,6 @@ export function formatLong(date: Date, { timeZone }: Clock) {
   return `${weekday}, ${month}${NBSP}${wall.getUTCDate()}, ${wall.getUTCFullYear()}`;
 }
 
-/** "March 2026" */
-export function formatMonth(date: Date, { timeZone }: Clock) {
-  const wall = onTheWall(date, timeZone);
-  return `${MONTHS[wall.getUTCMonth()]} ${wall.getUTCFullYear()}`;
-}
-
 /** "9:07 PM" */
 export function formatTime(date: Date, { timeZone }: Clock) {
   const wall = onTheWall(date, timeZone);
