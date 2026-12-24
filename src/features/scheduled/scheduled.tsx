@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createContext, use, useCallback, useEffect, useState } from "react";
+import { createContext, use, useEffect, useState } from "react";
 
 import { useOpenDrafts } from "#/features/composer/open-drafts.ts";
 import { useAskToDelete, useAskToUnrepost } from "#/features/feed/deletion.tsx";
@@ -92,14 +92,18 @@ const PointAt = createContext<(id: string | null) => void>(() => {});
 
 function Waiting() {
   const { data } = useSuspenseQuery(scheduledQuery);
-  const items = useWaiting(data);
-  const shown = useLeaving(items);
+  const shown = useLeaving(useWaiting(data));
   const compose = useCompose();
   const [pointed, setPointed] = useState<string | null>(null);
-  const goTo = useCallback((id: string) => {
-    const place = document.querySelector<HTMLElement>(`[data-key="${id}"]`);
-    place?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
-  }, []);
+  const marks = shown.map((item) => ({
+    id: item.id,
+    dueAt: hasLeft(item) ? item.left.dueAt : item.dueAt,
+    isLeaving: hasLeft(item),
+  }));
+  const goTo = (id: string) =>
+    document
+      .querySelector(`[data-key="${id}"]`)
+      ?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
 
   if (shown.length === 0)
     return (
@@ -114,7 +118,7 @@ function Waiting() {
   return (
     <>
       <div className="max-tablet:px-4">
-        <Horizon items={items} pointed={pointed} onPoint={setPointed} onChoose={goTo} />
+        <Horizon marks={marks} pointed={pointed} onPoint={setPointed} onChoose={goTo} />
         <div className="h-px bg-line" />
       </div>
       <PointAt value={setPointed}>
@@ -128,7 +132,9 @@ function ScheduledRow({ item }: { item: Shown }) {
   const shown = hasLeft(item) ? item.left : item;
   const isDeleting = useIsDeleting(shown.id);
   const isUnreposting = useIsUnreposting(shown.post.id);
-  const isGoing = hasLeft(item) || (shown.what === "repost" ? isUnreposting : isDeleting);
+  const isDeleted = isGone(shown.post) && shown.post.gone === "deleted";
+  const isGoing =
+    hasLeft(item) || isDeleted || (shown.what === "repost" ? isUnreposting : isDeleting);
   return (
     <Glide value={{ kind: isGoing ? "gone" : "shown", item: shown }}>
       {(now) => now.kind === "shown" && <WaitingRow item={now.item} />}
