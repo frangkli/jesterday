@@ -1,3 +1,7 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
 import { createRouterClient } from "@orpc/server";
 import { sql } from "kysely";
 import pg from "pg";
@@ -7,6 +11,8 @@ import { router } from "#/server/api/router.ts";
 import { BusEvent } from "#/server/bus.ts";
 import { db } from "#/server/db.ts";
 import { signInAs } from "#/server/local/session.ts";
+import { newKey } from "#/server/media/file.ts";
+import { storage } from "#/server/media/storage.ts";
 import type { StoredPart } from "#/server/posts/parts.ts";
 import { publishDue } from "#/server/posts/publish.ts";
 import { newId } from "#/shared/id.ts";
@@ -19,7 +25,8 @@ export const inDays = (days: number) => new Date(Date.now() + days * DAY).toISOS
 /** A fresh database with the real API in front of it. One per test file. */
 export async function createWorld() {
   const { url, drop } = await createDatabase();
-  Object.assign(process.env, { DATABASE_URL: url, LOCAL_TOOLS: "true" });
+  const files = await mkdtemp(path.join(tmpdir(), "media-"));
+  Object.assign(process.env, { DATABASE_URL: url, LOCAL_TOOLS: "true", MEDIA_DIR: files });
 
   const events: BusEvent[] = [];
   const listener = new pg.Client({ connectionString: url });
@@ -37,6 +44,7 @@ export async function createWorld() {
       await listener.end();
       await db().destroy();
       await drop();
+      await rm(files, { recursive: true });
     },
 
     async person(handle: string) {
@@ -84,22 +92,27 @@ export async function createWorld() {
       return id;
     },
 
-    async upload(ownerId: string, kind: "image" | "gif" | "video" = "image") {
-      const id = newId();
-      const key = `${id}.${kind === "video" ? "mp4" : kind === "gif" ? "gif" : "webp"}`;
-      const type = kind === "video" ? "video/mp4" : kind === "gif" ? "image/gif" : "image/webp";
+    /** An upload that nobody has used yet. Without a file, it is one that failed. */
+    async upload(ownerId: string, kind: "image" | "gif" | "video" = "image", file = true) {
+      const type = ({ image: "image/webp", gif: "image/gif", video: "video/mp4" } as const)[kind];
+      const [id, key] = [newId(), newKey(type)];
+      if (file) await storage().save(key, type, new Uint8Array([1]));
       await db()
         .insertInto("media")
-        .values({ id, ownerId, kind, type, key, bytes: 1000, width: 400, height: 300 })
+        .values({ id, ownerId, kind, type, key, bytes: 1, width: 400, height: 300 })
         .execute();
-      return id;
+      return { id, key };
     },
 
     /** Lets years go by for everything that waits, then publishes it. */
     async publish() {
-      await sql`UPDATE posts SET due_at = due_at - interval '2 years' WHERE published_at IS NULL`.execute(
-        db(),
-      );
+      // Locked in the order the app uses, so that tests can do this while other things happen.
+      await sql`
+        WITH waiting AS (
+          SELECT id FROM posts WHERE published_at IS NULL ORDER BY id DESC FOR UPDATE
+        )
+        UPDATE posts SET due_at = due_at - interval '2 years' FROM waiting
+        WHERE posts.id = waiting.id`.execute(db());
       return publishDue(db());
     },
 

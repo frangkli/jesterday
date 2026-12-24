@@ -41,7 +41,7 @@ describe("the life of a scheduled post", () => {
     const scheduled = await world.as(ann).posts.schedule(
       write({
         parts: [
-          { text: "Look @cat and @bob, #Maths is fun ", media: [{ id: photo, alt: "A cat" }] },
+          { text: "Look @cat and @bob, #Maths is fun ", media: [{ id: photo.id, alt: "A cat" }] },
           { text: "More at example.com/a and https://example.com/b #maths" },
           { text: "Which?", poll: { options: ["Yes", "No"], minutes: 60 } },
         ],
@@ -56,7 +56,7 @@ describe("the life of a scheduled post", () => {
         quote: { id: quoted, parts: [{ text: "The original" }] },
         tagged: [{ handle: "cat" }],
         parts: [
-          { text: "Look @cat and @bob, #Maths is fun", media: [{ id: photo, alt: "A cat" }] },
+          { text: "Look @cat and @bob, #Maths is fun", media: [{ id: photo.id, alt: "A cat" }] },
           { poll: null },
           { poll: { closesAt: null, total: 0 } },
         ],
@@ -174,7 +174,7 @@ describe("scheduling", () => {
   const schedule = (more: Partial<NewPost> = {}) => world.as(ann).posts.schedule(write(more));
 
   test("the same request twice saves one post", async () => {
-    const post = write({ parts: [{ text: "Once", media: [{ id: await world.upload(ann) }] }] });
+    const post = write({ parts: [{ text: "Once", media: [await world.upload(ann)] }] });
     const [first, second] = await Promise.all([
       world.as(ann).posts.schedule(post),
       world.as(ann).posts.schedule(post),
@@ -233,7 +233,7 @@ describe("scheduling", () => {
 
   test("takes 20 photos, or one GIF, or one video, without words", async () => {
     const media = async (...kinds: ("image" | "gif" | "video")[]) =>
-      Promise.all(kinds.map(async (kind) => ({ id: await world.upload(ann, kind) })));
+      Promise.all(kinds.map((kind) => world.upload(ann, kind)));
     const photos = Array.from({ length: 20 }, () => "image" as const);
     for (const kinds of [photos, ["gif"], ["video"]] as const)
       await world
@@ -250,10 +250,13 @@ describe("scheduling", () => {
   });
 
   test("takes only uploads that are yours and unused", async () => {
-    const [mine, theirs] = [await world.upload(ann), await world.upload(bob)];
-    const using = (...ids: string[]) => ({
-      parts: [{ text: "", media: ids.map((id) => ({ id })) }],
-    });
+    const [mine, theirs, failed] = [
+      await world.upload(ann),
+      await world.upload(bob),
+      await world.upload(ann, "image", false),
+    ];
+    const using = (...media: { id: string }[]) => ({ parts: [{ text: "", media }] });
+    await expect(schedule(using(failed))).rejects.toThrow("hasn’t finished uploading");
     await expect(schedule(using(theirs))).rejects.toThrow("missing");
     await expect(schedule(using(mine, mine))).rejects.toThrow("missing");
     await schedule(using(mine));
@@ -272,7 +275,7 @@ describe("scheduling", () => {
     ).rejects.toThrow("one poll");
     await expect(
       schedule({
-        parts: [{ text: "a", poll, media: [{ id: await world.upload(ann) }] }],
+        parts: [{ text: "a", poll, media: [await world.upload(ann)] }],
       }),
     ).rejects.toThrow("not both");
     await expect(schedule({ parts: [{ text: "", poll }] })).rejects.toThrow(
@@ -292,7 +295,7 @@ describe("scheduling", () => {
         parts: [
           { text },
           { text, noLink: true },
-          { text, media: [{ id: await world.upload(ann) }] },
+          { text, media: [await world.upload(ann)] },
           { text: "https://unknown.com" },
         ],
       }),
