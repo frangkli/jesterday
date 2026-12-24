@@ -139,6 +139,40 @@ test("uploads nobody used for a day are cleaned up, but not those in a draft", a
   expect(await Promise.all(kept)).toEqual([false, true, true]);
 });
 
+test("a GIF from KLIPY is posted from where it is, and nothing from anywhere else", async () => {
+  const [url, still] = ["https://static.klipy.com/ii/a.mp4?x=1", "https://static2.klipy.com/a.jpg"];
+  const { media, posts } = world.as(ann);
+  const pick = (address: string) => media.gif({ url: address, width: 4, height: 3 });
+  const gif = await media.gif({ url, still, width: 498, height: 280 });
+  expect(gif).toMatchObject({ kind: "gif", url, small: url, poster: still, width: 498 });
+  // Two people can pick the same one.
+  await pick(url);
+  const dueAt = new Date(Date.now() + 30 * 86_400_000).toISOString();
+  const { id, post } = await posts.schedule({
+    id: newId(),
+    parts: [{ text: "", media: [{ id: gif.id, alt: "Hello" }] }],
+    dueAt,
+  });
+  expect(post).toMatchObject({ parts: [{ media: [{ ...gif, alt: "Hello" }] }] });
+  await posts.remove({ id });
+
+  for (const address of [
+    "http://static.klipy.com/a.mp4",
+    "https://klipy.com/a.mp4",
+    "https://static.klipy.com.example.org/a.mp4",
+    "https://static.klipy.com@example.org/a.mp4",
+    "https://me:you@static.klipy.com/a.mp4",
+    "https://static.klipy.com:8443/a.mp4",
+    "https://example.org/https://static.klipy.com/a.mp4",
+    "//static.klipy.com/a.mp4",
+    "javascript:alert(1)",
+    "a.mp4",
+  ]) {
+    await expect(pick(address)).rejects.toThrow("KLIPY");
+    await expect(media.gif({ url, still: address, width: 4, height: 3 })).rejects.toThrow("KLIPY");
+  }
+});
+
 test("the first bytes say what a file is", () => {
   const bytes = (text: string) => Uint8Array.from(text, (letter) => letter.charCodeAt(0));
   expect(realType(bytes("\u00FF\u00D8\u00FF\u00E0..............."))).toBe("image/jpeg");

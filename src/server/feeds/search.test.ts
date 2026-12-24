@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { addPeople, addPosts, hoursAgo, useDatabase } from "../../../test/scene.ts";
+import { addPeople, addPosts, follow, hoursAgo, useDatabase } from "../../../test/scene.ts";
 import { listTrends, parseQuery, searchPosts } from "./search.ts";
 
 const world = useDatabase();
@@ -48,12 +48,40 @@ test("finds words, phrases, people and tags, and leaves out what has a minus", a
   expect(await find("fox -from:ann")).toEqual(["b1"]);
   expect(await find("now or never")).toEqual(["b1"]);
   expect(await find("bear OR slow")).toEqual(["b1", "a2"]);
+  expect(await find("fox filter:follows")).toEqual([]);
+  await follow(db, "me", "bob");
+  expect(await find("fox filter:follows")).toEqual(["b1"]);
+  expect(await find("filter:follows")).toEqual(["b1"]);
   expect(await find("from:nobody")).toEqual([]);
   expect(await find("waits")).toEqual([]);
 });
 
+test("finds what went out between two days, as the reader counts them", async () => {
+  const { db } = world;
+  await addPeople(db, "me", "ann");
+  const at = (time: string) => (Date.now() - Date.parse(time)) / 3_600_000;
+  await addPosts(
+    db,
+    { id: "one", by: "ann", ago: at("2026-05-01T12:00Z"), text: "a fox" },
+    { id: "two", by: "ann", ago: at("2026-05-02T03:00Z"), text: "a fox" }, // Still May 1 in New York.
+    { id: "three", by: "ann", ago: at("2026-05-02T12:00Z"), text: "a fox" },
+  );
+  await addTags({ tag: "fox", postId: "two", by: "ann", ago: at("2026-05-02T03:00Z") });
+  const between = async (q: string, timeZone = "UTC") =>
+    (await searchPosts(db, null, { q, sort: "latest", timeZone })).rows.map((row) => row.key);
+  expect(await between("since:2026-05-02")).toEqual(["three", "two"]);
+  expect(await between("fox until:2026-05-02")).toEqual(["one"]);
+  expect(await between("fox since:2026-05-02", "America/New_York")).toEqual(["three"]);
+  expect(await between("#fox since:2026-05-01 until:2026-05-02", "America/New_York")).toEqual([
+    "two",
+  ]);
+  // Not a day, so these are words like any other.
+  for (const day of ["2026-02-30", "2026-13-01", "0000-01-01", "yesterday"])
+    expect(await between(`fox since:${day}`)).toEqual([]);
+});
+
 test("reads a query in parts", () => {
-  expect(parseQuery('from:Ann -from:@bob "a #b" -"c d" #Cats! -#dogs x#1')).toEqual({
+  expect(parseQuery('from:Ann -from:@bob "a #b" -"c d" #Cats! -#dogs x#1')).toMatchObject({
     from: [
       { value: "ann", without: false },
       { value: "bob", without: true },

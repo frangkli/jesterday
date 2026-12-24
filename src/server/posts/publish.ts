@@ -92,7 +92,12 @@ async function publishBatch(tx: Database, posts: DuePosts) {
   await markPublished(tx, due, new Set(out.map((post) => post.id)));
   await announce(
     tx,
-    ...out.map(({ id, authorId }) => ({ kind: "published" as const, id, authorId })),
+    ...out.map(({ id, authorId, repostOfId }) => ({
+      kind: "published" as const,
+      id,
+      authorId,
+      ...(repostOfId && { repostOf: repostOfId }),
+    })),
     ...due
       .filter((post) => !post.deletedAt)
       .map(({ authorId }) => ({ kind: "scheduled" as const, to: authorId })),

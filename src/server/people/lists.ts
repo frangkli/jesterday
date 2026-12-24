@@ -8,11 +8,15 @@ import { oneLine } from "../text.ts";
 import { loadPeople, notBlocked, pageOfPeople, type Viewer } from "./read.ts";
 
 const MOST_PINNED = 5;
+const MOST_JOINED = 100;
 
 /** A private list exists only for its owner, and nobody sees the lists of people they are apart from. */
 const maySee = (viewer: Viewer) => sql<boolean>`(
   lists.owner_id = ${viewer} OR (NOT lists.private AND ${notBlocked(viewer, "lists.ownerId")})
 )`;
+
+const isIn = (personId: string | null) =>
+  sql<boolean>`EXISTS (SELECT FROM list_members WHERE list_id = lists.id AND user_id = ${personId})`;
 
 /** With `personId`, `has` says whether they are in it, for your own lists only. */
 function selectLists(db: Database, viewer: Viewer, personId: string | null = null) {
@@ -29,12 +33,13 @@ function selectLists(db: Database, viewer: Viewer, personId: string | null = nul
       "lists.private",
       "mine.pinnedAt",
       sql<boolean>`mine.user_id IS NOT NULL`.as("following"),
+      isIn(viewer).as("member"),
       sql<number>`(SELECT count(*)::int FROM list_members WHERE list_id = lists.id)`.as("members"),
       sql<number>`(SELECT count(*)::int FROM list_follows WHERE list_id = lists.id)`.as(
         "followers",
       ),
       sql<boolean | null>`CASE WHEN lists.owner_id = ${viewer} AND ${personId}::text IS NOT NULL
-        THEN EXISTS (SELECT FROM list_members WHERE list_id = lists.id AND user_id = ${personId})
+        THEN ${isIn(personId)}
       END`.as("has"),
     ])
     .where(maySee(viewer));
@@ -59,7 +64,7 @@ async function toLists(db: Database, rows: Row[]): Promise<List[]> {
       private: row.private,
       members: row.members,
       followers: row.followers,
-      mine: { following: row.following, pinned: row.pinnedAt !== null },
+      mine: { following: row.following, pinned: row.pinnedAt !== null, member: row.member },
       has: row.has,
     };
   });
@@ -72,6 +77,19 @@ export async function loadLists(db: Database, viewer: string, personId?: string)
     .orderBy("mine.pinnedAt", (order) => order.asc().nullsLast())
     .orderBy("mine.createdAt", "desc")
     .orderBy("lists.id", "desc")
+    .execute();
+  return toLists(db, rows);
+}
+
+/** What other people put the viewer in, the latest first. A private list stays a secret. */
+export async function listJoined(db: Database, viewer: string): Promise<List[]> {
+  const rows = await selectLists(db, viewer)
+    .innerJoin("listMembers", "listMembers.listId", "lists.id")
+    .where("listMembers.userId", "=", viewer)
+    .where("lists.ownerId", "<>", viewer)
+    .orderBy("listMembers.createdAt", "desc")
+    .orderBy("lists.id", "desc")
+    .limit(MOST_JOINED)
     .execute();
   return toLists(db, rows);
 }
@@ -157,6 +175,7 @@ export async function listPeople(
   });
 }
 
+/** Only the owner decides who is in a list. But everyone may leave. */
 export async function setMember(
   db: Database,
   viewer: string,
@@ -164,7 +183,7 @@ export async function setMember(
   personId: string,
   on: boolean,
 ) {
-  await requireOwn(db, viewer, id);
+  if (on || personId !== viewer) await requireOwn(db, viewer, id);
   if (!on) {
     await db
       .deleteFrom("listMembers")

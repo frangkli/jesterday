@@ -5,7 +5,7 @@ import { open } from "./base.ts";
 
 export const search = {
   posts: open.search.posts.handler(({ context, input }) =>
-    searchPosts(db(), context.viewer, input),
+    searchPosts(db(), context.viewer, { ...input, timeZone: context.timeZone }),
   ),
   people: open.search.people.handler(({ context, input }) =>
     searchPeople(db(), context.viewer, input.q, input.cursor),

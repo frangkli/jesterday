@@ -21,7 +21,13 @@ import { accountsOf, addLogin, findUser } from "./logins.ts";
 import { removePeople } from "./remove.ts";
 import { accountOf } from "./viewer.ts";
 
-export async function loadMe(db: Database, viewer: Viewer, headers: Headers): Promise<Me> {
+interface Asker {
+  viewer: Viewer;
+  timeZone: string;
+  headers: Headers;
+}
+
+export async function loadMe(db: Database, { viewer, timeZone, headers }: Asker): Promise<Me> {
   const features = {
     signIn: publicKey() !== null,
     clerkKey: publicKey(),
@@ -34,7 +40,7 @@ export async function loadMe(db: Database, viewer: Viewer, headers: Headers): Pr
   }
   const [cards, unread, waiting] = await Promise.all([
     loadCards(db, viewer, [viewer]),
-    countUnread(db, viewer),
+    countUnread(db, viewer, timeZone),
     loadWaiting(db, viewer),
   ]);
   return { person: cards[0] ?? null, setup: null, unread, scheduled: waiting.count, features };

@@ -2,6 +2,7 @@ import { db } from "../db.ts";
 import {
   createList,
   followList,
+  listJoined,
   listPeople,
   loadList,
   loadLists,
@@ -16,6 +17,7 @@ export const lists = {
   all: signedIn.lists.all.handler(({ context, input }) =>
     loadLists(db(), context.viewer, input.personId),
   ),
+  joined: signedIn.lists.joined.handler(({ context }) => listJoined(db(), context.viewer)),
   get: open.lists.get.handler(({ context, input }) => loadList(db(), context.viewer, input.id)),
   create: signedIn.lists.create.handler(({ context, input }) =>
     createList(db(), context.viewer, input),

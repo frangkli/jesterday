@@ -9,11 +9,13 @@ export const person = (handle: string): Person => ({
 });
 
 export function plainPost(id: string, over: Partial<PlainPost> = {}): PlainPost {
+  const parts = over.parts ?? [{ text: id, media: [], poll: null, link: null }];
   return {
     id,
     author: person("ada"),
     kind: "post",
-    parts: [{ text: id, media: [], poll: null, link: null }],
+    parts,
+    partCount: parts.length,
     writtenAt: "2026-11-23T12:00:00.000Z",
     dueAt: "2026-12-23T12:00:00.000Z",
     publishedAt: "2026-12-23T12:00:00.000Z",

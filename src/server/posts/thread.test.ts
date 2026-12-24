@@ -36,7 +36,8 @@ type Sort = "relevant" | "recent" | "likes";
 const texts = async (viewer: string | null, sort?: Sort) =>
   (await world.as(viewer).posts.replies({ id: root, sort })).items.map(
     ({ post, below, more }) =>
-      [post, ...below].map(({ parts }) => parts[0]!.text).join(" > ") + (more ? ` +${more}` : ""),
+      [post, ...below].map((one) => ("gone" in one ? one.gone : one.parts[0]!.text)).join(" > ") +
+      (more ? ` +${more}` : ""),
   );
 
 describe("above a reply", () => {
@@ -66,6 +67,48 @@ describe("replies", () => {
     await reply(bob, next, "thanks");
     await reply(cat, root, "two");
     expect(await texts(null, "recent")).toEqual(["two", "one > a1 > a2 +3"]);
+  });
+
+  test("a deleted one keeps its place while someone answered it", async () => {
+    const [lost, silent] = [await reply(bob, root, "lost"), await reply(bob, root, "silent")];
+    const side = await reply(cat, lost, "side");
+    const answer = await reply(ann, lost, "a1");
+    const second = await reply(ann, answer, "a2");
+    await reply(cat, answer, "more");
+    await world.as(bob).posts.remove({ id: lost });
+    await world.as(bob).posts.remove({ id: silent });
+    expect(await texts(null)).toEqual(["deleted > a1 > a2 +2"]);
+    // The rest is where it was.
+    const under = async (viewer: string | null, id: string) =>
+      (await world.as(viewer).posts.replies({ id, sort: "recent" })).items.map(({ post }) => post);
+    expect(await under(null, lost)).toMatchObject([{ id: answer }, { id: side }]);
+    expect(await under(null, silent)).toEqual([]);
+
+    await world.as(ann).posts.remove({ id: answer });
+    expect(await texts(null)).toEqual(["deleted > a2 +2"]);
+    // Whoever avoids all who answered has nothing to see there.
+    await world.as(bob).people.mute({ id: cat, on: true });
+    expect(await texts(bob)).toEqual(["deleted > a2"]);
+    await world.as(ann).posts.remove({ id: second });
+    expect(await texts(bob)).toEqual([]);
+  });
+
+  test("answers are found through several deleted ones", async () => {
+    const one = await reply(bob, root, "one");
+    const two = await reply(bob, one, "two");
+    const three = await reply(cat, two, "three");
+    await reply(ann, three, "four");
+    for (const id of [one, two]) await world.as(bob).posts.remove({ id });
+    expect(await texts(null)).toEqual(["deleted > three > four"]);
+    await world.as(cat).posts.remove({ id: three });
+    expect(await texts(null)).toEqual(["deleted > four"]);
+  });
+
+  test("still answer when the post itself was deleted", async () => {
+    await reply(bob, root, "one");
+    await world.as(ann).posts.remove({ id: root });
+    await expect(world.as(cat).posts.get({ id: root })).rejects.toMatchObject({ code: "DELETED" });
+    expect(await texts(cat)).toEqual(["one"]);
   });
 
   test("sort by time or by likes", async () => {

@@ -34,6 +34,20 @@ interface NewUpload {
   smallType?: string | undefined;
 }
 
+/** Fails for someone who adds one file after the other. */
+export async function checkPace(db: Database, viewer: string) {
+  const { recent } = await db
+    .selectFrom("media")
+    .select(sql<number>`count(*)::int`.as("recent"))
+    .where("ownerId", "=", viewer)
+    .where("createdAt", ">", sql<Date>`now() - interval '1 hour'`)
+    .executeTakeFirstOrThrow();
+  if (recent >= UPLOADS_PER_HOUR)
+    throw new ORPCError("TOO_MANY_REQUESTS", {
+      message: "That’s a lot of uploads. Try again in an hour.",
+    });
+}
+
 /** Writes down what is about to be uploaded and says where to send it. */
 export async function startUpload(db: Database, viewer: string, upload: NewUpload) {
   const { kind, type, bytes, width, height, seconds = null, color = null, smallBytes } = upload;
@@ -46,17 +60,7 @@ export async function startUpload(db: Database, viewer: string, upload: NewUploa
   if (kind === "video" && (seconds === null || seconds <= 0 || seconds > LIMITS.videoSeconds + 1))
     throw invalid(`A video can be up to ${LIMITS.videoSeconds} seconds long.`);
 
-  const { recent } = await db
-    .selectFrom("media")
-    .select(sql<number>`count(*)::int`.as("recent"))
-    .where("ownerId", "=", viewer)
-    .where("createdAt", ">", sql<Date>`now() - interval '1 hour'`)
-    .executeTakeFirstOrThrow();
-  if (recent >= UPLOADS_PER_HOUR)
-    throw new ORPCError("TOO_MANY_REQUESTS", {
-      message: "That’s a lot of uploads. Try again in an hour.",
-    });
-
+  await checkPace(db, viewer);
   const file = {
     id: newId(),
     kind,

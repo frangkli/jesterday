@@ -28,7 +28,7 @@ async function readAll(viewer: string | null, name: string) {
       world.db,
       viewer,
       name,
-      cursor ?? undefined,
+      { cursor: cursor ?? undefined },
     );
     pages.push(page.rows.map((row) => row.key));
     cursor = page.next;
@@ -345,7 +345,7 @@ test("what goes out while you read waits above, and is counted", async () => {
       { id: "again", by: "bob", reposts: "p25", ago: 1 },
       { id: "note", by: "bob", deleted: "waiting", ago: 0 },
     );
-    const second = await loadHomeFeed(db, "me", name, first.next!);
+    const second = await loadHomeFeed(db, "me", name, { cursor: first.next! });
     expect(second.asOf).toBe(first.asOf);
     expect([...first.rows, ...second.rows].map((row) => row.key)).toEqual(
       Array.from({ length: 30 }, (_, index) => `p${index}`),
@@ -436,12 +436,9 @@ test("pages agree with the rules spelled out, for many posts, reposts and notes"
     const rows: FeedRow[] = [];
     let cursor: string | null = null;
     do {
-      const page: Awaited<ReturnType<typeof loadHomeFeed>> = await loadHomeFeed(
-        db,
-        "me",
-        name,
-        cursor ?? undefined,
-      );
+      const page: Awaited<ReturnType<typeof loadHomeFeed>> = await loadHomeFeed(db, "me", name, {
+        cursor: cursor ?? undefined,
+      });
       rows.push(...page.rows);
       cursor = page.next;
     } while (cursor);
