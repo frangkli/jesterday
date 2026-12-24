@@ -285,7 +285,7 @@ function ProfileTabs({ handle, isMine }: { handle: string; isMine: boolean }) {
             ),
           }),
         )}
-        className="[scrollbar-width:none] overflow-x-auto overflow-y-hidden border-b border-line"
+        className="[scrollbar-width:none] overflow-x-auto overflow-y-hidden border-b border-line max-[359px]:gap-4!"
       />
     </div>
   );
