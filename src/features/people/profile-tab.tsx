@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { redirect, useParams } from "@tanstack/react-router";
-import { useLayoutEffect, useRef } from "react";
+import { redirect, useHydrated, useParams } from "@tanstack/react-router";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { load } from "#/lib/load.ts";
 import { personFeedQuery, type ProfileTab } from "#/lib/queries.ts";
@@ -27,11 +27,14 @@ export const profileTab = (tab: ProfileTab) => ({
   component: function Tab() {
     const { handle } = useParams({ from: "/_app/$handle/_profile" });
     const box = useRef<HTMLDivElement>(null);
+    // False on the page that the server wrote, which may have been scrolled to where it was before.
+    const [isLater] = useState(useHydrated());
     // Another tab starts at its first post. When the tabs are still in sight, nothing moves.
     useLayoutEffect(() => {
+      if (!isLater) return;
       const top = (box.current?.getBoundingClientRect().top ?? 0) - BARS;
       if (top < 0) scrollBy({ top, behavior: "instant" });
-    }, []);
+    }, [isLater]);
     return (
       // Always tall enough for the tabs to stay at the top, however little is in it.
       <div ref={box} className="min-h-[calc(100dvh-104px)]">

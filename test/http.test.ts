@@ -151,6 +151,16 @@ test("the local tools only work on a developer's machine, and only from this sit
   ] as const)
     expect((await post(`${url}/api/local`, skip, { [name]: value })).status).toBe(403);
 
+  // Someone new starts without a profile, like after a first sign-in at Clerk.
+  const start = await post(`${url}/api/local`, { action: "newcomer" });
+  const newcomer = start.headers.get("set-cookie")!.split(";")[0]!;
+  const empty = { handle: "", name: "", avatar: null };
+  expect(await apiWith(newcomer).me.get()).toMatchObject({ person: null, setup: empty });
+  await apiWith(newcomer).me.setup({ handle: "just_arrived", name: "New" });
+  const arrived = { person: { handle: "just_arrived", avatar: null }, setup: null };
+  expect(await apiWith(newcomer).me.get()).toMatchObject(arrived);
+  await apiWith(newcomer).me.remove({ handle: "just_arrived" });
+
   // As it is in production, where nobody sets LOCAL_TOOLS.
   const production = await startServer({ DATABASE_URL: world.url, LOCAL_TOOLS: "" });
   expect((await fetch(`${production.url}/api/local`)).status).toBe(404);
@@ -158,8 +168,14 @@ test("the local tools only work on a developer's machine, and only from this sit
     const answer = await post(`${production.url}/api/local`, action);
     expect([answer.status, answer.headers.get("set-cookie")]).toEqual([404, null]);
   }
-  const me = await fetch(`${production.url}/api/v1/me`, { headers: { cookie } });
-  expect(await me.json()).toMatchObject({ person: null, features: { local: false } });
+  for (const known of [cookie, newcomer]) {
+    const me = await fetch(`${production.url}/api/v1/me`, { headers: { cookie: known } });
+    expect(await me.json()).toMatchObject({
+      person: null,
+      setup: null,
+      features: { local: false },
+    });
+  }
   const drafts = await fetch(`${production.url}/api/v1/drafts`, { headers: { cookie } });
   expect(drafts.status).toBe(401);
 });
