@@ -9,7 +9,7 @@ import { createMover, MOST_ZOOM } from "./photo-mover.ts";
 
 /** What a profile keeps of its two pictures. */
 const SIZES = {
-  round: { width: 400, height: 400 },
+  round: { width: 512, height: 512 },
   wide: { width: 1500, height: 500 },
 } as const;
 export type Shape = keyof typeof SIZES;

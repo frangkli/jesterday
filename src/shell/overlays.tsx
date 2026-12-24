@@ -8,12 +8,14 @@ import { HoverCardHost } from "#/features/people/hover-card.tsx";
 import { PersonMenus } from "#/features/people/person-menus.tsx";
 import { ProfileEditor } from "#/features/people/profile-editor.tsx";
 import { ProfilePhotoViewer } from "#/features/people/profile-photo-viewer.tsx";
+import { ReportDialog } from "#/features/report/report-dialog.tsx";
 import { AskHost } from "#/ui/dialog.tsx";
 import { Toaster } from "#/ui/toaster.tsx";
 import { TooltipHost } from "#/ui/tooltip-host.tsx";
 
 import { AccountMenu } from "./account-menu.tsx";
 import { ShortcutsDialog } from "./shortcuts-dialog.tsx";
+import { SkipDialog } from "./skip-time.tsx";
 
 /**
  * Everything that opens over a page. There is one of each, and the buttons that open them are
@@ -27,6 +29,7 @@ export default function Overlays() {
       <ProfilePhotoViewer />
       <ProfileEditor />
       <ListDialogs />
+      <ReportDialog />
       <AltCard />
       <AskHost />
       <AccountMenu />
@@ -35,6 +38,7 @@ export default function Overlays() {
       <ShortcutsDialog />
       <ComposerDialog />
       <DraftsDialog handle={draftsAlone} />
+      <SkipDialog />
       <Toaster />
     </>
   );

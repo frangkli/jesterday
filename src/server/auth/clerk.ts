@@ -35,7 +35,8 @@ function keys() {
   return known;
 }
 
-export const hasRealAccounts = () => keys() !== null;
+/** The key browsers use, or null without real accounts. */
+export const publicKey = () => keys()?.publishableKey ?? null;
 
 /** Reads the session of each request, renews it when it has to, and gives the browser its public key. */
 export function sessionMiddleware() {

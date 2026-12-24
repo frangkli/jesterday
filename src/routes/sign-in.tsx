@@ -2,11 +2,13 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import * as z from "zod/mini";
 
 import { SignIn } from "#/features/account/sign-in.tsx";
-import { param, title } from "#/lib/load.ts";
+import { OwnAddress, param, title } from "#/lib/load.ts";
 
 const Search = z.object({
-  /** Where to go afterwards. Only addresses of our own. */
-  next: param(z.string().check(z.regex(/^\/(?![/\\])/))),
+  /** Where to go afterwards. */
+  next: param(OwnAddress),
+  /** Set on the way back from X. */
+  from: param(z.literal("x")),
 });
 
 export const Route = createFileRoute("/sign-in")({
@@ -19,6 +21,6 @@ export const Route = createFileRoute("/sign-in")({
 });
 
 function Page() {
-  const { next } = Route.useSearch();
-  return <SignIn next={next ?? "/"} />;
+  const { next, from } = Route.useSearch();
+  return <SignIn next={next ?? "/"} isBackFromX={from === "x"} />;
 }

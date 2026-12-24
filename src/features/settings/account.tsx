@@ -2,9 +2,9 @@ import { useMutation } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useState } from "react";
 
 import { api } from "#/lib/api.ts";
-import { local } from "#/lib/local.ts";
 import { useMe } from "#/lib/me.ts";
 import { explain } from "#/lib/query-client.ts";
+import { signOut } from "#/lib/sign-out.ts";
 import { TitleHeader } from "#/shell/page-header.tsx";
 import { Button } from "#/ui/button.tsx";
 import { TextField } from "#/ui/text-field.tsx";
@@ -50,10 +50,7 @@ function Delete() {
   const [typed, setTyped] = useState("");
   const { mutate, isPending, isSuccess, error } = useMutation({
     mutationFn: () => api.me.remove({ handle: typed }),
-    onSuccess: () => {
-      if (features.local) return local({ action: "sign-out" }, "/");
-      location.assign("/");
-    },
+    onSuccess: () => signOut(features),
   });
   if (!person) return null;
   const isSure = typed.trim().replace(/^@/, "").toLowerCase() === person.handle.toLowerCase();

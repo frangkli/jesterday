@@ -1,17 +1,26 @@
+import { newId } from "#/shared/id.ts";
+
 import type { Database } from "../db.ts";
 
-/** Holds the id of a sample person. Only looked at while LOCAL_TOOLS is on. */
-const COOKIE = "sample";
+/** Only looked at while LOCAL_TOOLS is on: the id of a sample person, or an account of our own making. */
+const SAMPLE = "sample";
+const NEWCOMER = "newcomer";
 const ATTRIBUTES = "Path=/; HttpOnly; SameSite=Lax";
 
-export const signInAs = (id: string) => `${COOKIE}=${id}; ${ATTRIBUTES}; Max-Age=31536000`;
-export const signOut = `${COOKIE}=; ${ATTRIBUTES}; Max-Age=0`;
+const set = (name: string, value: string) => `${name}=${value}; ${ATTRIBUTES}; Max-Age=31536000`;
+const forget = (name: string) => `${name}=; ${ATTRIBUTES}; Max-Age=0`;
+
+export const signInAs = (id: string) => set(SAMPLE, id);
+/** Someone who signs in for the first time. Stands for an account at Clerk, which needs its keys. */
+export const signInAsNewcomer = () => set(NEWCOMER, `local_${newId()}`);
+export const signOut = [forget(SAMPLE), forget(NEWCOMER)];
+
+const readCookie = (headers: Headers, name: string, value: string) =>
+  new RegExp(`(?:^|; )${name}=(${value})(?:;|$)`).exec(headers.get("cookie") ?? "")?.[1];
 
 /** The sample person this browser chose to be, or null. Never a real account, whatever the cookie says. */
 export async function sampleViewer(db: Database, headers: Headers): Promise<string | null> {
-  const id = new RegExp(`(?:^|; )${COOKIE}=([0-9a-z]{16})(?:;|$)`).exec(
-    headers.get("cookie") ?? "",
-  )?.[1];
+  const id = readCookie(headers, SAMPLE, "[0-9a-z]{16}");
   if (!id) return null;
   const person = await db
     .selectFrom("users")
@@ -21,3 +30,7 @@ export async function sampleViewer(db: Database, headers: Headers): Promise<stri
     .executeTakeFirst();
   return person?.id ?? null;
 }
+
+export const newcomerAccount = (headers: Headers) =>
+  readCookie(headers, NEWCOMER, "local_[0-9a-z]{16}") ?? null;
+export const isNewcomer = (account: string) => account.startsWith("local_");

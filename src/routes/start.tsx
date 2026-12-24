@@ -1,19 +1,34 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import * as z from "zod/mini";
 
 import { Start } from "#/features/account/start.tsx";
-import { title } from "#/lib/load.ts";
+import { OwnAddress, param, title } from "#/lib/load.ts";
+import { suggestedQuery } from "#/lib/queries.ts";
+
+const Search = z.object({
+  step: param(z.enum(["profile", "people"])),
+  /** Where they were going before they had a profile. */
+  next: param(OwnAddress),
+});
 
 /** First-time setup, right after someone's first sign-in. */
 export const Route = createFileRoute("/start")({
-  beforeLoad: ({ context: { me } }) => {
-    if (!me.setup) throw redirect({ to: "/" });
-    return { setup: me.setup };
+  validateSearch: Search,
+  beforeLoad: ({ context: { me }, search: { step, next } }) => {
+    if (me.setup) return { step: "handle" as const };
+    // Without a step they came by an old link, and are long done.
+    if (!me.person || !step) throw redirect({ href: next ?? "/" });
+    return { step };
   },
-  loader: ({ context: { setup } }) => setup,
+  loader: ({ context: { queryClient, me } }) => {
+    if (me.person) void queryClient.prefetchQuery(suggestedQuery);
+  },
   head: () => ({ meta: [title("Your profile")] }),
   component: Page,
 });
 
 function Page() {
-  return <Start suggestion={Route.useLoaderData()} />;
+  const { step } = Route.useRouteContext();
+  const { next } = Route.useSearch();
+  return <Start step={step} next={next} />;
 }

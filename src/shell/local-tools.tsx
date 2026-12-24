@@ -2,12 +2,14 @@ import { Menu as Base } from "@base-ui/react/menu";
 import { useQuery } from "@tanstack/react-query";
 
 import { cn } from "#/lib/cn.ts";
-import { local, samplePeopleQuery } from "#/lib/local.ts";
+import { samplePeopleQuery, signInAs } from "#/lib/local.ts";
 import { useMe } from "#/lib/me.ts";
 import { Avatar } from "#/ui/avatar.tsx";
-import { CheckIcon, ChevronRightIcon, SkipIcon, SmallPersonIcon } from "#/ui/icons.tsx";
+import { CheckIcon, ChevronRightIcon, PlusIcon, SkipIcon, SmallPersonIcon } from "#/ui/icons.tsx";
 import { MenuItem, menuRow } from "#/ui/menu.tsx";
 import { useFloating } from "#/ui/surface.tsx";
+
+import { skipDays } from "./skip-time.tsx";
 
 /** For a developer's machine: be someone else, and see what a month from now looks like. */
 export function LocalTools() {
@@ -17,7 +19,7 @@ export function LocalTools() {
   return (
     <Base.Group>
       <Base.GroupLabel className="px-2.5 pt-1.5 pb-1 text-13 text-ink-3">
-        Local tools
+        Local tools, only on this machine
       </Base.GroupLabel>
       <Base.SubmenuRoot>
         <Base.SubmenuTrigger
@@ -30,12 +32,18 @@ export function LocalTools() {
         <Base.Portal>
           <Base.Positioner sideOffset={4} alignOffset={-4} collisionPadding={12} className="z-40">
             <Base.Popup className={popup}>
+              <MenuItem
+                icon={<PlusIcon className="size-5" />}
+                onClick={() => void signInAs("newcomer", "/")}
+              >
+                Someone new
+              </MenuItem>
               {people.map((person) => (
                 <MenuItem
                   key={person.id}
                   icon={<Avatar person={person} size={20} />}
                   detail={person.id === me?.id && <CheckIcon />}
-                  onClick={() => void local({ action: "sign-in", handle: person.handle })}
+                  onClick={() => void signInAs(person)}
                 >
                   {person.name}
                 </MenuItem>
@@ -44,10 +52,10 @@ export function LocalTools() {
           </Base.Positioner>
         </Base.Portal>
       </Base.SubmenuRoot>
-      <MenuItem icon={<SkipIcon />} onClick={() => void local({ action: "skip", days: 7 })}>
+      <MenuItem icon={<SkipIcon />} onClick={() => skipDays(7)}>
         Skip a week
       </MenuItem>
-      <MenuItem icon={<SkipIcon />} onClick={() => void local({ action: "skip", days: 30 })}>
+      <MenuItem icon={<SkipIcon />} onClick={() => skipDays(30)}>
         Skip a month
       </MenuItem>
     </Base.Group>
