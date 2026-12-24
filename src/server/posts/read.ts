@@ -20,7 +20,7 @@ import type { StoredMedia, StoredPart } from "./parts.ts";
 
 export const isGone = (post: Post | PlainPost | Gone): post is Gone => "gone" in post;
 
-export const COUNTS = ["replies", "reposts", "quotes", "likes", "saves", "views"] as const;
+const COUNTS = ["replies", "reposts", "quotes", "likes", "saves", "views"] as const;
 
 const isBlocked = (viewer: Viewer) => sql<boolean>`(NOT ${notBlocked(viewer, "posts.authorId")})`;
 
@@ -151,7 +151,7 @@ async function loadVotes(db: Database, viewer: Viewer, ids: string[]): Promise<V
   return found;
 }
 
-export function toPoll(
+function toPoll(
   poll: NonNullable<StoredPart["poll"]>,
   { closesAt, votes, choice, own }: PollState,
 ): Poll {

@@ -31,7 +31,7 @@ async function toItems(db: Database, viewer: string, rows: Row[]): Promise<Sched
 }
 
 /** Everything this person has waiting, soonest first. */
-export async function loadScheduled(db: Database, viewer: string) {
+export async function listScheduled(db: Database, viewer: string) {
   const waiting = selectItems(db, viewer)
     .where("publishedAt", "is", null)
     .where("deletedAt", "is", null);

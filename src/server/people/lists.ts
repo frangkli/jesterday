@@ -66,7 +66,7 @@ async function toLists(db: Database, rows: Row[]): Promise<List[]> {
 }
 
 /** Yours and the ones you follow, pinned first. */
-export async function allLists(db: Database, viewer: string, personId?: string): Promise<List[]> {
+export async function loadLists(db: Database, viewer: string, personId?: string): Promise<List[]> {
   const rows = await selectLists(db, viewer, personId)
     .where("mine.userId", "is not", null)
     .orderBy("mine.pinnedAt", (order) => order.asc().nullsLast())
@@ -76,7 +76,7 @@ export async function allLists(db: Database, viewer: string, personId?: string):
   return toLists(db, rows);
 }
 
-export async function getList(db: Database, viewer: Viewer, id: string): Promise<List> {
+export async function loadList(db: Database, viewer: Viewer, id: string): Promise<List> {
   const rows = await selectLists(db, viewer).where("lists.id", "=", id).execute();
   const [list] = await toLists(db, rows);
   if (!list) throw notFound("This list");
@@ -85,7 +85,7 @@ export async function getList(db: Database, viewer: Viewer, id: string): Promise
 
 /** For changing a list. Others hear that it does not exist, or that it is not theirs if they may see it. */
 async function requireOwn(db: Database, viewer: string, id: string) {
-  const { owner } = await getList(db, viewer, id);
+  const { owner } = await loadList(db, viewer, id);
   if (owner.id !== viewer) throw forbidden("Only its owner can change this list.");
 }
 
@@ -117,7 +117,7 @@ export async function createList(db: Database, viewer: string, list: ListFields)
       .onConflict((conflict) => conflict.doNothing())
       .execute();
   });
-  return getList(db, viewer, list.id);
+  return loadList(db, viewer, list.id);
 }
 
 export async function updateList(db: Database, viewer: string, list: ListFields): Promise<List> {
@@ -133,7 +133,7 @@ export async function updateList(db: Database, viewer: string, list: ListFields)
         .where("userId", "<>", viewer)
         .execute();
   });
-  return getList(db, viewer, id);
+  return loadList(db, viewer, id);
 }
 
 export async function removeList(db: Database, viewer: string, id: string) {
@@ -148,7 +148,7 @@ export async function listPeople(
   what: "members" | "followers",
   cursor?: string,
 ): Promise<{ items: PersonCard[]; next: string | null }> {
-  await getList(db, viewer, id);
+  await loadList(db, viewer, id);
   return pageOfPeople(db, viewer, cursor, {
     from: what === "members" ? sql`list_members person` : sql`list_follows person`,
     where: sql`list_id = ${id} AND ${notBlocked(viewer, "person.userId")}`,
@@ -188,7 +188,7 @@ export async function setMember(
 }
 
 export async function followList(db: Database, viewer: string, id: string, on: boolean) {
-  const { owner } = await getList(db, viewer, id);
+  const { owner } = await loadList(db, viewer, id);
   if (on)
     await db
       .insertInto("listFollows")
@@ -206,7 +206,7 @@ export async function followList(db: Database, viewer: string, id: string, on: b
 
 /** Pinning a list also follows it. */
 export async function pinList(db: Database, viewer: string, id: string, on: boolean) {
-  await getList(db, viewer, id);
+  await loadList(db, viewer, id);
   await transact(db, async (tx) => {
     // Holds your own row, so that two pins at once can't both be the fifth.
     await tx.selectFrom("users").where("id", "=", viewer).select("id").forNoKeyUpdate().execute();

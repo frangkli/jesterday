@@ -54,7 +54,7 @@ export const listSaved = (db: Database, viewer: string, cursor: string | undefin
   });
 
 /** Who reposted a post, or who liked it. The second is only for its author. */
-export async function listPeople(
+export async function listReactions(
   db: Database,
   viewer: Viewer,
   { id, what, cursor }: { id: string; what: "likes" | "reposts"; cursor?: string | undefined },

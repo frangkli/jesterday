@@ -3,7 +3,7 @@ import { describe, expect, test } from "vite-plus/test";
 import type { FeedRow } from "#/shared/contract.ts";
 
 import { addPeople, addPosts, follow, hoursAgo, useDatabase } from "../../../test/scene.ts";
-import { freshRows, homeFeed } from "./home.ts";
+import { countFresh, loadHomeFeed } from "./home.ts";
 
 const world = useDatabase();
 
@@ -17,14 +17,14 @@ const draw = (rows: FeedRow[]) =>
   });
 
 async function read(viewer: string | null, name = "following") {
-  return draw((await homeFeed(world.db, viewer, name)).rows);
+  return draw((await loadHomeFeed(world.db, viewer, name)).rows);
 }
 
 async function readAll(viewer: string | null, name: string) {
   const pages: string[][] = [];
   let cursor: string | null = null;
   do {
-    const page: Awaited<ReturnType<typeof homeFeed>> = await homeFeed(
+    const page: Awaited<ReturnType<typeof loadHomeFeed>> = await loadHomeFeed(
       world.db,
       viewer,
       name,
@@ -77,7 +77,7 @@ test("what waits is in nobody's feed, not even its author's", async () => {
   );
   for (const name of EVERY) {
     expect(await read("me", name)).toEqual(["a1"]);
-    expect(await freshRows(db, "me", name, hoursAgo(10))).toMatchObject({ count: 1 });
+    expect(await countFresh(db, "me", name, hoursAgo(10))).toMatchObject({ count: 1 });
   }
 });
 
@@ -143,7 +143,7 @@ test("nothing of people you blocked or muted, or who blocked you", async () => {
   );
   for (const name of EVERY) {
     expect(await read("me", name)).toEqual(["d1"]);
-    expect((await freshRows(db, "me", name, hoursAgo(20))).count).toBe(1);
+    expect((await countFresh(db, "me", name, hoursAgo(20))).count).toBe(1);
   }
   // A mute works one way, and nobody else is concerned.
   expect(await read("cat", "for-you")).toHaveLength(5);
@@ -206,7 +206,7 @@ describe("deletion notes", () => {
         "- bob post 1",
         "- ann post 1",
       ]);
-    expect((await freshRows(db, "me", "following", hoursAgo(99))).count).toBe(1);
+    expect((await countFresh(db, "me", "following", hoursAgo(99))).count).toBe(1);
   });
 
   test("stand below posts with likes in for-you", async () => {
@@ -334,20 +334,23 @@ test("what goes out while you read waits above, and is counted", async () => {
   );
   for (const name of EVERY) {
     await db.deleteFrom("posts").where("publishedAt", ">", hoursAgo(40)).execute();
-    const first = await homeFeed(db, "me", name);
-    expect(await freshRows(db, "me", name, new Date(first.asOf))).toEqual({ count: 0, people: [] });
+    const first = await loadHomeFeed(db, "me", name);
+    expect(await countFresh(db, "me", name, new Date(first.asOf))).toEqual({
+      count: 0,
+      people: [],
+    });
     await addPosts(
       db,
       { id: "new", by: "ann", ago: 2 },
       { id: "again", by: "bob", reposts: "p25", ago: 1 },
       { id: "note", by: "bob", deleted: "waiting", ago: 0 },
     );
-    const second = await homeFeed(db, "me", name, first.next!);
+    const second = await loadHomeFeed(db, "me", name, first.next!);
     expect(second.asOf).toBe(first.asOf);
     expect([...first.rows, ...second.rows].map((row) => row.key)).toEqual(
       Array.from({ length: 30 }, (_, index) => `p${index}`),
     );
-    expect(await freshRows(db, "me", name, new Date(first.asOf))).toMatchObject({
+    expect(await countFresh(db, "me", name, new Date(first.asOf))).toMatchObject({
       count: 2,
       people: [{ id: "bob" }, { id: "ann" }],
     });
@@ -433,7 +436,7 @@ test("pages agree with the rules spelled out, for many posts, reposts and notes"
     const rows: FeedRow[] = [];
     let cursor: string | null = null;
     do {
-      const page: Awaited<ReturnType<typeof homeFeed>> = await homeFeed(
+      const page: Awaited<ReturnType<typeof loadHomeFeed>> = await loadHomeFeed(
         db,
         "me",
         name,

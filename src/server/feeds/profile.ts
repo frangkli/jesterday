@@ -57,7 +57,7 @@ function linesOf(viewer: Viewer, id: string, tab: ProfileTab): Lines {
  * What someone did, the newest first. Muting changes nothing here: whoever opens a profile wants to
  * see it.
  */
-export async function profileFeed(
+export async function loadProfileFeed(
   db: Database,
   viewer: Viewer,
   id: string,

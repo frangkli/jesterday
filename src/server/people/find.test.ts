@@ -1,8 +1,8 @@
 import { expect, test } from "vite-plus/test";
 
 import { addPeople, follow, useDatabase } from "../../../test/scene.ts";
-import { findPeople, searchPeople, suggestedPeople } from "./find.ts";
-import { connections, loadProfile } from "./profile.ts";
+import { findPeople, searchPeople, suggestPeople } from "./find.ts";
+import { listConnections, loadProfile } from "./profile.ts";
 
 const world = useDatabase();
 const ids = (people: { id: string }[]) => people.map((person) => person.id);
@@ -66,8 +66,8 @@ test("suggests friends of friends, then popular people, and nobody you know or a
   await rename("hal", "Hal", 9);
   await block("me", "fay");
   await db.insertInto("mutes").values({ muterId: "me", mutedId: "gus" }).execute();
-  expect(ids(await suggestedPeople(db, "me"))).toEqual(["dan", "cat", "eve", "hal"]);
-  expect(ids(await suggestedPeople(db, null))[0]).toBe("eve");
+  expect(ids(await suggestPeople(db, "me"))).toEqual(["dan", "cat", "eve", "hal"]);
+  expect(ids(await suggestPeople(db, null))[0]).toBe("eve");
 });
 
 test("followers, following and those you know", async () => {
@@ -79,7 +79,7 @@ test("followers, following and those you know", async () => {
   await follow(db, "dan", "ann");
   await follow(db, "ann", "dan");
   const read = async (viewer: string | null, what: "followers" | "following" | "known") =>
-    ids((await connections(db, viewer, "ann", what)).items).toSorted();
+    ids((await listConnections(db, viewer, "ann", what)).items).toSorted();
   expect(await read("me", "followers")).toEqual(["bob", "cat", "dan"]);
   expect(await read("me", "following")).toEqual(["dan"]);
   expect(await read("me", "known")).toEqual(["bob", "cat"]);

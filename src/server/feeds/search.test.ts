@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import { addPeople, addPosts, hoursAgo, useDatabase } from "../../../test/scene.ts";
-import { parseQuery, searchPosts, trends } from "./search.ts";
+import { listTrends, parseQuery, searchPosts } from "./search.ts";
 
 const world = useDatabase();
 
@@ -136,8 +136,8 @@ test("a block hides posts both ways, a mute does not", async () => {
     { tag: "c", postId: "c1", by: "cat" },
   );
   for (const sort of ["top", "latest"] as const) expect(await find("fox", sort)).toEqual(["c1"]);
-  expect(await trends(db, "me")).toEqual([{ tag: "c", posts: 1 }]);
-  expect(await trends(db, null)).toHaveLength(3);
+  expect(await listTrends(db, "me")).toEqual([{ tag: "c", posts: 1 }]);
+  expect(await listTrends(db, null)).toHaveLength(3);
 });
 
 describe("pages", () => {
@@ -186,7 +186,7 @@ test("trends are the tags that the most different people used this week", async 
     { tag: "past", postId: "2", by: "bob", ago: 24 * 8 },
     { tag: "past", postId: "3", by: "cat", ago: 24 * 8 },
   );
-  expect(await trends(db, null)).toEqual([
+  expect(await listTrends(db, null)).toEqual([
     { tag: "fox", posts: 3 },
     { tag: "loud", posts: 3 },
   ]);

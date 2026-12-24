@@ -120,7 +120,7 @@ export async function searchPosts(
 }
 
 /** The tags used by the most different people this week. */
-export async function trends(db: Database, viewer: Viewer): Promise<Trend[]> {
+export async function listTrends(db: Database, viewer: Viewer): Promise<Trend[]> {
   const { rows } = await sql<Trend>`
     SELECT mode() WITHIN GROUP (ORDER BY shown_as) AS tag, count(*)::int AS posts
     FROM hashtags

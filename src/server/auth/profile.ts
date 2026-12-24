@@ -12,7 +12,7 @@ import { invalid } from "../errors.ts";
 import { copyPicture } from "../media/picture.ts";
 import { removeFiles, storage } from "../media/storage.ts";
 import { countUnread } from "../people/notifications.ts";
-import { loadProfile } from "../people/profile.ts";
+import { loadProfile, loadWaiting } from "../people/profile.ts";
 import { loadCards, type Viewer } from "../people/read.ts";
 import { oneLine } from "../text.ts";
 import { currentAccount, deleteAccount, hasRealAccounts, suggestionFrom } from "./clerk.ts";
@@ -29,18 +29,12 @@ export async function loadMe(db: Database, viewer: Viewer): Promise<Me> {
     const setup = await suggestSetup(db);
     return { person: null, setup, unread: 0, scheduled: 0, features };
   }
-  const [cards, unread, { scheduled }] = await Promise.all([
+  const [cards, unread, waiting] = await Promise.all([
     loadCards(db, viewer, [viewer]),
     countUnread(db, viewer),
-    db
-      .selectFrom("posts")
-      .select(sql<number>`count(*)::int`.as("scheduled"))
-      .where("authorId", "=", viewer)
-      .where("publishedAt", "is", null)
-      .where("deletedAt", "is", null)
-      .executeTakeFirstOrThrow(),
+    loadWaiting(db, viewer),
   ]);
-  return { person: cards[0] ?? null, setup: null, unread, scheduled, features };
+  return { person: cards[0] ?? null, setup: null, unread, scheduled: waiting.count, features };
 }
 
 /** For someone who signed in and has no profile yet. */
@@ -69,12 +63,12 @@ async function freeHandle(db: Database, wanted: string) {
   if (plain === "") return "";
   for (const ending of ["", "1", "2", "3", String(Math.floor(Math.random() * 9000) + 1000)]) {
     const handle = plain.slice(0, LIMITS.handleMax - ending.length) + ending;
-    if ((await problemWith(db, null, handle)) === null) return handle;
+    if ((await findHandleProblem(db, null, handle)) === null) return handle;
   }
   return "";
 }
 
-export async function problemWith(
+export async function findHandleProblem(
   db: Database,
   viewer: Viewer,
   handle: string,

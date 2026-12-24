@@ -9,7 +9,7 @@ import {
   setSaved,
   vote,
 } from "../posts/act.ts";
-import { listPeople, listQuotes, listSaved } from "../posts/lists.ts";
+import { listQuotes, listReactions, listSaved } from "../posts/pages.ts";
 import { removePost, removeRepost } from "../posts/remove.ts";
 import { listReplies, loadThread } from "../posts/thread.ts";
 import { replyTo, schedulePost, scheduleRepost } from "../posts/write.ts";
@@ -66,7 +66,7 @@ export const posts = {
     return done;
   }),
   people: open.posts.people.handler(({ context, input }) =>
-    listPeople(db(), context.viewer, input),
+    listReactions(db(), context.viewer, input),
   ),
   quotes: open.posts.quotes.handler(({ context, input }) =>
     listQuotes(db(), context.viewer, input),

@@ -4,13 +4,13 @@ import type { FeedPage, Person } from "#/shared/contract.ts";
 
 import type { Database } from "../db.ts";
 import { exact, isExact } from "../page.ts";
-import { getList } from "../people/lists.ts";
+import { loadList } from "../people/lists.ts";
 import { loadPeople, type Viewer } from "../people/read.ts";
 import { isNewestNote, type Line, lineColumns, lineTables, toRows } from "./lines.ts";
 import { isWanted, isWelcome, loadReader, type Reader } from "./rules.ts";
 
 const PAGE = 20;
-/** `freshRows` stops counting here. */
+/** `countFresh` stops counting here. */
 const MOST_FRESH = 100;
 
 interface Place {
@@ -172,14 +172,14 @@ const byHeat: Source = async (db, reader, { asOf, after }, limit) => {
 /** Fails for a list the viewer may not see. Signed out, "following" is "for-you" too. */
 async function sourceOf(db: Database, viewer: Viewer, name: string, since?: Date) {
   if (name.startsWith("list:")) {
-    const { id } = await getList(db, viewer, name.slice("list:".length));
+    const { id } = await loadList(db, viewer, name.slice("list:".length));
     return byTime(sql`SELECT user_id AS id FROM list_members WHERE list_id = ${id}`, since);
   }
   return name === "following" && viewer !== null ? byTime(peopleFollowed(viewer), since) : byHeat;
 }
 
 /** `following`, `for-you` or `list:<id>`. */
-export async function homeFeed(
+export async function loadHomeFeed(
   db: Database,
   viewer: Viewer,
   name: string,
@@ -202,7 +202,7 @@ export async function homeFeed(
  * How many posts and reposts went out since, and whose, the newest first. "For you" is not in the
  * order of time, so there it is how many new ones the first page would show.
  */
-export async function freshRows(
+export async function countFresh(
   db: Database,
   viewer: Viewer,
   name: string,

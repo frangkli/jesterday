@@ -42,7 +42,8 @@ export async function loadProfile(db: Database, viewer: Viewer, id: string): Pro
   };
 }
 
-async function loadWaiting(db: Database, id: string) {
+/** How many posts and reposts someone has waiting, and when the next one goes out. */
+export async function loadWaiting(db: Database, id: string) {
   const { count, nextAt } = await db
     .selectFrom("posts")
     .select((eb) => [sql<number>`count(*)::int`.as("count"), eb.fn.min("dueAt").as("nextAt")])
@@ -83,7 +84,7 @@ export const areApart = async (db: Database, viewer: Viewer, id: string) => {
 };
 
 /** `known` are the followers that the viewer follows. Empty between people who blocked each other. */
-export async function connections(
+export async function listConnections(
   db: Database,
   viewer: Viewer,
   id: string,

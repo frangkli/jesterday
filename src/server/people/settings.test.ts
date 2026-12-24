@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 
 import { addPeople, useDatabase } from "../../../test/scene.ts";
-import { blockedPeople, mutedPeople, mutedWords, setMutedWord } from "./settings.ts";
+import { listBlocked, listMuted, listMutedWords, setMutedWord } from "./settings.ts";
 
 const world = useDatabase();
 
@@ -19,13 +19,13 @@ test("pages of people neither repeat nor skip those muted at the same moment", a
   const seen: string[] = [];
   let cursor: string | null | undefined;
   do {
-    const page = await mutedPeople(db, "ann", cursor ?? undefined);
+    const page = await listMuted(db, "ann", cursor ?? undefined);
     seen.push(...page.items.map((person) => person.handle));
     cursor = page.next;
   } while (cursor);
   expect(seen.toSorted()).toEqual(others);
-  expect((await blockedPeople(db, "ann")).items).toEqual([]);
-  expect((await blockedPeople(db, "p01")).items).toMatchObject([
+  expect((await listBlocked(db, "ann")).items).toEqual([]);
+  expect((await listBlocked(db, "p01")).items).toMatchObject([
     { handle: "ann", relation: { blocking: true } },
   ]);
 });
@@ -35,6 +35,6 @@ test("a muted word is kept once, whatever its capitals", async () => {
   await addPeople(db, "ann", "bob");
   await setMutedWord(db, "ann", "Spoilers", true);
   expect(await setMutedWord(db, "ann", "spoilers", true)).toEqual(["spoilers"]);
-  expect(await mutedWords(db, "bob")).toEqual([]);
+  expect(await listMutedWords(db, "bob")).toEqual([]);
   expect(await setMutedWord(db, "ann", "SPOILERS", false)).toEqual([]);
 });

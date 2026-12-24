@@ -6,7 +6,6 @@ const Env = z
     /** Where people reach us, such as https://example.com. Left out locally. */
     APP_URL: z.url().optional(),
     PUBLISH_EVERY_MS: z.coerce.number().int().positive().default(1000),
-    WORKER_NAME: z.string().default(String(process.pid)),
     /** Sample people and skipping time. */
     LOCAL_TOOLS: z.stringbool().default(false),
 

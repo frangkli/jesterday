@@ -1,7 +1,7 @@
 import { db } from "../db.ts";
-import { profileFeed } from "../feeds/profile.ts";
-import { findPeople, suggestedPeople } from "../people/find.ts";
-import { connections, findByHandle, loadProfile } from "../people/profile.ts";
+import { loadProfileFeed } from "../feeds/profile.ts";
+import { findPeople, suggestPeople } from "../people/find.ts";
+import { findByHandle, listConnections, loadProfile } from "../people/profile.ts";
 import { setBlock, setFollow, setMute } from "../people/relations.ts";
 import { reportPerson } from "../reports.ts";
 import { done, open, signedIn } from "./base.ts";
@@ -11,7 +11,7 @@ export const people = {
     loadProfile(db(), context.viewer, await findByHandle(db(), input.handle)),
   ),
   feed: open.people.feed.handler(async ({ context, input }) =>
-    profileFeed(
+    loadProfileFeed(
       db(),
       context.viewer,
       await findByHandle(db(), input.handle),
@@ -29,7 +29,7 @@ export const people = {
     setBlock(db(), context.viewer, input.id, input.on),
   ),
   connections: open.people.connections.handler(async ({ context, input }) =>
-    connections(
+    listConnections(
       db(),
       context.viewer,
       await findByHandle(db(), input.handle),
@@ -37,7 +37,7 @@ export const people = {
       input.cursor,
     ),
   ),
-  suggested: open.people.suggested.handler(({ context }) => suggestedPeople(db(), context.viewer)),
+  suggested: open.people.suggested.handler(({ context }) => suggestPeople(db(), context.viewer)),
   find: signedIn.people.find.handler(({ context, input }) =>
     findPeople(db(), context.viewer, input.q),
   ),

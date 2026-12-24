@@ -1,10 +1,10 @@
 import { db } from "../db.ts";
 import {
-  allLists,
   createList,
   followList,
-  getList,
   listPeople,
+  loadList,
+  loadLists,
   pinList,
   removeList,
   setMember,
@@ -14,9 +14,9 @@ import { done, open, signedIn } from "./base.ts";
 
 export const lists = {
   all: signedIn.lists.all.handler(({ context, input }) =>
-    allLists(db(), context.viewer, input.personId),
+    loadLists(db(), context.viewer, input.personId),
   ),
-  get: open.lists.get.handler(({ context, input }) => getList(db(), context.viewer, input.id)),
+  get: open.lists.get.handler(({ context, input }) => loadList(db(), context.viewer, input.id)),
   create: signedIn.lists.create.handler(({ context, input }) =>
     createList(db(), context.viewer, input),
   ),

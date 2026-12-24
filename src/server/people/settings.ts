@@ -8,7 +8,7 @@ import { pageOfPeople } from "./read.ts";
 /** Every post in a feed is checked against all of them. */
 const MOST_WORDS = 200;
 
-export const mutedPeople = (db: Database, viewer: string, cursor?: string) =>
+export const listMuted = (db: Database, viewer: string, cursor?: string) =>
   pageOfPeople(db, viewer, cursor, {
     from: sql`mutes`,
     where: sql`muter_id = ${viewer}`,
@@ -16,7 +16,7 @@ export const mutedPeople = (db: Database, viewer: string, cursor?: string) =>
     at: "createdAt",
   });
 
-export const blockedPeople = (db: Database, viewer: string, cursor?: string) =>
+export const listBlocked = (db: Database, viewer: string, cursor?: string) =>
   pageOfPeople(db, viewer, cursor, {
     from: sql`blocks`,
     where: sql`blocker_id = ${viewer}`,
@@ -25,7 +25,7 @@ export const blockedPeople = (db: Database, viewer: string, cursor?: string) =>
   });
 
 /** The latest first. */
-export async function mutedWords(db: Database, viewer: string): Promise<string[]> {
+export async function listMutedWords(db: Database, viewer: string): Promise<string[]> {
   const rows = await db
     .selectFrom("mutedWords")
     .select("word")
@@ -45,7 +45,7 @@ export async function setMutedWord(
 ): Promise<string[]> {
   const plain = oneLine(word).normalize("NFC").toLowerCase();
   if (on && plain) {
-    const words = await mutedWords(db, viewer);
+    const words = await listMutedWords(db, viewer);
     if (words.includes(plain)) return words;
     if (words.length >= MOST_WORDS)
       throw invalid(`You can mute ${MOST_WORDS} words. Remove one first.`);
@@ -61,5 +61,5 @@ export async function setMutedWord(
       .where("userId", "=", viewer)
       .where("word", "=", plain)
       .execute();
-  return mutedWords(db, viewer);
+  return listMutedWords(db, viewer);
 }
