@@ -5,7 +5,9 @@ import type { LiveEvent } from "#/shared/contract.ts";
 import { type BusMessage, subscribe } from "./bus.ts";
 import type { Viewer } from "./people/read.ts";
 
-const publisher = new EventPublisher<{ message: BusMessage }>();
+// One batch of due posts arrives all at once. Beyond this many a page would silently miss some, and
+// the default is 100. They are shared between pages, so waiting ones cost next to nothing.
+const publisher = new EventPublisher<{ message: BusMessage }>({ maxBufferedEvents: 10_000 });
 subscribe((message) => publisher.publish("message", message));
 
 let stopping = new AbortController();
