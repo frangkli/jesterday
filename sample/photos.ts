@@ -75,7 +75,7 @@ type SampleClip = [
 ];
 
 export const CLIPS = {
-  bulldog: ["bulldog.gif", 300, 300, 3, "#67615e", "A bulldog, and then only its eye"],
+  bulldog: ["bulldog.gif", 390, 260, 3, "#67615e", "A bulldog, and then only its eye"],
   canal: ["canal.mp4", 960, 640, 9, "#b8a88a", "Slowly along a canal, past two moored boats"],
   rain: ["rain.mp4", 600, 800, 6, "#69665e", "Rain on a window, with red lights behind it"],
 } satisfies Record<string, SampleClip>;

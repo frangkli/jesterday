@@ -1561,7 +1561,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
     },
     {
       text: "the exact moment i say ‘just the scales’",
-      ago: "2h",
+      ago: "12h",
       waited: "33d",
       clip: "bulldog",
       likes: 212,
