@@ -223,8 +223,11 @@ test("a deleted post leaves a note on its day, and the others arrive", async ({
   baseURL,
 }) => {
   const follower = await browser.newContext({ baseURL });
-  await signIn(follower, "martaruiz");
+  await signIn(follower, "lenapark"); // She follows Frank in the sample data.
   const theirs = await follower.newPage();
+  await open(theirs, "/frangkli");
+  const follow = theirs.getByRole("main").getByRole("button", { name: "Follow Frank Li" });
+  if (await follow.isVisible()) await follow.click();
   const notes = theirs.getByText(/Frank Li posted but deleted/);
   await open(theirs, "/?feed=following");
   const notesBefore = await notes.count();

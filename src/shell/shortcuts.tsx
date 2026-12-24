@@ -13,6 +13,8 @@ import { useCompose } from "#/state/compose.tsx";
 const OPEN = "[role=dialog]:not([data-toast]), [role=alertdialog], [role=menu]";
 /** How long G waits for the key after it. */
 const CHORD_MS = 1_200;
+/** Time starts at 0 when the page does, and the first second is no chord either. */
+const NEVER = Number.NEGATIVE_INFINITY;
 
 function isTyping(target: EventTarget | null) {
   if (!(target instanceof Element)) return false;
@@ -61,7 +63,7 @@ export function useShortcuts() {
   const replyTo = useReplyTo();
   const { person: me } = useMe();
   /** When G was pressed. The next key says where to go. */
-  const chordAt = useRef(Number.NEGATIVE_INFINITY);
+  const chordAt = useRef(NEVER);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -110,7 +112,7 @@ export function useShortcuts() {
         }),
       };
       const isChord = event.timeStamp - chordAt.current < CHORD_MS;
-      chordAt.current = Number.NEGATIVE_INFINITY;
+      chordAt.current = NEVER;
       const action = (isChord ? places : actions)[event.key];
       if (!action) return;
       event.preventDefault();
