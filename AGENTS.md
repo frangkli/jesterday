@@ -22,6 +22,12 @@ A social site like X with one twist: posts, quotes and reposts go out later, nev
 | `src/lib`        | Browser helpers, the API client, the cache                                                                                  |
 | `migrations`     | Plain SQL. After a change run `vp run db` and `vp run db:types`                                                             |
 
+## Tools
+
+- The machine only provides `vp` and Docker. `vp` installs the Node and pnpm versions pinned in `package.json`.
+- Everything else is pinned in `package.json`. A tool that is not on npm goes in `.config/mise.toml`. Never install something globally or change the machine for this project.
+- Run things with `vp run <script>` or `vp exec <tool>`. There is no justfile, because everything here is TypeScript.
+
 ## Conventions
 
 - `vp run check` must pass: format, lint and types. Never use `tsrs --fast`, it can miss errors.
