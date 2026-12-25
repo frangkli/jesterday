@@ -35,7 +35,7 @@ export function useQuote(part: DraftPart) {
 
   const remove = () => {
     if (postAt(pasted) === readDraft().quote?.id)
-      updatePart(part.key, { text: `${part.text} ${pasted}`.trim() });
+      updatePart(part.key, { text: `${part.text.trimEnd()} ${pasted}`.trim() });
     updateDraft({ quote: null });
   };
 

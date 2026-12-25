@@ -246,7 +246,7 @@ test("the link of a post becomes a quote of it, and a link again when it is take
   await expect(field).toHaveValue("Read this ");
   await quote.getByRole("button", { name: "Remove the quote" }).click();
   await expect(page.getByRole("dialog", { name: "New post" })).toBeVisible();
-  await expect(field).toHaveValue(`Read this  ${link}`);
+  await expect(field).toHaveValue(`Read this ${link}`);
   await expect(field).toBeFocused();
 });
 
