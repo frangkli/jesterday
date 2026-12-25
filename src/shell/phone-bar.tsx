@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import { cn } from "#/lib/cn.ts";
 import { useMe } from "#/lib/me.ts";
+import { useIsKeyboardOpen } from "#/lib/use-keyboard.ts";
 import { useCompose } from "#/state/compose.tsx";
 import { Avatar } from "#/ui/avatar.tsx";
 import { PlusIcon } from "#/ui/icons.tsx";
@@ -15,11 +16,16 @@ export function PhoneBar() {
   const { person } = useMe();
   const isCurrent = useIsCurrent();
   const onHome = useHomeClick();
+  const isKeyboardOpen = useIsKeyboardOpen();
   // Saved is in the menu on your profile, which leaves room for fingers here.
   const destinations = useDestinations().filter(({ label }) => label !== "Saved");
 
   return (
-    <div className="phone-bar pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center gap-2 bg-linear-to-t from-page from-30% to-transparent px-4 pt-8 pb-[max(12px,env(safe-area-inset-bottom))] tablet:hidden">
+    <div
+      // It would stand on top of the keyboard, over what someone is writing about.
+      inert={isKeyboardOpen}
+      className="phone-bar pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center gap-2 bg-linear-to-t from-page from-30% to-transparent px-4 pt-8 pb-[max(12px,env(safe-area-inset-bottom))] transition-transform duration-260 ease-out inert:translate-y-full inert:duration-0 tablet:hidden"
+    >
       <nav
         aria-label="Main"
         className="pointer-events-auto flex h-14 min-w-0 items-center rounded-full bg-floating/85 px-1.5 shadow-floating backdrop-blur-xl backdrop-saturate-150"
