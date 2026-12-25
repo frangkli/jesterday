@@ -18,6 +18,15 @@ export async function load(...queries: Promise<unknown>[]) {
   ]);
 }
 
+/**
+ * The same, for what is on a page without a Suspense around it. The server waits until all of it is
+ * there. If it came right after the first HTML, the browser would take over a page that has it from
+ * one that doesn't, and draw everything again.
+ */
+export async function loadWhole(...queries: Promise<unknown>[]) {
+  await (import.meta.env.SSR ? Promise.allSettled(queries) : load(...queries));
+}
+
 /** Why there is no page. Said by NotFoundPage. */
 export type Missing = "missing" | "deleted" | "blocked";
 const MISSING: Record<number, Missing> = {
