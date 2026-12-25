@@ -1023,7 +1023,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       waited: "45d",
       likes: 61,
     },
-    "a tourist asked if the island closes. a little bit, yes",
+    { text: "a tourist asked if the island closes. a little bit, yes", photos: ["island"] },
   ],
 
   jiwoopark: [
@@ -1219,7 +1219,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
         frangkli: this made my week, and it’s from a week ago
         bo_: 🚗`,
     },
-    "now that i can drive, everybody needs a lift to the airport",
+    { text: "now that i can drive, everybody needs a lift to the airport", photos: ["hills"] },
   ],
 
   aegirth: [
@@ -1516,7 +1516,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
         danoye: i’ve watched this four times
           elkevdb: Boat seven did not wave.`,
     },
-    "the swan has moved to lock 7. i didn’t think i’d mind",
+    { text: "the swan has moved to lock 7. i didn’t think i’d mind", photos: ["mistyWater"] },
   ],
 
   tavitaleota: [
