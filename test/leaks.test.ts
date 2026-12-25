@@ -254,7 +254,8 @@ test(
     await posts.schedule({ id: planted.post, parts: parts(photos[0]!.id), dueAt, tagged });
     await posts.schedule({
       id: planted.quote,
-      parts: [{ text: "This quokka agrees, @may" }],
+      // The second with this tag, which makes it popular on its day.
+      parts: [{ text: "This quokka agrees, @may #QuokkaDay" }],
       dueAt,
       quoteId: original,
     });

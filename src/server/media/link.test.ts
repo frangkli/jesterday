@@ -5,7 +5,7 @@ import { sql } from "kysely";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vite-plus/test";
 
 import { createWorld, type World } from "../../../test/world.ts";
-import { previewLink } from "./link.ts";
+import { previewLink, removeUnusedCards } from "./link.ts";
 import { parsePage } from "./page.ts";
 import { type Internet, isPublic, publicUrl } from "./public.ts";
 import { storage } from "./storage.ts";
@@ -120,6 +120,24 @@ test("an old card is made again, and stays when the page is gone", async () => {
   asked = [];
   await preview("http://old.example.org/gone");
   expect(asked).toEqual([]);
+});
+
+test("a preview goes with its picture after a week, unless a post shows it", async () => {
+  const [used, unused] = ["http://used.example.org/tides", "http://unused.example.org/tides"];
+  const cards = [await preview(used), await preview(unused)];
+  const isThere = () => Promise.all(cards.map((card) => storage().has(card!.image!.slice(7))));
+  const id = await world.post(ann, { waiting: true });
+  await sql`UPDATE posts SET parts = jsonb_set(parts, '{0,link}', to_jsonb(${used}::text))
+    WHERE id = ${id}`.execute(world.db);
+  await removeUnusedCards(world.db);
+  expect(await isThere()).toEqual([true, true]);
+
+  await sql`UPDATE link_cards SET fetched_at = now() - interval '8 days'`.execute(world.db);
+  await removeUnusedCards(world.db);
+  expect(await isThere()).toEqual([true, false]);
+  await world.as(ann).posts.remove({ id });
+  await removeUnusedCards(world.db);
+  expect(await isThere()).toEqual([false, false]);
 });
 
 test("redirects are followed to other sites, but never inside", async () => {

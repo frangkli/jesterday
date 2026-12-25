@@ -1,8 +1,11 @@
+import { sql } from "kysely";
+
 import type { ReportReason } from "#/shared/contract.ts";
 import { newId } from "#/shared/id.ts";
 
 import type { Database } from "./db.ts";
 import { invalid, notFound } from "./errors.ts";
+import { checkPace, DAY } from "./pace.ts";
 import { loadPeople } from "./people/read.ts";
 import { findPost } from "./posts/read.ts";
 
@@ -26,6 +29,12 @@ interface Report {
 /** Reporting the same thing again only changes the reason. */
 async function save(db: Database, report: Report) {
   if (report.reporterId === report.userId) throw invalid("You can’t report yourself.");
+  await checkPace(
+    db,
+    "reports",
+    sql`SELECT created_at AS at FROM reports WHERE reporter_id = ${report.reporterId}`,
+    { most: 50, ...DAY },
+  );
   await db
     .insertInto("reports")
     .values({ id: newId(), ...report })

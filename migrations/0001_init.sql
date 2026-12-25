@@ -86,6 +86,8 @@ CREATE INDEX posts_repost ON posts (repost_of_id, published_at DESC, id DESC) WH
 CREATE UNIQUE INDEX posts_one_repost ON posts (author_id, repost_of_id) WHERE repost_of_id IS NOT NULL AND deleted_at IS NULL;
 CREATE INDEX posts_poll ON posts (poll_closes_at) WHERE poll_closes_at IS NOT NULL AND NOT poll_announced;
 CREATE INDEX posts_search ON posts USING gin (search);
+-- For finding the previews of links that no post shows any more.
+CREATE INDEX posts_link ON posts USING gin (jsonb_path_query_array(parts, '$[*].link')) WHERE jsonb_path_exists(parts, '$[*].link ? (@ != null)');
 
 -- Found when it is written, told when it goes out.
 CREATE TABLE post_people (

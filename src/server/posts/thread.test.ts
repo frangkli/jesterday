@@ -177,7 +177,8 @@ describe("replies", () => {
     "page through %s without repeats or gaps while others reply, like and delete",
     async (sort) => {
       const ids: string[] = [];
-      for (let count = 0; count < 45; count++) ids.push(await reply(bob, root, `r${count}`));
+      for (let count = 0; count < 45; count++)
+        ids.push(await world.post(bob, { parentId: root, rootId: root, text: `r${count}` }));
       // Many with the same time and the same likes, so only the id can tell them apart.
       await sql`UPDATE posts SET published_at = now() - interval '1 day' WHERE kind = 'reply'`.execute(
         world.db,

@@ -1,6 +1,6 @@
 import { db } from "../db.ts";
 import { env } from "../env.ts";
-import { cleanUpHourly } from "../media/upload.ts";
+import { cleanUpHourly } from "../media/clean-up.ts";
 import { BATCH, publishDue } from "./publish.ts";
 
 /** Longer than one round may take, however much the database makes us wait. */

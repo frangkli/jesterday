@@ -3,7 +3,8 @@ import { getPublic, type Internet, readUpTo } from "./public.ts";
 import { storage } from "./storage.ts";
 
 const PICTURE_TIME = 8_000;
-const PICTURE_BYTES = 3_000_000;
+/** They are shown small, and we keep them for as long as someone's post does. */
+const PICTURE_BYTES = 1_000_000;
 
 /**
  * Copies a picture from a public address into our storage and returns its key, or null when there is
