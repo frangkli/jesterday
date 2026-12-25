@@ -206,7 +206,7 @@ function Option({ id, match: { text, person }, isChosen, onHighlight, onPick }: 
       onClick={onPick}
       className={cn(
         "flex items-center gap-2.5 rounded-lg px-2.5 select-none active:bg-fill-strong",
-        person ? "h-12" : "h-9 max-tablet:h-11",
+        person ? "h-12" : "h-9 touch:h-11",
         isChosen && "bg-fill",
       )}
     >

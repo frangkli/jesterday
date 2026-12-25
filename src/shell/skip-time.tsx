@@ -101,7 +101,7 @@ function Skipping({ days }: { days: number }) {
           )}
         </div>
       </AutoHeight>
-      <div className="mt-5 flex justify-end gap-2 max-tablet:*:h-11 max-tablet:*:flex-1">
+      <div className="mt-5 flex justify-end gap-2 max-tablet:*:flex-1 touch:*:h-11">
         <Button onClick={goOn} disabled={isPending}>
           {isError ? "Try again" : `Skip ${plural(days, "more day")}`}
         </Button>

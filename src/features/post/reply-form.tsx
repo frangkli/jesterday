@@ -146,7 +146,7 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
         placeholder={`Reply to ${first}`}
         label="Your reply"
         className={cn(
-          isOnPage ? "text-15 max-tablet:text-16" : "text-16",
+          isOnPage ? "text-15 touch:text-16" : "text-16",
           !isOnPage && media.length === 0 && "min-h-15",
         )}
       />
@@ -180,7 +180,7 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
           variant={canSend ? "solid" : "outline"}
           disabled={!canSend}
           focusableWhenDisabled={false}
-          className="data-disabled:bg-fill data-disabled:shadow-none max-tablet:h-11 max-tablet:rounded-[10px] max-tablet:text-15"
+          className="data-disabled:bg-fill data-disabled:shadow-none max-tablet:rounded-[10px] touch:h-11 touch:text-15"
         >
           {isWaiting ? "Uploading…" : "Reply now"}
         </Button>

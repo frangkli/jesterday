@@ -173,7 +173,7 @@ export function NewButton({ onPress, ...words }: NewButtonProps) {
             type="button"
             data-show-new
             onClick={onPress}
-            className="press hit pointer-events-auto flex h-9 items-center gap-2 rounded-full bg-floating pr-3.5 pl-2 text-14 font-medium shadow-floating select-none hover:bg-[color-mix(in_srgb,var(--floating),var(--ink)_4%)] max-tablet:h-11 max-tablet:pr-4 max-tablet:pl-3"
+            className="press hit pointer-events-auto flex h-9 items-center gap-2 rounded-full bg-floating pr-3.5 pl-2 text-14 font-medium shadow-floating select-none hover:bg-[color-mix(in_srgb,var(--floating),var(--ink)_4%)] max-tablet:pr-4 max-tablet:pl-3 touch:h-11"
             initial={{ opacity: 0, y: -14, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, transition: { duration: 0.14 } }}

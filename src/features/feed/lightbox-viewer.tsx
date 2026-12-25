@@ -397,7 +397,7 @@ function StageButton({ label, disabled, onClick, className, ...props }: StageBut
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "press absolute flex size-10 items-center justify-center rounded-lg text-ink-2 enabled:hover:bg-fill enabled:hover:text-ink disabled:text-faint max-tablet:size-11",
+        "press absolute flex size-10 items-center justify-center rounded-lg text-ink-2 enabled:hover:bg-fill enabled:hover:text-ink disabled:text-faint touch:size-11",
         className,
       )}
       {...props}

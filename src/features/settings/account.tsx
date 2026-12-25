@@ -78,7 +78,7 @@ function Delete() {
         type="submit"
         variant={isSure ? "danger" : "outline"}
         disabled={!isSure || isPending || isSuccess}
-        className="mt-3 max-tablet:h-11"
+        className="mt-3 touch:h-11"
       >
         {isPending || isSuccess ? "Deleting…" : "Delete my account"}
       </Button>

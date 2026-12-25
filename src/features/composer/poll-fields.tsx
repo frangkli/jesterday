@@ -65,7 +65,7 @@ export function PollFields({ poll, onChange }: PollFieldsProps) {
                     ),
                   )
                 }
-                className="field h-9 w-full pr-10 pl-3 text-14 max-tablet:h-11 max-tablet:text-16"
+                className="field h-9 w-full pr-10 pl-3 text-14 touch:h-11 touch:text-16"
               />
               {answers.length > 2 && (
                 <button
@@ -86,7 +86,7 @@ export function PollFields({ poll, onChange }: PollFieldsProps) {
           <button
             type="button"
             onClick={() => change([...answers, newAnswer()])}
-            className="press flex h-9 items-center gap-1.5 rounded-lg pr-3 pl-2 text-14 text-ink-2 hover:bg-fill hover:text-ink max-tablet:h-11"
+            className="press flex h-9 items-center gap-1.5 rounded-lg pr-3 pl-2 text-14 text-ink-2 hover:bg-fill hover:text-ink touch:h-11"
           >
             <PlusIcon className="size-4.5" />
             Add an answer
@@ -98,7 +98,7 @@ export function PollFields({ poll, onChange }: PollFieldsProps) {
           trigger={
             <button
               type="button"
-              className="press ml-auto flex h-9 items-center gap-0.5 rounded-lg pr-1.5 pl-2.5 text-14 text-ink-2 hover:bg-fill hover:text-ink data-popup-open:bg-fill data-popup-open:text-ink max-tablet:h-11"
+              className="press ml-auto flex h-9 items-center gap-0.5 rounded-lg pr-1.5 pl-2.5 text-14 text-ink-2 hover:bg-fill hover:text-ink data-popup-open:bg-fill data-popup-open:text-ink touch:h-11"
             >
               Open for {LENGTHS.find(({ value }) => Number(value) === minutes)?.label}
               <ChevronDownIcon className="text-ink-3" />

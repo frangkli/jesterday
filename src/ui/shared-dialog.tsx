@@ -144,7 +144,7 @@ export const DialogBody = ({
 );
 
 export const DialogButtons = ({ children }: { children: ReactNode }) => (
-  <div className="flex shrink-0 justify-end gap-2 border-t border-line px-5 py-3 max-tablet:px-4 max-tablet:*:h-11 max-tablet:*:flex-1">
+  <div className="flex shrink-0 justify-end gap-2 border-t border-line px-5 py-3 max-tablet:px-4 max-tablet:*:flex-1 touch:*:h-11">
     {children}
   </div>
 );

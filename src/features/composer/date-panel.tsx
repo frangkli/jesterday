@@ -267,7 +267,7 @@ export function DatePanel({
           autoComplete="off"
           spellCheck={false}
           enterKeyHint="done"
-          className="h-full min-w-0 grow bg-transparent text-14 outline-none max-tablet:text-16"
+          className="h-full min-w-0 grow bg-transparent text-14 outline-none touch:text-16"
         />
         {query && (
           <button

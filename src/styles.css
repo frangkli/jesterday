@@ -15,6 +15,12 @@
 }
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* Sizes for fingers. A phone on its side and a tablet are wide, and have no mouse either. */
+@custom-variant touch {
+  @media (pointer: coarse), (max-width: 719.98px) {
+    @slot;
+  }
+}
 
 /* The second one is for a piece of the page in its own colours, such as a preview in the settings. */
 :root,
@@ -391,9 +397,13 @@
     position: absolute;
     top: 50%;
     left: 50%;
-    width: max(100%, 40px);
-    height: max(100%, 40px);
+    width: max(100%, var(--least));
+    height: max(100%, var(--least));
     transform: translate(-50%, -50%);
+    --least: 40px;
+    @variant touch {
+      --least: 44px;
+    }
   }
 
   /* Every pressed control gives by the same small amount. */

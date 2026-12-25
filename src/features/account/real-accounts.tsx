@@ -110,7 +110,7 @@ function FirstStep({ flow, title }: { flow: ClerkFlow; title: string }) {
           aria-label="Email address"
           aria-invalid={problem?.action === "email" || undefined}
           onChange={(event) => setEmail(event.target.value)}
-          className="field h-11 px-3.5 text-15 text-ink max-tablet:text-16"
+          className="field h-11 px-3.5 text-15 text-ink touch:text-16"
         />
         <Button type="submit" size={44} disabled={busy !== undefined}>
           {busy === "email" ? "Sending a code…" : "Continue with email"}

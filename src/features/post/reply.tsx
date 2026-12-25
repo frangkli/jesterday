@@ -208,7 +208,7 @@ function MoreAnswers({ chain, count }: MoreAnswersProps) {
 }
 
 const moreClass =
-  "hover-fade flex h-10 w-full items-center rounded-xl pl-16 text-14 text-ink-2 select-none hover:bg-fill hover:text-ink max-tablet:h-11 max-tablet:rounded-none max-tablet:pl-17";
+  "hover-fade flex h-10 w-full items-center rounded-xl pl-16 text-14 text-ink-2 select-none hover:bg-fill hover:text-ink touch:h-11 max-tablet:rounded-none max-tablet:pl-17";
 
 /** Where the line ends, with a way to go on. */
 const MoreRow = ({ children }: { children: React.ReactNode }) => (

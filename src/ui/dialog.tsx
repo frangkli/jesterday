@@ -54,7 +54,7 @@ function QuestionPopup({ title, body, confirm, onConfirm, returnTo }: QuestionPr
           <AlertDialog.Description className="mt-1.5 text-14 text-pretty text-ink-2">
             {body}
           </AlertDialog.Description>
-          <div className="mt-5 flex justify-end gap-2 max-tablet:*:h-11 max-tablet:*:flex-1">
+          <div className="mt-5 flex justify-end gap-2 max-tablet:*:flex-1 touch:*:h-11">
             <AlertDialog.Close render={<Button variant="outline">Cancel</Button>} />
             <AlertDialog.Close
               render={

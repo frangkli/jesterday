@@ -22,7 +22,7 @@ interface TextFieldProps extends Omit<
   className?: string;
 }
 
-const box = "field w-full px-3 text-14 text-ink max-tablet:text-16";
+const box = "field w-full px-3 text-14 text-ink touch:text-16";
 
 /** A label, the field, and what there is to say about it. */
 export function TextField({
@@ -69,7 +69,7 @@ export function TextField({
           {...field}
           dir="auto"
           onChange={(event) => onChange(event.target.value)}
-          className={cn(box, "h-9 max-tablet:h-11")}
+          className={cn(box, "h-9 touch:h-11")}
         />
       )}
       {(problem || note) && (

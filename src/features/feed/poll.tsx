@@ -69,7 +69,7 @@ export function PollView({ post, poll, className }: PollViewProps) {
               disabled={!canVote}
               onClick={() => vote(post, index)}
               className={cn(
-                "press relative flex h-9 items-center overflow-clip rounded-[10px] px-3 text-left text-14 select-none max-tablet:h-11",
+                "press relative flex h-9 items-center overflow-clip rounded-[10px] px-3 text-left text-14 select-none touch:h-11",
                 // Something to press has an edge. A result is a filled bar.
                 hasResults
                   ? "bg-track"

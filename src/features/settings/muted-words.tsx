@@ -51,9 +51,9 @@ function Words() {
           maxLength={LIMITS.mutedWord}
           autoComplete="off"
           enterKeyHint="done"
-          className="field h-9 min-w-0 grow px-3 text-14 text-ink max-tablet:h-11 max-tablet:text-16"
+          className="field h-9 min-w-0 grow px-3 text-14 text-ink touch:h-11 touch:text-16"
         />
-        <Button type="submit" disabled={isBlank(typed)} className="max-tablet:h-11">
+        <Button type="submit" disabled={isBlank(typed)} className="touch:h-11">
           Mute
         </Button>
       </form>

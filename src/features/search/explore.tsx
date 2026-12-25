@@ -63,7 +63,7 @@ function Recent({ onSearch }: { onSearch: (words: string) => void }) {
             <li
               key={words}
               data-key={words}
-              className="flex h-10 items-center rounded-lg pr-1 hover:bg-fill max-tablet:h-11"
+              className="flex h-10 items-center rounded-lg pr-1 hover:bg-fill touch:h-11"
             >
               <button
                 type="button"
@@ -102,7 +102,7 @@ function Trends() {
             <Link
               to="/search"
               search={{ q: `#${tag}` }}
-              className="flex h-10 items-center justify-between gap-4 rounded-lg px-2 text-15 select-none hover:bg-fill max-tablet:h-11"
+              className="flex h-10 items-center justify-between gap-4 rounded-lg px-2 text-15 select-none hover:bg-fill touch:h-11"
             >
               <span dir="auto" className="truncate">
                 #{tag}

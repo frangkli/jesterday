@@ -233,7 +233,7 @@ export function Video({ clip }: { clip: Media }) {
         <Tool label={isPlaying ? "Pause" : "Play"} onClick={toggle}>
           {isPlaying ? <PauseIcon /> : <PlayIcon />}
         </Tool>
-        <span className="flex h-9 min-w-0 grow items-center gap-3 px-1.5 text-13 tabular-nums max-tablet:h-11">
+        <span className="flex h-9 min-w-0 grow items-center gap-3 px-1.5 text-13 tabular-nums touch:h-11">
           <Progress
             video={video}
             seconds={seconds}
@@ -287,7 +287,7 @@ const Tool = ({ label, className, ...props }: ComponentProps<"button"> & { label
     type="button"
     aria-label={label}
     className={cn(
-      "press flex size-9 shrink-0 items-center justify-center rounded-lg focus-visible:-outline-offset-4 focus-visible:outline-white max-tablet:size-11",
+      "press flex size-9 shrink-0 items-center justify-center rounded-lg focus-visible:-outline-offset-4 focus-visible:outline-white touch:size-11",
       className,
     )}
     {...props}

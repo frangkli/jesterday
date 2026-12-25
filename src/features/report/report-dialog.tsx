@@ -34,7 +34,7 @@ function Reasons({ about, send, onDone }: Report & { onDone: () => void }) {
             What’s wrong with {about}? They won’t hear that it was you.
           </legend>
           {Object.entries(REASONS).map(([value, label]) => (
-            <label key={value} className="flex h-10 items-center gap-3 text-15 max-tablet:h-11">
+            <label key={value} className="flex h-10 items-center gap-3 text-15 touch:h-11">
               <input
                 type="radio"
                 name="reason"

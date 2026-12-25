@@ -14,7 +14,7 @@ interface SearchInputProps extends Omit<
 
 /** A field to look for something, with a way to empty it. */
 export const SearchInput = ({ value, onChange, children, ...input }: SearchInputProps) => (
-  <label className="relative flex h-9 w-full items-center text-ink-3 max-tablet:h-10">
+  <label className="relative flex h-9 w-full items-center text-ink-3 touch:h-10">
     <SmallSearchIcon className="pointer-events-none absolute left-3" />
     <input
       type="search"
@@ -25,7 +25,7 @@ export const SearchInput = ({ value, onChange, children, ...input }: SearchInput
       {...input}
       value={value}
       onChange={(event) => onChange?.(event.target.value)}
-      className="h-full w-full rounded-lg bg-fill pr-10 pl-9 text-14 text-ink transition-[background-color,box-shadow] duration-140 outline-none focus:bg-raised focus:shadow-[inset_0_0_0_1px_var(--field-focus)] max-tablet:text-16 [&::-webkit-search-cancel-button]:hidden"
+      className="h-full w-full rounded-lg bg-fill pr-10 pl-9 text-14 text-ink transition-[background-color,box-shadow] duration-140 outline-none focus:bg-raised focus:shadow-[inset_0_0_0_1px_var(--field-focus)] touch:text-16 [&::-webkit-search-cancel-button]:hidden"
     />
     {value ? (
       <button

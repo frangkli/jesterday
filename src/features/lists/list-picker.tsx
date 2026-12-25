@@ -97,9 +97,9 @@ function NewList({ person }: { person: Person }) {
         aria-label="Name of a new list"
         maxLength={LIMITS.listName}
         autoComplete="off"
-        className="field h-9 min-w-0 grow px-3 text-14 text-ink max-tablet:h-11 max-tablet:text-16"
+        className="field h-9 min-w-0 grow px-3 text-14 text-ink touch:h-11 touch:text-16"
       />
-      <Button type="submit" disabled={isPending || isBlank(name)} className="max-tablet:h-11">
+      <Button type="submit" disabled={isPending || isBlank(name)} className="touch:h-11">
         Add
       </Button>
     </form>
