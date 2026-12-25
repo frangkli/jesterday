@@ -11,10 +11,12 @@ interface PersonRowProps {
   person: PersonCard;
   /** What you can do here. Without it you can follow them. */
   action?: ReactNode;
+  /** In a list of people who all follow you, saying so beside each of them says nothing. */
+  areFollowers?: boolean;
 }
 
 /** Someone in a list of people. */
-export function PersonRow({ person, action }: PersonRowProps) {
+export function PersonRow({ person, action, areFollowers = false }: PersonRowProps) {
   const { handle, bio, relation } = person;
   const router = useRouter();
   return (
@@ -29,16 +31,13 @@ export function PersonRow({ person, action }: PersonRowProps) {
     >
       <PersonAvatar person={person} size={40} />
       <span className="min-w-0 grow">
-        <span className="flex items-baseline gap-1.5">
-          <PersonName person={person} />
-          <span className="min-w-0 shrink-[3] truncate text-14 text-ink-3 max-[359px]:hidden">
-            @{handle}
+        {/* The name comes first. On a phone it has a line of its own, and elsewhere the handle gives way. */}
+        <span className="flex items-baseline gap-1.5 max-tablet:flex-col max-tablet:gap-0">
+          <PersonName person={person} className="max-w-full" />
+          <span className="flex min-w-0 shrink-[999] items-baseline gap-1.5 max-tablet:max-w-full">
+            <span className="truncate text-14 text-ink-3">@{handle}</span>
+            {relation?.followsYou && !areFollowers && <FollowsYou />}
           </span>
-          {relation?.followsYou && (
-            <span className="shrink-0 max-[359px]:hidden">
-              <FollowsYou />
-            </span>
-          )}
         </span>
         {bio && (
           <span dir="auto" className="line-clamp-2 text-14 wrap-anywhere text-ink-2">
