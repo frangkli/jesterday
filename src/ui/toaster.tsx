@@ -23,41 +23,43 @@ export function Toaster() {
 
 function Toasts() {
   const { toasts } = Toast.useToastManager();
-  return toasts.map((shown) => (
-    <Toast.Root
-      key={shown.id}
-      toast={shown}
-      // Page shortcuts stop for dialogs, but a line about what just happened is not one.
-      data-toast
-      swipeDirection={["down", "left", "right"]}
-      className={cn(
-        "pointer-events-auto absolute bottom-0 rounded-[14px] bg-floating shadow-floating outline-none select-none",
-        "translate-x-(--toast-swipe-movement-x) translate-y-(--toast-swipe-movement-y)",
-        "transition-[translate,opacity,scale] duration-360 ease-out data-swiping:duration-0",
-        "data-starting-style:translate-y-4 data-starting-style:scale-95 data-starting-style:opacity-0",
-        "data-ending-style:translate-y-2 data-ending-style:scale-97 data-ending-style:opacity-0 data-ending-style:duration-180",
-      )}
-    >
-      <Toast.Title className="sr-only" />
-      <Rolling name={JSON.stringify(shown.title)} hold="center">
-        <span
-          className={cn(
-            "flex h-12 max-w-[calc(100vw-24px)] items-center gap-2.5 pl-4",
-            shown.actionProps ? "pr-1.5" : "pr-4",
-          )}
-        >
-          {shown.type === "done" && <CheckIcon className="shrink-0 text-ink" />}
-          <span aria-hidden className="truncate text-14 text-ink">
-            {shown.title}
+  return toasts.map((shown) => {
+    // Always, see toast.ts.
+    const words = typeof shown.title === "string" ? shown.title : "";
+    return (
+      <Toast.Root
+        key={shown.id}
+        toast={shown}
+        aria-label={words}
+        // Page shortcuts stop for dialogs, but a line about what just happened is not one.
+        data-toast
+        swipeDirection={["down", "left", "right"]}
+        className={cn(
+          "pointer-events-auto absolute bottom-0 rounded-[14px] bg-floating shadow-floating outline-none select-none",
+          "translate-x-(--toast-swipe-movement-x) translate-y-(--toast-swipe-movement-y)",
+          "transition-[translate,opacity,scale] duration-360 ease-out data-swiping:duration-0",
+          "data-starting-style:translate-y-4 data-starting-style:scale-95 data-starting-style:opacity-0",
+          "data-ending-style:translate-y-2 data-ending-style:scale-97 data-ending-style:opacity-0 data-ending-style:duration-180",
+        )}
+      >
+        <Rolling name={words} hold="center">
+          <span
+            className={cn(
+              "flex h-12 max-w-[calc(100vw-24px)] items-center gap-2.5 pl-4",
+              shown.actionProps ? "pr-1.5" : "pr-4",
+            )}
+          >
+            {shown.type === "done" && <CheckIcon className="shrink-0 text-ink" />}
+            <span className="truncate text-14 text-ink">{words}</span>
+            {shown.actionProps && (
+              <Toast.Action
+                {...shown.actionProps}
+                className="press hit ml-1.5 h-9 shrink-0 rounded-lg px-3 text-14 font-medium text-ink hover:bg-fill"
+              />
+            )}
           </span>
-          {shown.actionProps && (
-            <Toast.Action
-              {...shown.actionProps}
-              className="press hit ml-1.5 h-9 shrink-0 rounded-lg px-3 text-14 font-medium text-ink hover:bg-fill"
-            />
-          )}
-        </span>
-      </Rolling>
-    </Toast.Root>
-  ));
+        </Rolling>
+      </Toast.Root>
+    );
+  });
 }

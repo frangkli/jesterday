@@ -318,3 +318,137 @@ test("only its author can open a post that waits, and only to delete it", async 
   await expect(theirs.getByRole("heading", { name: "This page doesn’t exist" })).toBeVisible();
   await marta.close();
 });
+
+test("opening a photo leaves the page behind it where it is, before the post has come", async ({
+  page,
+}) => {
+  await open(page, "/danoye");
+  const photo = page.getByRole("button", { name: /^Open photo/ }).first();
+  await photo.focus();
+  const top = await page.evaluate(() => scrollY);
+  expect(top).toBeGreaterThan(200);
+  // The post and what is under it take their time.
+  await page.route(/\/api\/v1\/posts\//, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await route.continue();
+  });
+  // By their tag, because a page behind a dialog has no roles.
+  const rows = page.locator("main article[data-post]");
+  const count = await rows.count();
+  await page.keyboard.press("Enter");
+  const beside = page.getByRole("complementary", { name: "The post" });
+  await expect(beside.getByRole("article").first()).toBeVisible();
+  expect(await rows.count()).toBe(count);
+  await expect(beside.getByRole("textbox", { name: "Your reply" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(photo).toBeFocused();
+  expect(await page.evaluate(() => scrollY)).toBe(top);
+});
+
+test("a quick pinch keeps a photo in the middle", async ({ browser }) => {
+  const context = await browser.newContext({
+    baseURL: test.info().project.use.baseURL,
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  await open(page, "/danoye");
+  await page
+    .getByRole("button", { name: /^Open photo/ })
+    .first()
+    .tap();
+  const shown = page.getByRole("dialog").locator("img[data-undo]").first();
+  const place = async () => {
+    const { x, width } = (await shown.boundingBox())!;
+    return { middle: x + width / 2, width };
+  };
+  await expect.poll(async () => (await place()).width).toBeCloseTo(390, 0);
+
+  const fingers = await context.newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", apart?: number) =>
+    fingers.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: apart ? [-1, 1].map((side) => ({ x: 195 + (side * apart) / 2, y: 422 })) : [],
+    });
+  await touch("touchStart", 90);
+  for (let apart = 100; apart <= 200; apart += 10) await touch("touchMove", apart);
+  await touch("touchEnd");
+  // A throw would have carried it off by now.
+  await page.waitForTimeout(600);
+  const { middle, width } = await place();
+  expect(width).toBeGreaterThan(700);
+  expect(Math.abs(middle - 195)).toBeLessThan(2);
+  await context.close();
+});
+
+test("your own reply stays on top, wherever the server puts it", async ({ page, context }) => {
+  const marta = await as(context, "martaruiz");
+  const id = await goOut(marta, unique("Say something"));
+  // Her own come before yours in this order.
+  const theirs = newId();
+  await send(marta.request, "POST", `/posts/${id}/replies`, { postId: id, id: theirs, text: "Hm" });
+  await send(marta.request, "PUT", `/posts/${theirs}/like`, { on: true });
+  await open(page, `/martaruiz/post/${id}`);
+  const replies = page.getByRole("region", { name: "Replies" }).locator("article[data-row]");
+  await expect(replies).toHaveCount(1);
+  const answered = page.waitForResponse(/\/replies\?/);
+  await page.getByRole("textbox", { name: "Your reply" }).fill("Mine");
+  await page.getByRole("button", { name: "Reply now" }).click();
+  await expect(replies.first()).toContainText("Mine");
+  await answered;
+  await expect(replies).toHaveCount(2);
+  await expect(replies.first()).toContainText("Mine");
+  await marta.close();
+});
+
+test("whoever started a conversation can hide a reply in it", async ({ page, context }) => {
+  const marta = await as(context, "martaruiz");
+  const id = await goOut(context, unique("What do you think"));
+  const reply = newId();
+  await send(marta.request, "POST", `/posts/${id}/replies`, { postId: id, id: reply, text: "Meh" });
+  await open(page, `/frangkli/post/${id}`);
+  await choose(page, reply, "More", "Hide reply");
+  await expect(page.getByText("You hid this reply")).toBeVisible();
+  await expect(rowOf(page, reply)).toHaveCount(0);
+
+  const theirs = await marta.newPage();
+  await open(theirs, `/frangkli/post/${id}`);
+  await expect(rowOf(theirs, reply)).toHaveCount(0);
+  await theirs.getByRole("button", { name: "1 hidden reply" }).click();
+  await expect(rowOf(theirs, reply)).toBeVisible();
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(rowOf(page, reply)).toBeVisible();
+  await marta.close();
+});
+
+test("words under a post that is deleted meanwhile can still be copied", async ({
+  page,
+  context,
+}) => {
+  const marta = await as(context, "martaruiz");
+  const id = await goOut(marta, unique("Not for long"));
+  await open(page, `/martaruiz/post/${id}`);
+  await page.getByRole("textbox", { name: "Your reply" }).fill("I was still writing");
+  await send(marta.request, "DELETE", `/posts/${id}`);
+  await expect(page.getByText("This post was deleted.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your reply" })).toContainText(
+    "I was still writing",
+  );
+  await expect(page.getByRole("button", { name: "Copy" })).toBeVisible();
+  await marta.close();
+});
+
+test("Back closes a menu and nothing else", async ({ page }) => {
+  await open(page, "/saved");
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await postsOf(page).nth(1).getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/saved$/);
+});
