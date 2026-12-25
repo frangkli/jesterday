@@ -11,13 +11,23 @@ function subscribe(listener: () => void) {
 
 const height = () =>
   Math.round((visualViewport?.height ?? innerHeight) * (visualViewport?.scale ?? 1));
-/** Zooming in moves the view too, but then things should stay where they are on the page. */
-const top = () => (visualViewport?.scale === 1 ? Math.round(visualViewport.offsetTop) : 0);
+/** More than the bar at the bottom of an iPhone takes, and less than any keyboard. */
+const KEYBOARD_PX = 50;
+const hasKeyboard = () => document.documentElement.clientHeight - height() > KEYBOARD_PX;
+/**
+ * How far iPhones moved the view to keep a field in sight. Zooming in moves it too, but then things
+ * should stay where they are on the page.
+ */
+const top = () =>
+  hasKeyboard() && visualViewport?.scale === 1 ? Math.round(visualViewport.offsetTop) : 0;
 
-/** The part of the screen above the keyboard. iPhones don't resize the page when it opens. */
+/** The part of the screen above the keyboard, as a style. iPhones don't resize the page for it. */
 export function useVisibleArea() {
+  const isCovered = useSyncExternalStore(subscribe, hasKeyboard, () => false);
   return {
     height: useSyncExternalStore(subscribe, height, () => 0),
     top: useSyncExternalStore(subscribe, top, () => 0),
+    // They also go on asking for room for the bar at the bottom, which is under the keyboard by then.
+    "--safe-bottom": isCovered ? "0px" : "env(safe-area-inset-bottom)",
   };
 }

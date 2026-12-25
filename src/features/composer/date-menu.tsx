@@ -163,7 +163,7 @@ export function DateMenu({
           />
           <Drawer.Viewport
             style={visible}
-            className="fixed inset-x-0 z-50 flex items-end justify-center p-2 pt-[max(8px,env(safe-area-inset-top))] pb-[max(8px,env(safe-area-inset-bottom))]"
+            className="fixed inset-x-0 z-50 flex items-end justify-center p-2 pt-[max(8px,env(safe-area-inset-top))] pb-[max(8px,var(--safe-bottom))]"
           >
             <Drawer.Popup
               initialFocus={initialFocus}

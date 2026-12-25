@@ -85,7 +85,7 @@ export function SharedDialog<Payload>({
               }
               className={cn(
                 isPhone
-                  ? "dialog sheet w-full rounded-t-[22px] bg-floating pb-[env(safe-area-inset-bottom)] shadow-dialog outline-none"
+                  ? "dialog sheet w-full rounded-t-[22px] bg-floating pb-(--safe-bottom) shadow-dialog outline-none"
                   : dialogClass,
                 "flex max-h-full flex-col tablet:w-full tablet:max-w-110",
                 className,

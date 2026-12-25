@@ -428,7 +428,7 @@ export function Composer({
           {note}
           {left}
         </div>
-        <div className="flex items-center gap-2 border-t border-line py-2 pr-4 pb-[max(8px,env(safe-area-inset-bottom))] pl-[5.5px]">
+        <div className="flex items-center gap-2 border-t border-line py-2 pr-4 pb-[max(8px,var(--safe-bottom))] pl-[5.5px]">
           {tools}
         </div>
         {dialogs}

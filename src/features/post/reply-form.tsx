@@ -231,7 +231,7 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
         ) : (
           <AutoHeight>{body}</AutoHeight>
         )}
-        <div className="flex items-center p-1.5 max-tablet:border-t max-tablet:border-line max-tablet:py-2 max-tablet:pr-4 max-tablet:pb-[max(8px,env(safe-area-inset-bottom))]">
+        <div className="flex items-center p-1.5 max-tablet:border-t max-tablet:border-line max-tablet:py-2 max-tablet:pr-4 max-tablet:pb-[max(8px,var(--safe-bottom))]">
           {tools}
         </div>
         <DropHint show={isOver} />
