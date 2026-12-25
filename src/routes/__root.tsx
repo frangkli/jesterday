@@ -16,6 +16,7 @@ import { LazyMotion, MotionConfig } from "motion/react";
 import { lazy, type ReactNode, Suspense, useEffect } from "react";
 
 import { LightboxProvider } from "#/features/feed/lightbox.tsx";
+import { replayClick } from "#/lib/early-clicks.ts";
 import { meQuery, useMe } from "#/lib/me.ts";
 import { followOtherTabs } from "#/lib/session.ts";
 import { SITE, shareTags } from "#/lib/share.ts";
@@ -98,6 +99,12 @@ function Document({ children }: { children: ReactNode }) {
 
 const Nothing = () => null;
 
+/** Stands beside what the page waits for, so it is there when all of that is. */
+function WhenOpenable() {
+  useEffect(replayClick, []);
+  return null;
+}
+
 function Root() {
   const clock = Route.useLoaderData();
   const isAlive = useHydrated();
@@ -124,6 +131,7 @@ function Root() {
                       <Overlays />
                       {person && <MemberOverlays />}
                       {features.signIn && (person || setup) && <KeepSession />}
+                      <WhenOpenable />
                     </Suspense>
                   </CatchBoundary>
                 )}

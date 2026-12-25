@@ -17,6 +17,17 @@ test("after signing out, Back shows nothing of the person who left", async ({ co
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fscheduled$/);
 });
 
+test("a menu that is pressed before it is there opens once it is", async ({ context, page }) => {
+  await signIn(context, "frangkli");
+  await page.route(/\/member-overlays-/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue();
+  });
+  await page.goto("/about");
+  await page.getByRole("button", { name: "Your account" }).click();
+  await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+});
+
 test("whatever the button counted comes first, also in For you", async ({ context, page }) => {
   await signIn(context, "frangkli");
   await open(page, "/");

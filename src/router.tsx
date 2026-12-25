@@ -1,6 +1,7 @@
 import { createRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 
+import { rememberClicks } from "./lib/early-clicks.ts";
 import { fetchPages } from "./lib/fetch-pages.ts";
 import { createQueryClient } from "./lib/query-client.ts";
 import { rememberPlace, returnToPlace } from "./lib/session.ts";
@@ -15,6 +16,7 @@ import { watchStart } from "./state/start.ts";
 export function getRouter() {
   const isBrowser = typeof window !== "undefined";
   if (isBrowser) {
+    rememberClicks();
     forgetLayers();
     returnToPlace();
   }
