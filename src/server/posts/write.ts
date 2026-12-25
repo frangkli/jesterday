@@ -158,6 +158,8 @@ export async function replyTo(
     await notify(tx, [
       { to: parent.authorId, kind: "reply", actorId: viewer, postId: id },
       ...mentioned
+        // Neither of them is told about being named, so they take nobody's place.
+        .filter((to) => to !== viewer && to !== parent.authorId)
         .slice(0, MOST_TOLD)
         .map((to): Notice => ({ to, kind: "mention", actorId: viewer, postId: id })),
     ]);
