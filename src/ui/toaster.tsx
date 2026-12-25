@@ -52,7 +52,9 @@ function Toasts() {
             {shown.type === "done" && <CheckIcon className="shrink-0 text-ink" />}
             <span className="truncate text-14 text-ink">{words}</span>
             {shown.actionProps && (
-              <Toast.Action
+              // Not a Toast.Action, which would show the next one's words while this one leaves.
+              <button
+                type="button"
                 {...shown.actionProps}
                 className="press hit ml-1.5 h-9 shrink-0 rounded-lg px-3 text-14 font-medium text-ink hover:bg-fill"
               />

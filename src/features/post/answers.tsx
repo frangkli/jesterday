@@ -12,6 +12,7 @@ import { type ReplySort, repliesQuery } from "#/lib/queries.ts";
 import type { Post } from "#/shared/contract.ts";
 import { Button } from "#/ui/button.tsx";
 import { Count } from "#/ui/count.tsx";
+import { Glide } from "#/ui/glide.tsx";
 import { ChevronDownIcon } from "#/ui/icons.tsx";
 import { Menu, MenuChoice } from "#/ui/menu.tsx";
 
@@ -88,39 +89,46 @@ function AnswersBar({ post, sort, onSort }: AnswersProps) {
   ] as const;
   const shown = lists.filter(({ count }) => count > 0);
   const canSort = counts.replies > 1;
-  if (!canSort && shown.length === 0) return null;
+  // It opens with the second reply, so the first one makes way for it.
+  const kind = canSort || shown.length > 0 ? "bar" : "nothing";
   return (
-    <div className="flex h-11 items-center text-14 text-ink-2 max-tablet:px-4">
-      {canSort && (
-        <Menu
-          alignOffset={-10}
-          trigger={
-            <button
-              type="button"
-              aria-label={`Order of the replies: ${SORTS.find(({ value }) => value === sort)?.label}`}
-              className="press hit -ml-2.5 flex h-8 items-center gap-0.5 rounded-lg pr-1.5 pl-2.5 font-medium select-none hover:bg-fill hover:text-ink data-popup-open:bg-fill data-popup-open:text-ink"
-            >
-              {SORTS.find(({ value }) => value === sort)?.label}
-              <ChevronDownIcon className="text-ink-3" />
-            </button>
-          }
-        >
-          <MenuChoice value={sort} onChange={onSort} options={SORTS} closeOnClick />
-        </Menu>
-      )}
-      <span className="ml-auto flex gap-4 text-13 text-ink-3">
-        {shown.map(({ to, count, one }) => (
-          <Link
-            key={to}
-            to={to}
-            params={params}
-            className="hit rounded-[3px] decoration-ink/30 underline-offset-2 hover:text-ink hover:underline"
-          >
-            <Count value={count} /> {count === 1 ? one : `${one}s`}
-          </Link>
-        ))}
-      </span>
-    </div>
+    <Glide value={{ kind }}>
+      {(now) =>
+        now.kind === "bar" && (
+          <div className="flex h-11 items-center text-14 text-ink-2 max-tablet:px-4">
+            {canSort && (
+              <Menu
+                alignOffset={-10}
+                trigger={
+                  <button
+                    type="button"
+                    aria-label={`Order of the replies: ${SORTS.find(({ value }) => value === sort)?.label}`}
+                    className="press hit -ml-2.5 flex h-8 items-center gap-0.5 rounded-lg pr-1.5 pl-2.5 font-medium select-none hover:bg-fill hover:text-ink data-popup-open:bg-fill data-popup-open:text-ink"
+                  >
+                    {SORTS.find(({ value }) => value === sort)?.label}
+                    <ChevronDownIcon className="text-ink-3" />
+                  </button>
+                }
+              >
+                <MenuChoice value={sort} onChange={onSort} options={SORTS} closeOnClick />
+              </Menu>
+            )}
+            <span className="ml-auto flex gap-4 text-13 text-ink-3">
+              {shown.map(({ to, count, one }) => (
+                <Link
+                  key={to}
+                  to={to}
+                  params={params}
+                  className="hit rounded-[3px] decoration-ink/30 underline-offset-2 hover:text-ink hover:underline"
+                >
+                  <Count value={count} /> {count === 1 ? one : `${one}s`}
+                </Link>
+              ))}
+            </span>
+          </div>
+        )
+      }
+    </Glide>
   );
 }
 

@@ -38,28 +38,28 @@ function useHasLeft(post: Post | Gone) {
 }
 
 /** A reply and what follows it, held together by a line between their photos. */
-export function Reply({ item: { post, below, more } }: { item: ReplyItem }) {
-  const hasMore = more > 0;
-  const kind = useHasLeft(post) ? "gone along" : "shown";
+export function Reply({ item }: { item: ReplyItem }) {
+  const { post, below, more } = item;
+  // What answers a hidden reply goes along with it.
+  const kind = useHasLeft(post) ? "nothing" : "answers";
   return (
     <>
-      <Place post={post} hasAnswers={kind === "shown" && (below.length > 0 || hasMore)} />
-      <Glide value={{ kind, below, more }}>
-        {(shown) =>
-          shown.kind === "shown" && (
-            <>
-              {shown.below.map((answer, index) => (
-                <Place
-                  key={answer.id}
-                  post={answer}
-                  hasAnswers={index < shown.below.length - 1 || hasMore}
-                />
-              ))}
-              {hasMore && <MoreAnswers chain={[post, ...shown.below]} count={shown.more} />}
-            </>
-          )
-        }
+      <Place post={post} hasAnswers={kind === "answers" && below.length + more > 0} />
+      <Glide value={{ kind, item }}>
+        {(shown) => shown.kind === "answers" && <Below {...shown.item} />}
       </Glide>
+    </>
+  );
+}
+
+function Below({ post, below, more }: ReplyItem) {
+  const hasMore = more > 0;
+  return (
+    <>
+      {below.map((answer, index) => (
+        <Place key={answer.id} post={answer} hasAnswers={index < below.length - 1 || hasMore} />
+      ))}
+      {hasMore && <MoreAnswers chain={[post, ...below]} count={more} />}
     </>
   );
 }

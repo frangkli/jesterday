@@ -1,6 +1,12 @@
-import { animate, AnimatePresence, useMotionValue, useReducedMotion } from "motion/react";
+import {
+  animate,
+  AnimatePresence,
+  useIsPresent,
+  useMotionValue,
+  useReducedMotion,
+} from "motion/react";
 import * as m from "motion/react-m";
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, type Ref, useLayoutEffect, useRef } from "react";
 
 import { cn } from "#/lib/cn.ts";
 import { settle } from "#/lib/motion.ts";
@@ -52,25 +58,26 @@ export function Rolling({ name, hold = "right", children }: RollingProps) {
       )}
     >
       <AnimatePresence initial={false}>
-        <m.span
-          key={name}
-          ref={shown}
-          className="w-max"
-          initial={{ y: "80%", opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{
-            y: "-80%",
-            opacity: 0,
-            transition: { y: settle, opacity: { duration: LEAVE_S } },
-          }}
-          transition={{ y: settle, opacity: { duration: 0.14, delay: 0.04 } }}
-        >
+        <Words key={name} ref={shown}>
           {children}
-        </m.span>
+        </Words>
       </AnimatePresence>
     </m.span>
   );
 }
+
+const Words = (props: { ref: Ref<HTMLSpanElement>; children: ReactNode }) => (
+  <m.span
+    // The old ones are only there to be seen.
+    inert={!useIsPresent()}
+    className="w-max"
+    initial={{ y: "80%", opacity: 0 }}
+    animate={{ y: 0, opacity: 1 }}
+    exit={{ y: "-80%", opacity: 0, transition: { y: settle, opacity: { duration: LEAVE_S } } }}
+    transition={{ y: settle, opacity: { duration: 0.14, delay: 0.04 } }}
+    {...props}
+  />
+);
 
 export const RollingText = ({ children: text }: { children: string }) => (
   <Rolling name={text}>
