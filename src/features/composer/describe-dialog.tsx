@@ -71,7 +71,7 @@ export const DescribeDialog = ({ handle, media, onDescribe }: DescribeDialogProp
   </SharedDialog>
 );
 
-const whole = "mx-auto max-h-[min(44dvh,420px)] max-w-full rounded-xl object-contain";
+const whole = "mx-auto max-h-[min(44cqh,420px)] max-w-full rounded-xl object-contain";
 
 function Preview({ one: { shown } }: { one: Attachment }) {
   // Nobody has written captions for something that isn't posted yet.

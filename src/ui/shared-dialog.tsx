@@ -1,5 +1,13 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { cn } from "#/lib/cn.ts";
 import { isTouch, useIsPhone } from "#/lib/use-media.ts";
@@ -52,6 +60,14 @@ export function SharedDialog<Payload>({
     isSure.current = true;
     handle.close();
   };
+  // When the keyboard comes up, what someone is about to type in stays above it.
+  const lastHeight = useRef(visible.height);
+  useLayoutEffect(() => {
+    if (isPhone && visible.height < lastHeight.current)
+      popup.current?.querySelector(":focus")?.scrollIntoView({ block: "center" });
+    lastHeight.current = visible.height;
+  }, [isPhone, visible.height]);
+
   // While it asks, the question is the layer that Back closes, and then this one is again.
   useLayer(isOpen && !isAsking, () => (isUnsaved ? setAsking(true) : close()));
 
@@ -74,7 +90,8 @@ export function SharedDialog<Payload>({
           <Dialog.Backdrop forceRender className={backdropClass} />
           <Dialog.Viewport
             style={isPhone ? visible : undefined}
-            className="fixed inset-x-0 z-30 flex items-end pt-[max(12px,env(safe-area-inset-top))] tablet:inset-0 tablet:items-center tablet:justify-center tablet:p-4"
+            // A size of its own, so what is in it can be measured by the room above the keyboard.
+            className="[container-type:size] fixed inset-x-0 z-30 flex items-end pt-[max(12px,env(safe-area-inset-top))] tablet:inset-0 tablet:items-center tablet:justify-center tablet:p-4"
           >
             <Dialog.Popup
               ref={popup}
