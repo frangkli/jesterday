@@ -176,13 +176,13 @@ export async function findTags(db: Database, viewer: Viewer, typed: string): Pro
   return rows;
 }
 
-/** The tags used by the most different people this week. */
+/** The tags used by the most different people this week. One post alone is not popular. */
 export async function listTrends(db: Database, viewer: Viewer): Promise<Trend[]> {
   const { rows } = await sql<Trend>`
     SELECT mode() WITHIN GROUP (ORDER BY shown_as) AS tag, count(*)::int AS posts
     FROM hashtags
     WHERE published_at > now() - interval '7 days' AND ${notBlocked(viewer, "hashtags.authorId")}
-    GROUP BY hashtags.tag
+    GROUP BY hashtags.tag HAVING count(*) > 1
     ORDER BY count(DISTINCT author_id) DESC, count(*) DESC, max(published_at) DESC, hashtags.tag
     LIMIT ${TRENDS}
   `.execute(db);

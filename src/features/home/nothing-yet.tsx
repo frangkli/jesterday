@@ -67,7 +67,7 @@ function Suggestions() {
   const { data: people = [] } = useQuery(suggestedQuery);
   if (people.length === 0) return null;
   return (
-    <div className="mt-7">
+    <div data-suggestions className="mt-7">
       <h3 className="mb-1 text-14 font-strong max-tablet:px-4">Who to follow</h3>
       {people.map((one) => (
         <PersonRow key={one.id} person={one} />

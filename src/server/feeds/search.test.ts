@@ -147,8 +147,11 @@ test("a block hides posts both ways, a mute does not", async () => {
   await addPosts(
     db,
     { id: "a1", by: "ann", text: "fox" },
+    { id: "a2", by: "ann" },
     { id: "b1", by: "bob", text: "fox" },
+    { id: "b2", by: "bob" },
     { id: "c1", by: "cat", text: "fox" },
+    { id: "c2", by: "cat" },
   );
   await db
     .insertInto("blocks")
@@ -160,11 +163,14 @@ test("a block hides posts both ways, a mute does not", async () => {
   await db.insertInto("mutes").values({ muterId: "me", mutedId: "cat" }).execute();
   await addTags(
     { tag: "a", postId: "a1", by: "ann" },
+    { tag: "a", postId: "a2", by: "ann" },
     { tag: "b", postId: "b1", by: "bob" },
+    { tag: "b", postId: "b2", by: "bob" },
     { tag: "c", postId: "c1", by: "cat" },
+    { tag: "c", postId: "c2", by: "cat" },
   );
   for (const sort of ["top", "latest"] as const) expect(await find("fox", sort)).toEqual(["c1"]);
-  expect(await listTrends(db, "me")).toEqual([{ tag: "c", posts: 1 }]);
+  expect(await listTrends(db, "me")).toEqual([{ tag: "c", posts: 2 }]);
   expect(await listTrends(db, null)).toHaveLength(3);
 });
 
@@ -213,6 +219,7 @@ test("trends are the tags that the most different people used this week", async 
     { tag: "past", postId: "1", by: "ann", ago: 24 * 8 },
     { tag: "past", postId: "2", by: "bob", ago: 24 * 8 },
     { tag: "past", postId: "3", by: "cat", ago: 24 * 8 },
+    { tag: "alone", postId: "1", by: "ann" },
   );
   expect(await listTrends(db, null)).toEqual([
     { tag: "fox", posts: 3 },

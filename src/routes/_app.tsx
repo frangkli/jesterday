@@ -27,14 +27,15 @@ function Frame() {
   if (!person && isHome) return <Outlet />;
   return (
     <>
-      <div className="page-grid min-h-dvh">
+      {/* First, like the navigation on a wide screen: nobody reaches the end of a feed. */}
+      <PhoneBar />
+      <div className="group/page page-grid min-h-dvh">
         <Nav />
         <main className="min-w-0 pb-24 max-tablet:pb-32">
           <Outlet />
         </main>
         <Aside />
       </div>
-      <PhoneBar />
     </>
   );
 }

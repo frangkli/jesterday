@@ -73,7 +73,8 @@ test("going back returns to the same place and the same post", async ({ page }) 
       return (await page.evaluate(() => scrollY)) === top;
     })
     .toBe(true);
-  const card = postsOf(page).filter({ visible: true }).nth(6);
+  // The first words of a repost are who reposted it, and lead there.
+  const card = postsOf(page).filter({ visible: true, hasNotText: "reposted" }).nth(6);
   const id = await card.getAttribute("data-post");
   const same = page.locator(`article[data-post="${id}"]`).first();
   await same.scrollIntoViewIfNeeded();

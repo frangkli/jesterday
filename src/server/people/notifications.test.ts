@@ -95,21 +95,16 @@ test("groups likes and reposts of one post and new followers, by day", async () 
   expect(await countUnread(world.db, "me")).toBe(8);
 });
 
-test("a day is one where the reader is", async () => {
+test("a day ends at midnight in UTC, for everybody", async () => {
   await setUp();
   await tell(
     { kind: "like", by: "ann", post: "m1", day: 2 },
     { kind: "like", by: "bob", post: "m1", day: 2 },
   );
-  // Around midnight in UTC, which is the afternoon in Los Angeles.
   await sql`UPDATE notifications SET created_at = date_trunc('day', created_at, 'UTC')
     + CASE actor_id WHEN 'ann' THEN -1 ELSE 1 END * interval '1 hour'`.execute(world.db);
-  const timeZone = "America/Los_Angeles";
   expect(await read()).toEqual(["like m1 bob", "like m1 ann"]);
   expect(await countUnread(world.db, "me")).toBe(2);
-  const { items } = await listNotifications(world.db, "me", "all", { timeZone });
-  expect(draw(items)).toEqual(["like m1 bob+ann"]);
-  expect(await countUnread(world.db, "me", timeZone)).toBe(1);
 });
 
 test("counts what came after the list that is open, and says from whom", async () => {
@@ -216,7 +211,7 @@ test("pages show each group once and whole, even on a very busy day", async () =
   const seen: Notification[] = [];
   let cursor: string | null | undefined;
   do {
-    const page = await listNotifications(db, "me", "all", { cursor: cursor ?? undefined });
+    const page = await listNotifications(db, "me", "all", cursor ?? undefined);
     seen.push(...page.items);
     cursor = page.next;
   } while (cursor);

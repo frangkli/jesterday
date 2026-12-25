@@ -1,3 +1,4 @@
+import { CSPProvider } from "@base-ui/react/csp-provider";
 import type { QueryClient } from "@tanstack/react-query";
 import {
   CatchBoundary,
@@ -9,6 +10,7 @@ import {
   ScriptOnce,
   Scripts,
   useHydrated,
+  useRouter,
 } from "@tanstack/react-router";
 import { LazyMotion, MotionConfig } from "motion/react";
 import { lazy, type ReactNode, Suspense, useEffect } from "react";
@@ -49,6 +51,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   },
   loader: () => readClock(),
   staleTime: Number.POSITIVE_INFINITY,
+  // What was on someone's pages must not come back from the browser's memory once they signed out.
+  headers: ({ match }) =>
+    match.context.me.person ? { "cache-control": "private, no-store" } : undefined,
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -97,34 +102,37 @@ const Nothing = () => null;
 function Root() {
   const clock = Route.useLoaderData();
   const isAlive = useHydrated();
+  const { nonce } = useRouter().options.ssr ?? {};
   const { person, setup, features } = useMe();
   useDeviceTheme();
   useLiveUpdates(useTellWentOut());
   useEffect(followOtherTabs, []);
   useEffect(keepClicksSteady, []);
   return (
-    <FirstClock value={clock}>
-      <MotionConfig reducedMotion="user">
-        <LazyMotion features={loadMotion} strict>
-          <ComposeProvider>
-            <LightboxProvider>
-              <div className="isolate">
-                <Outlet />
-              </div>
-              <TabTitle />
-              {isAlive && (
-                // The page can be read without them, so they never take it down.
-                <CatchBoundary getResetKey={() => "overlays"} errorComponent={Nothing}>
-                  <Suspense>
-                    <Overlays />
-                    {features.signIn && (person || setup) && <KeepSession />}
-                  </Suspense>
-                </CatchBoundary>
-              )}
-            </LightboxProvider>
-          </ComposeProvider>
-        </LazyMotion>
-      </MotionConfig>
-    </FirstClock>
+    <CSPProvider nonce={nonce}>
+      <FirstClock value={clock}>
+        <MotionConfig reducedMotion="user">
+          <LazyMotion features={loadMotion} strict>
+            <ComposeProvider>
+              <LightboxProvider>
+                <div className="isolate">
+                  <Outlet />
+                </div>
+                <TabTitle />
+                {isAlive && (
+                  // The page can be read without them, so they never take it down.
+                  <CatchBoundary getResetKey={() => "overlays"} errorComponent={Nothing}>
+                    <Suspense>
+                      <Overlays />
+                      {features.signIn && (person || setup) && <KeepSession />}
+                    </Suspense>
+                  </CatchBoundary>
+                )}
+              </LightboxProvider>
+            </ComposeProvider>
+          </LazyMotion>
+        </MotionConfig>
+      </FirstClock>
+    </CSPProvider>
   );
 }

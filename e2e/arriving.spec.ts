@@ -78,9 +78,10 @@ test("a page of a post that waits or is gone says nothing about it", async ({ pa
   expect([theirs.status(), nothing.status()]).toEqual([404, 404]);
   const html = await theirs.text();
   expect(html).not.toContain(words);
-  expect(html).toContain('<meta property="og:title" content="jesterday"/>');
+  expect(html).toContain('<meta property="og:title" content="jesterday"');
   // The same page as for an address that never existed, tags included.
-  const head = (text: string) => /<title>.*?<\/head>/s.exec(text)?.[0].replaceAll(/\d+/g, "");
+  const head = (text: string) =>
+    /<title>.*?<\/head>/s.exec(text)?.[0].replaceAll(/[-\da-f]{36}|\d+/g, "");
   expect(head(html)).toBe(head(await nothing.text()));
 });
 

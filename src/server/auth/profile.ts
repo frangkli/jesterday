@@ -23,11 +23,10 @@ import { accountOf } from "./viewer.ts";
 
 interface Asker {
   viewer: Viewer;
-  timeZone: string;
   headers: Headers;
 }
 
-export async function loadMe(db: Database, { viewer, timeZone, headers }: Asker): Promise<Me> {
+export async function loadMe(db: Database, { viewer, headers }: Asker): Promise<Me> {
   const features = {
     signIn: publicKey() !== null,
     clerkKey: publicKey(),
@@ -40,7 +39,7 @@ export async function loadMe(db: Database, { viewer, timeZone, headers }: Asker)
   }
   const [cards, unread, waiting] = await Promise.all([
     loadCards(db, viewer, [viewer]),
-    countUnread(db, viewer, timeZone),
+    countUnread(db, viewer),
     loadWaiting(db, viewer),
   ]);
   return { person: cards[0] ?? null, setup: null, unread, scheduled: waiting.count, features };

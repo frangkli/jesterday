@@ -4,17 +4,10 @@ import { done, signedIn } from "./base.ts";
 
 export const notifications = {
   list: signedIn.notifications.list.handler(({ context, input }) =>
-    listNotifications(db(), context.viewer, input.tab, {
-      cursor: input.cursor,
-      timeZone: context.timeZone,
-    }),
+    listNotifications(db(), context.viewer, input.tab, input.cursor),
   ),
   fresh: signedIn.notifications.fresh.handler(({ context, input }) =>
-    countNew(db(), context.viewer, {
-      tab: input.tab,
-      since: new Date(input.since),
-      timeZone: context.timeZone,
-    }),
+    countNew(db(), context.viewer, { tab: input.tab, since: new Date(input.since) }),
   ),
   seen: signedIn.notifications.seen.handler(async ({ context }) => {
     await markSeen(db(), context.viewer);
