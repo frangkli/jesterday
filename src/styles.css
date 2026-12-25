@@ -571,7 +571,7 @@
 
 /*
  * From a feed to a post and back only the opened post moves, and from the welcome page to signing in
- * only what someone wrote there. The rest of the page swaps at once.
+ * and back only what someone wrote there. The rest of the page swaps at once.
  */
 :root {
   view-transition-name: none;
