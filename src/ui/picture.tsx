@@ -1,5 +1,7 @@
 import { type ComponentProps, type ReactNode, useState } from "react";
 
+import { useBackOnline } from "#/lib/use-online.ts";
+
 interface PictureProps extends Omit<ComponentProps<"img">, "ref" | "onError"> {
   src: string;
   alt: string;
@@ -10,7 +12,7 @@ interface PictureProps extends Omit<ComponentProps<"img">, "ref" | "onError"> {
 
 export function Picture({ src, alt, instead = null, onFail, ...props }: PictureProps) {
   const [failed, setFailed] = useState<string>();
-  if (failed === src) return instead;
+  if (failed === src) return <Failed onBack={() => setFailed(undefined)}>{instead}</Failed>;
   const fail = () => {
     setFailed(src);
     onFail?.();
@@ -27,4 +29,9 @@ export function Picture({ src, alt, instead = null, onFail, ...props }: PictureP
       onError={fail}
     />
   );
+}
+
+function Failed({ onBack, children }: { onBack: () => void; children: ReactNode }) {
+  useBackOnline(onBack);
+  return children;
 }

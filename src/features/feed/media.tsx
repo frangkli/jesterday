@@ -4,6 +4,7 @@ import { type ReactNode, useRef, useState } from "react";
 
 import { cn } from "#/lib/cn.ts";
 import { scrollBehavior } from "#/lib/motion.ts";
+import { useBackOnline } from "#/lib/use-online.ts";
 import type { Media, Post } from "#/shared/contract.ts";
 import { Button } from "#/ui/button.tsx";
 import { ChevronLeftIcon, ChevronRightIcon } from "#/ui/icons.tsx";
@@ -236,18 +237,21 @@ function Photo({ photo, post }: { photo: Media; post: Post }) {
 }
 
 /** On the colour of the photo, which is all there is of it. */
-const FailedPhoto = ({ alt, onRetry }: { alt: string; onRetry: () => void }) => (
-  <button
-    type="button"
-    onClick={onRetry}
-    className="photo-edge absolute inset-0 flex flex-col items-center justify-center gap-0.5 rounded-[inherit] bg-black/60 px-3 text-center text-13 text-white focus-visible:-outline-offset-2"
-  >
-    <span>
-      This photo didn’t load<span className="sr-only">. Try again</span>
-    </span>
-    <span className="line-clamp-2 max-w-80 text-white/85">{alt}</span>
-  </button>
-);
+function FailedPhoto({ alt, onRetry }: { alt: string; onRetry: () => void }) {
+  useBackOnline(onRetry);
+  return (
+    <button
+      type="button"
+      onClick={onRetry}
+      className="photo-edge absolute inset-0 flex flex-col items-center justify-center gap-0.5 rounded-[inherit] bg-black/60 px-3 text-center text-13 text-white focus-visible:-outline-offset-2"
+    >
+      <span>
+        This photo didn’t load<span className="sr-only">. Try again</span>
+      </span>
+      <span className="line-clamp-2 max-w-80 text-white/85">{alt}</span>
+    </button>
+  );
+}
 
 /** Keeps its shape, except for a photo that would be a pole or a ribbon. They open whole. */
 function inFeed({ kind, width, height }: Media) {

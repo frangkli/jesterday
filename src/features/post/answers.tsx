@@ -1,6 +1,6 @@
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 
 import { More, Pages } from "#/features/feed/feed.tsx";
 import { Selective } from "#/features/feed/fold.tsx";
@@ -18,10 +18,8 @@ import { Glide } from "#/ui/glide.tsx";
 import { ChevronDownIcon } from "#/ui/icons.tsx";
 import { Menu, MenuChoice } from "#/ui/menu.tsx";
 
+import { ReplyBox } from "./reply-box-later.ts";
 import { HiddenReplies, Reply, type ReplyItem } from "./reply.tsx";
-
-// With everything it takes to write, which readers do without.
-const ReplyBox = lazy(() => import("./reply-box.tsx"));
 
 interface AnswersProps {
   post: Post;
