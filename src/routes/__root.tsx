@@ -16,8 +16,6 @@ import { LazyMotion, MotionConfig } from "motion/react";
 import { lazy, type ReactNode, Suspense, useEffect } from "react";
 
 import { LightboxProvider } from "#/features/feed/lightbox.tsx";
-import { useTellWentOut } from "#/features/notifications/went-out.ts";
-import { useLiveUpdates } from "#/lib/live.ts";
 import { meQuery, useMe } from "#/lib/me.ts";
 import { followOtherTabs } from "#/lib/session.ts";
 import { SITE, shareTags } from "#/lib/share.ts";
@@ -105,7 +103,6 @@ function Root() {
   const { nonce } = useRouter().options.ssr ?? {};
   const { person, setup, features } = useMe();
   useDeviceTheme();
-  useLiveUpdates(useTellWentOut());
   useEffect(followOtherTabs, []);
   useEffect(keepClicksSteady, []);
   return (

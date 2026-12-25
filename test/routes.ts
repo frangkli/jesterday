@@ -137,7 +137,7 @@ export function goodInputs({ person, post, poll, me, uploads }: About): Record<s
     "people.find": { q: handle },
     "people.report": { id, reason: "spam" },
     "search.posts": { q: "hello", sort: "top", cursor },
-    "search.people": { q: handle, cursor: "0" },
+    "search.people": { q: handle, match: "exact", cursor: "0" },
     "search.trends": undefined,
     "search.tags": { q: "bread" },
     "notifications.list": { tab: "all", cursor },

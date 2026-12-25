@@ -2,13 +2,36 @@ import { EventPublisher } from "@orpc/server";
 
 import type { LiveEvent } from "#/shared/contract.ts";
 
-import { type BusMessage, subscribe } from "./bus.ts";
+import { type BusEvent, type BusMessage, subscribe } from "./bus.ts";
 import type { Viewer } from "./people/read.ts";
+
+type CountsEvent = Extract<BusEvent, { kind: "counts" }>;
+type Message =
+  | Exclude<BusMessage, CountsEvent>
+  | { kind: "counts"; posts: Omit<CountsEvent, "kind">[] };
 
 // One batch of due posts arrives all at once. Beyond this many a page would silently miss some, and
 // the default is 100. They are shared between pages, so waiting ones cost next to nothing.
-const publisher = new EventPublisher<{ message: BusMessage }>({ maxBufferedEvents: 10_000 });
-subscribe((message) => publisher.publish("message", message));
+const publisher = new EventPublisher<{ message: Message }>({ maxBufferedEvents: 10_000 });
+
+/** Every like goes to every open page. Together, once in this time, that costs a fraction. */
+const COUNTS_MS = 1_000;
+let changed = new Map<string, CountsEvent["counts"]>();
+
+function sendCounts() {
+  const posts = Array.from(changed, ([id, counts]) => ({ id, counts }));
+  changed = new Map();
+  publisher.publish("message", { kind: "counts", posts });
+}
+
+subscribe((message) => {
+  if (message.kind !== "counts") {
+    publisher.publish("message", message);
+    return;
+  }
+  if (changed.size === 0) setTimeout(sendCounts, COUNTS_MS).unref();
+  changed.set(message.id, { ...changed.get(message.id), ...message.counts });
+});
 
 let stopping = new AbortController();
 
@@ -23,7 +46,10 @@ export async function* liveEvents(
   try {
     for await (const message of messages) {
       if (!("to" in message)) yield message;
-      else if (message.to === viewer) yield { kind: message.kind };
+      else if (message.to === viewer) {
+        const { to: _, ...event } = message;
+        yield event;
+      }
     }
   } catch (error) {
     if (!stop.aborted) throw error;

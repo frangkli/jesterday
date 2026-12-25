@@ -230,7 +230,10 @@ describe("a repost", () => {
     const { id } = await repost(ann);
     await world.heard();
     await world.as(ann).posts.unrepost({ postId: post });
-    expect(await world.heard()).toEqual([{ kind: "scheduled", to: ann }]);
+    expect(await world.heard()).toEqual([
+      { kind: "scheduled", to: ann },
+      { kind: "mine", to: ann, id: post, mine: { repost: null } },
+    ]);
     expect(await mine()).toBeNull();
     await world.publish();
     expect(await rowOf(id)).toMatchObject({

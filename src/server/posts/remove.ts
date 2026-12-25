@@ -143,7 +143,12 @@ async function takeBack(tx: Database, viewer: string, postId: string) {
     .returning(["id", "dueAt", "publishedAt"])
     .executeTakeFirst();
   if (!repost) return;
-  if (repost.publishedAt === null) return announce(tx, { kind: "scheduled", to: viewer });
+  if (repost.publishedAt === null)
+    return announce(
+      tx,
+      { kind: "scheduled", to: viewer },
+      { kind: "mine", to: viewer, id: postId, mine: { repost: null } },
+    );
   await addCounts(tx, [{ id: postId, reposts: -1 }]);
   // The other person was told once and is not told again. The writer is, when a new repost goes out.
   await tx

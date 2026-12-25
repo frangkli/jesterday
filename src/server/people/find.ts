@@ -39,8 +39,8 @@ export async function suggestPeople(db: Database, viewer: Viewer): Promise<Perso
 interface Wanted {
   limit: number;
   offset?: number;
-  /** Also those written a little differently. */
-  loose?: boolean;
+  /** `close` also finds those written a little differently. */
+  match?: "close" | "exact" | undefined;
 }
 
 /**
@@ -51,7 +51,7 @@ async function matchPeople(
   db: Database,
   viewer: Viewer,
   typed: string,
-  { limit, offset = 0, loose = true }: Wanted,
+  { limit, offset = 0, match = "close" }: Wanted,
 ) {
   const text = oneLine(typed).replace(/^@/, "").toLowerCase();
   if (!text) return [];
@@ -61,7 +61,7 @@ async function matchPeople(
   const isAlike = sql<boolean>`(lower(handle) % ${text} OR plain(${text}) <% plain(name))`;
   const { rows } = await sql<{ id: string }>`
     SELECT id FROM users
-    WHERE ${loose ? sql`(${starts} OR ${isAlike})` : starts}
+    WHERE ${match === "close" ? sql`(${starts} OR ${isAlike})` : starts}
       AND ${notBlocked(viewer, "users.id")}
     ORDER BY ${starts} DESC, lower(handle) = ${text} DESC,
       EXISTS (SELECT FROM follows WHERE follower_id = ${viewer} AND followed_id = users.id) DESC,
@@ -96,14 +96,10 @@ export async function findPeople(db: Database, viewer: string, typed: string): P
 export async function searchPeople(
   db: Database,
   viewer: Viewer,
-  { q, loose, cursor }: { q: string; loose?: boolean; cursor?: string | undefined },
+  { q, match, cursor }: { q: string; match?: Wanted["match"]; cursor?: string | undefined },
 ) {
   const offset = /^\d{1,6}$/.test(cursor ?? "") ? Number(cursor) : 0;
-  const ids = await matchPeople(db, viewer, q, {
-    limit: PAGE + 1,
-    offset,
-    ...(loose === undefined ? {} : { loose }),
-  });
+  const ids = await matchPeople(db, viewer, q, { limit: PAGE + 1, offset, match });
   return {
     items: await loadCards(db, viewer, ids.slice(0, PAGE)),
     next: ids.length > PAGE ? String(offset + PAGE) : null,

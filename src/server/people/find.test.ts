@@ -32,8 +32,10 @@ test("finds a word that starts like that, then what is spelled a little differen
   expect(ids(await findPeople(db, "me", "MARSH"))[0]).toBe("zed");
   expect(ids(await findPeople(db, "me", "mark_"))[0]).toBe("mark_x");
   expect(ids(await findPeople(db, "me", "martha"))).toContain("marta");
-  expect(ids((await searchPeople(db, "me", { q: "martha", loose: false })).items)).toEqual([]);
-  expect(ids((await searchPeople(db, "me", { q: "ÀNNE", loose: false })).items)).toEqual(["anne"]);
+  expect(ids((await searchPeople(db, "me", { q: "martha", match: "exact" })).items)).toEqual([]);
+  expect(ids((await searchPeople(db, "me", { q: "ÀNNE", match: "exact" })).items)).toEqual([
+    "anne",
+  ]);
   expect(ids(await findPeople(db, "me", "%"))).toEqual([]);
   expect(ids(await findPeople(db, "me", ""))).toEqual(["marta"]);
   for (const odd of ["\0", "\\", "_", "'", "@", "@@", "🤡", "a\0"])

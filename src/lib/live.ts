@@ -5,9 +5,10 @@ import { watchLive } from "#/shared/client.ts";
 import type { LiveEvent } from "#/shared/contract.ts";
 
 import { api, orpc } from "./api.ts";
-import { changePost, markDeleted, markRepostDeleted } from "./cache.ts";
-import { refreshMe } from "./me.ts";
-import { postQuery, scheduledQuery } from "./queries.ts";
+import { changeName, changePost, markDeleted, markRepostDeleted } from "./cache.ts";
+import { readMe, refreshMe } from "./me.ts";
+import { refreshOwn } from "./posts.ts";
+import { postQuery, profileQuery } from "./queries.ts";
 
 /** A tab in the background lets go of its connection after this long. */
 const PATIENCE_MS = 60_000;
@@ -56,8 +57,18 @@ const markRepostLive = (client: QueryClient, id: string, repostOf: string) =>
       : post;
   });
 
+/** You have another name, handle or photo, perhaps from another tab. */
+async function takeInProfile(client: QueryClient) {
+  await refreshMe(client);
+  const me = readMe(client)?.person;
+  if (!me) return;
+  changeName(client, me);
+  void client.invalidateQueries({ queryKey: profileQuery(me.handle).queryKey });
+}
+
 function takeIn(client: QueryClient, event: LiveEvent, askFresh: () => void) {
   const { kind, id, repostOf, authorId, dueAt } = event;
+  const me = readMe(client)?.person;
   switch (kind) {
     case "resync":
       catchUp(client);
@@ -65,21 +76,26 @@ function takeIn(client: QueryClient, event: LiveEvent, askFresh: () => void) {
     case "published":
       askFresh();
       if (!id) break;
+      if (me && authorId === me.id)
+        void client.invalidateQueries({
+          queryKey: orpc.people.feed.key({ input: { handle: me.handle } }),
+        });
       if (repostOf) markRepostLive(client, id, repostOf);
       // Its author may have it open, and from now on people can answer.
       else void client.invalidateQueries({ queryKey: postQuery(id).queryKey });
       break;
     case "deleted":
       if (!id) break;
+      if (me && authorId === me.id) void refreshOwn(client);
       if (repostOf && authorId && dueAt)
         markRepostDeleted(client, { id, repostOf, authorId, dueAt });
       else markDeleted(client, id);
       break;
     case "counts":
-      if (id)
-        changePost(client, id, (post) => ({
-          ...post,
-          counts: { ...post.counts, ...event.counts },
+      for (const post of event.posts ?? [])
+        changePost(client, post.id, (cached) => ({
+          ...cached,
+          counts: { ...cached.counts, ...post.counts },
         }));
       break;
     case "reply":
@@ -97,16 +113,33 @@ function takeIn(client: QueryClient, event: LiveEvent, askFresh: () => void) {
       });
       break;
     case "scheduled":
-      void refreshMe(client);
-      void client.invalidateQueries({ queryKey: scheduledQuery.queryKey });
+      void refreshOwn(client);
+      break;
+    case "mine":
+      if (id)
+        changePost(client, id, (post) => ({ ...post, mine: { ...post.mine, ...event.mine } }));
+      break;
+    case "profile":
+      void takeInProfile(client);
       break;
   }
 }
 
-/** Keeps everything on the page current. Mount once, for someone who is signed in. */
-export function useLiveUpdates(onPublished?: (event: LiveEvent) => void) {
+const listeners = new Set<(event: LiveEvent) => void>();
+
+/** Hears what the server says, once the cache has taken it in. */
+export function useLiveEvent(listener: (event: LiveEvent) => void) {
+  const hear = useEffectEvent(listener);
+  useEffect(() => {
+    const one = (event: LiveEvent) => hear(event);
+    listeners.add(one);
+    return () => void listeners.delete(one);
+  }, []);
+}
+
+/** Keeps everything on the page current. Mount once. */
+export function useLiveUpdates() {
   const client = useQueryClient();
-  const tell = useEffectEvent((event: LiveEvent) => onPublished?.(event));
   useEffect(() => {
     const fresh = throttle(
       () => void client.invalidateQueries({ queryKey: orpc.feeds.fresh.key() }),
@@ -123,7 +156,7 @@ export function useLiveUpdates(onPublished?: (event: LiveEvent) => void) {
           // The page was written a moment ago, so its first connection has nothing to catch up on.
           if (event.kind === "resync" && performance.now() < NEW_PAGE_MS) return;
           takeIn(client, event, fresh.start);
-          if (event.kind === "published") tell(event);
+          for (const listener of listeners) listener(event);
         },
         connection.signal,
       );

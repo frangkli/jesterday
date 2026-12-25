@@ -109,7 +109,12 @@ export async function scheduleRepost(
       .insertInto("posts")
       .values({ id, authorId: viewer, kind: "repost", repostOfId: postId, dueAt: due })
       .execute();
-    await announce(tx, { kind: "scheduled", to: viewer });
+    const repost = { id, dueAt: due.toISOString(), live: false };
+    await announce(
+      tx,
+      { kind: "scheduled", to: viewer },
+      { kind: "mine", to: viewer, id: postId, mine: { repost } },
+    );
     return id;
   });
   return loadScheduledItem(db, viewer, saved);

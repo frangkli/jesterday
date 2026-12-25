@@ -286,10 +286,10 @@ test(
 
     // A like comes last, so once it arrives everything before it would have.
     await world.as(ann).posts.like({ id: second, on: true });
-    const last = { kind: "counts", id: second, counts: expect.anything() };
+    const last = { kind: "counts", posts: [{ id: second, counts: expect.anything() }] };
     for (const { name, heard } of watching) {
-      await expect.poll(() => heard.length).toBeGreaterThan(name === "bob" ? 3 : 2);
-      expect(heard.slice(2)).toEqual(name === "bob" ? [last, { kind: "inbox" }] : [last]);
+      await expect.poll(() => heard.at(-1), { timeout: 5_000 }).toEqual(last);
+      expect(heard.slice(2)).toEqual(name === "bob" ? [{ kind: "inbox" }, last] : [last]);
     }
 
     for (const { heard } of watching) heard.length = 0;

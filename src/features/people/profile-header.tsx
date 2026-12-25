@@ -25,6 +25,7 @@ import { EditProfileButton } from "./edit-profile-button.tsx";
 import { FollowButton } from "./follow-button.tsx";
 import { FollowsYou } from "./follows-you.tsx";
 import { KnownFollowers } from "./known-followers.tsx";
+import { NewOnProfile } from "./new-on-profile.tsx";
 import { PersonMenuButton } from "./person-menu.tsx";
 import { ProfilePhoto } from "./profile-photo.tsx";
 
@@ -105,7 +106,7 @@ export function ProfileHeader({ handle }: { handle: string }) {
         </div>
         {!isApart(profile) && <About profile={profile} />}
       </div>
-      {!isApart(profile) && <ProfileTabs handle={handle} isMine={isMine} />}
+      {!isApart(profile) && <ProfileTabs profile={profile} isMine={isMine} />}
     </>
   );
 }
@@ -260,7 +261,8 @@ function Muted({ profile }: { profile: Profile }) {
 }
 
 /** Stays below the bar, and covers its line, so the two are one. */
-function ProfileTabs({ handle, isMine }: { handle: string; isMine: boolean }) {
+function ProfileTabs({ profile, isMine }: { profile: Profile; isMine: boolean }) {
+  const { handle } = profile;
   const { pathname } = useLocation();
   const tab = TABS.find(({ to }) => pathname === to.replace("$handle", handle)) ?? TABS[0];
   return (
@@ -287,6 +289,8 @@ function ProfileTabs({ handle, isMine }: { handle: string; isMine: boolean }) {
         )}
         className="[scrollbar-width:none] overflow-x-auto overflow-y-hidden border-b border-line max-[359px]:gap-4!"
       />
+      {/* Your own posts come in by themselves. */}
+      {tab.value === "posts" && !isMine && <NewOnProfile profile={profile} />}
     </div>
   );
 }

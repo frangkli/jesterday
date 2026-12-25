@@ -103,7 +103,7 @@ export const searchPeopleQuery = (q: string) =>
 export const calledQuery = (name: string) =>
   orpc.search.people.infiniteOptions({
     ...pages,
-    input: (cursor: string | undefined) => ({ q: name, loose: false, cursor }),
+    input: (cursor: string | undefined) => ({ q: name, match: "exact" as const, cursor }),
   });
 
 /**

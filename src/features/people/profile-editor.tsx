@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useLocation, useNavigate } from "@tanstack/react-router";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { type FormEvent, useEffect, useState } from "react";
@@ -79,7 +78,7 @@ function Editor({ handle, onDone }: { handle: string; onDone: () => void }) {
   const [banner, setBanner] = useState<PhotoChange>();
   const [cropping, setCropping] = useState<Cropping | null>(null);
   const change = (next: Partial<typeof fields>) => setFields((now) => ({ ...now, ...next }));
-  const save = useSaveProfile(before, onDone);
+  const save = useSaveProfile(onDone);
   useLetGo(avatar?.url);
   useLetGo(banner?.url);
   useLetGo(cropping?.url);
@@ -229,22 +228,17 @@ interface Changes {
 }
 
 /** Sends the pictures, then the words, and writes the answer into everything that shows you. */
-function useSaveProfile(before: Profile, onDone: () => void) {
+function useSaveProfile(onDone: () => void) {
   const client = useQueryClient();
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
   return useMutation({
     mutationFn: async ({ fields, avatar, banner }: Changes) => {
       const [avatarId, bannerId] = await Promise.all([send(avatar), send(banner)]);
       return api.me.update({ ...fields, avatarId, bannerId });
     },
-    onSuccess: async (profile) => {
-      changeName(client, profile);
+    onSuccess: (profile) => {
       client.setQueryData(profileQuery(profile.handle).queryKey, profile);
+      changeName(client, profile);
       onDone();
-      const [, first, ...rest] = pathname.split("/");
-      if (first === before.handle && profile.handle !== before.handle)
-        await navigate({ href: `/${[profile.handle, ...rest].join("/")}`, replace: true });
     },
   });
 }

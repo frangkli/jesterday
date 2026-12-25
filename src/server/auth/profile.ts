@@ -6,6 +6,7 @@ import type { Me, Profile } from "#/shared/contract.ts";
 import { newId } from "#/shared/id.ts";
 import { type HandleProblem, handleProblem, LIMITS } from "#/shared/limits.ts";
 
+import { announce } from "../bus.ts";
 import { type Database, transact } from "../db.ts";
 import { env } from "../env.ts";
 import { invalid } from "../errors.ts";
@@ -175,6 +176,7 @@ export async function updateProfile(
       };
       if (Object.keys(changes).length === 0) return;
       await tx.updateTable("users").set(changes).where("id", "=", viewer).execute();
+      await announce(tx, { kind: "profile", to: viewer });
       if (avatarId !== undefined) unused.push(before.avatar);
       if (bannerId !== undefined) unused.push(before.banner);
     });

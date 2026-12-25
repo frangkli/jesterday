@@ -1,15 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 
+import { useLiveEvent } from "#/lib/live.ts";
 import { readMe } from "#/lib/me.ts";
-import type { LiveEvent } from "#/shared/contract.ts";
 import { toast } from "#/ui/toast.ts";
 
 /** Tells someone who has the page open that something of theirs just went out, wherever they are. */
 export function useTellWentOut() {
   const client = useQueryClient();
   const router = useRouter();
-  return ({ id, authorId, repostOf }: LiveEvent) => {
+  useLiveEvent(({ kind, id, authorId, repostOf }) => {
+    if (kind !== "published") return;
     const me = readMe(client)?.person;
     // The notifications show it as it happens.
     if (!me || authorId !== me.id || router.latestLocation.pathname === "/notifications") return;
@@ -24,5 +25,5 @@ export function useTellWentOut() {
           params: { handle: me.handle, postId },
         }),
     });
-  };
+  });
 }

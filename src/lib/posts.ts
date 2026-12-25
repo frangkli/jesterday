@@ -32,7 +32,7 @@ import {
 import { usePendingChanges, useSend } from "./changes.ts";
 import { readMe, refreshMe } from "./me.ts";
 import { useIsClosing } from "./people.ts";
-import { savedQuery, scheduledQuery, selectiveKeys } from "./queries.ts";
+import { profileQuery, savedQuery, scheduledQuery, selectiveKeys } from "./queries.ts";
 
 type Mine = PlainPost["mine"];
 type Change =
@@ -177,8 +177,15 @@ export function useVote() {
     );
 }
 
-export const refreshScheduled = (client: QueryClient) =>
-  Promise.all([refreshMe(client), client.invalidateQueries({ queryKey: scheduledQuery.queryKey })]);
+/** After something of yours was scheduled, went out or was deleted: what waits, and every number of it. */
+export function refreshOwn(client: QueryClient) {
+  const handle = readMe(client)?.person?.handle;
+  return Promise.all([
+    refreshMe(client),
+    client.invalidateQueries({ queryKey: scheduledQuery.queryKey }),
+    handle && client.invalidateQueries({ queryKey: profileQuery(handle).queryKey }),
+  ]);
+}
 
 /** Schedules a repost. `onDone` runs once it is certain, for the words that say so. */
 export function useRepost() {
@@ -198,7 +205,7 @@ export function useRepost() {
               ...cached,
               mine: { ...cached.mine, repost: { ...repost, id: item.id, dueAt: item.dueAt } },
             }));
-            void refreshScheduled(client);
+            void refreshOwn(client);
             onDone?.();
           },
           meta: { failed: "The repost didn’t get scheduled." },
@@ -229,7 +236,7 @@ export function useUnrepost() {
                 authorId: author.id,
                 dueAt: repost.dueAt,
               });
-            void refreshScheduled(client);
+            void refreshOwn(client);
             onDone?.();
           },
           meta: { failed: "The repost is still there." },
@@ -250,7 +257,7 @@ export function useDeletePost() {
           mutationFn: () => api.posts.remove({ id: post.id }),
           onSuccess: () => {
             markDeleted(client, post.id);
-            if (post.publishedAt === null) void refreshScheduled(client);
+            void refreshOwn(client);
             onDone?.();
           },
           meta: { failed: "The post is still there." },

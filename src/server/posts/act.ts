@@ -3,6 +3,7 @@ import { sql } from "kysely";
 
 import type { Counts, Poll, Post, ReplyPolicy } from "#/shared/contract.ts";
 
+import { announce } from "../bus.ts";
 import { type Database, transact } from "../db.ts";
 import { forbidden, invalid, notFound } from "../errors.ts";
 import { notify } from "../notify.ts";
@@ -30,6 +31,7 @@ export async function setLike(
     if (!(await setRow(tx, "likes", viewer, id, on))) return countsOf(post);
     const [counts] = await addCounts(tx, [{ id, likes: on ? 1 : -1 }]);
     if (on) await notify(tx, [{ to: post.authorId, kind: "like", actorId: viewer, postId: id }]);
+    await announce(tx, { kind: "mine", to: viewer, id, mine: { liked: on } });
     return countsOf(counts!);
   });
 }
@@ -45,6 +47,7 @@ export async function setSaved(
     if (!(await setRow(tx, "saves", viewer, id, on))) return countsOf(post);
     const saves = post.saves + (on ? 1 : -1);
     await tx.updateTable("posts").set({ saves }).where("id", "=", id).execute();
+    await announce(tx, { kind: "mine", to: viewer, id, mine: { saved: on } });
     return countsOf({ ...post, saves });
   });
 }

@@ -40,6 +40,19 @@ export const BusEvent = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("inbox"), to: z.string() }),
   /** Someone's own list of waiting posts changed, perhaps in another tab. */
   z.object({ kind: z.literal("scheduled"), to: z.string() }),
+  /** What someone did to a post, for their other tabs and devices. */
+  z.object({
+    kind: z.literal("mine"),
+    to: z.string(),
+    id: z.string(),
+    mine: z.object({
+      liked: z.boolean().optional(),
+      saved: z.boolean().optional(),
+      repost: z.object({ id: z.string(), dueAt: z.string(), live: z.boolean() }).nullish(),
+    }),
+  }),
+  /** Someone has another name, handle or photo. Also for their other tabs. */
+  z.object({ kind: z.literal("profile"), to: z.string() }),
 ]);
 export type BusEvent = z.infer<typeof BusEvent>;
 
