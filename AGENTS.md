@@ -40,11 +40,12 @@ A social site like X with one twist: posts, quotes and reposts go out later, nev
 - Lists of posts are a `Feed`, lists of people a `PeopleList`, anything else long uses `Rows`. They draw only what is near the screen.
 - A dialog is a `SharedDialog` with a handle from `createDialog`. When closing would lose something, what is in it says so with `useUnsaved`. For a yes or no there is `ask`.
 - What comes and goes while someone writes is an `Unfold`, and a box that follows the height of what is in it an `AutoHeight`. They go together.
-- When rows of a list change places, wrap the list in `Gliding`. Buttons that switch something on and off are a `StateButton`.
+- When rows of a list change places, wrap the list in `Gliding`. `Rows` does so itself. Buttons that switch something on and off are a `StateButton`.
 - What someone puts away leaves a line with Undo in its place in lists that are `Selective`, through `foldPost`. Elsewhere a toast says it.
 - Videos and GIFs play through `src/features/feed/autoplay.ts`, which knows what is on screen, who asked for less movement and who saves data.
 - Everything that opens over a page calls `useLayer`, so the browser's Back button closes it. What is not in the first HTML goes into `src/shell/overlays.tsx`.
 - Dates people read go through `src/lib/dates.ts` with `useClock()`, or `Age` and `Day` from `src/ui/time.tsx`. Never `toLocaleString`: the server is in another time zone.
 - Something that several server processes must know goes through `announce` in `src/server/bus.ts`, inside the transaction.
-- Colours, sizes and timings come from `src/styles.css` and `src/lib/motion.ts`.
+- Colours, sizes and timings come from `src/styles.css` and `src/lib/motion.ts`. What changes colour under a mouse has `press` or `hover-fade`. Sizes for fingers go by `touch:`, the layout of a phone by `max-tablet:`.
+- A photo that can fail to load is a `Picture`. Words of a post that can't be pressed are `PartWords`.
 - Comments say why, in plain words. No comment if the code already says it.
