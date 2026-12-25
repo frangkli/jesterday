@@ -2,6 +2,7 @@ import { AnimatePresence, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import {
   type ClipboardEvent,
+  Fragment,
   type KeyboardEvent,
   type MouseEvent,
   useEffect,
@@ -265,61 +266,63 @@ export function Composer({
       )}
     >
       {place !== "screen" && me && <Avatar person={me} size={24} className="absolute! left-4" />}
-      <div className={cn(!expanded && "pr-46")}>
-        {/* Another draft is another set of parts. They only move within one. */}
-        <AnimatePresence key={draft.id} initial={false}>
-          {parts.map((one, index) => (
-            <Unfold
-              key={one.key}
-              onUpdate={() => keepInSight(fieldOf(one.key))}
-              className="relative"
-            >
-              {parts.length > 1 && (
-                <Rail index={index} count={parts.length} isUnderPhoto={place !== "screen"} />
-              )}
-              <div className={cn(index > 0 && "pt-4")}>
-                <ComposerPart
-                  part={one}
-                  index={index}
-                  count={parts.length}
-                  placeholder={placeholderOf(index)}
-                  room={room}
-                  autoFocus={focusKey === one.key}
-                  readOnly={isWaiting}
-                  onChange={(changes) => updatePart(one.key, changes)}
-                  onFocus={() => {
-                    setActive(true);
-                    setActiveKey(one.key);
-                  }}
-                  onRemove={() => removePart(one.key)}
-                  onDescribe={(key) => describer.openWithPayload({ key })}
-                />
+      {/* With another draft everything is another. Things only move within one. */}
+      <Fragment key={draft.id}>
+        <div className={cn(!expanded && "pr-46")}>
+          <AnimatePresence initial={false}>
+            {parts.map((one, index) => (
+              <Unfold
+                key={one.key}
+                onUpdate={() => keepInSight(fieldOf(one.key))}
+                className="relative"
+              >
+                {parts.length > 1 && (
+                  <Rail index={index} count={parts.length} isUnderPhoto={place !== "screen"} />
+                )}
+                <div className={cn(index > 0 && "pt-4")}>
+                  <ComposerPart
+                    part={one}
+                    index={index}
+                    count={parts.length}
+                    placeholder={placeholderOf(index)}
+                    room={room}
+                    autoFocus={focusKey === one.key}
+                    readOnly={isWaiting}
+                    onChange={(changes) => updatePart(one.key, changes)}
+                    onFocus={() => {
+                      setActive(true);
+                      setActiveKey(one.key);
+                    }}
+                    onRemove={() => removePart(one.key)}
+                    onDescribe={(key) => describer.openWithPayload({ key })}
+                  />
+                </div>
+              </Unfold>
+            ))}
+          </AnimatePresence>
+        </div>
+        <AnimatePresence initial={false}>
+          {quote && (
+            <AttachedCard label="Remove the quote" onRemove={removeQuote}>
+              <div inert>
+                <Quote quote={quote} />
               </div>
-            </Unfold>
-          ))}
+            </AttachedCard>
+          )}
         </AnimatePresence>
-      </div>
-      <AnimatePresence initial={false}>
-        {quote && (
-          <AttachedCard label="Remove the quote" onRemove={removeQuote}>
-            <div inert>
-              <Quote quote={quote} />
-            </div>
-          </AttachedCard>
-        )}
-      </AnimatePresence>
-      <AnimatePresence initial={false}>
-        {hasMedia && (
-          <Unfold>
-            <TagsAndWarning
-              tagged={tagged}
-              onTag={() => tagger.openWithPayload(true)}
-              sensitive={sensitive}
-              onSensitive={() => updateDraft({ sensitive: !sensitive })}
-            />
-          </Unfold>
-        )}
-      </AnimatePresence>
+        <AnimatePresence initial={false}>
+          {hasMedia && (
+            <Unfold>
+              <TagsAndWarning
+                tagged={tagged}
+                onTag={() => tagger.openWithPayload(true)}
+                sensitive={sensitive}
+                onSensitive={() => updateDraft({ sensitive: !sensitive })}
+              />
+            </Unfold>
+          )}
+        </AnimatePresence>
+      </Fragment>
       {place !== "screen" && (
         <AnimatePresence initial={false}>
           {expanded && (
