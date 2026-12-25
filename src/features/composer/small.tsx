@@ -5,13 +5,17 @@ import type { Person } from "#/shared/contract.ts";
 import { Count } from "#/ui/count.tsx";
 import { CheckIcon, SmallPersonIcon } from "#/ui/icons.tsx";
 
-/** How many letters are left, or how many there are too many. */
-export const Remaining = ({ value }: { value: number }) => (
-  <span className={cn("shrink-0 text-13", value < 0 ? "text-liked" : "text-ink-3")}>
-    <Count value={Math.abs(value)} />
-    {value < 0 && " over"}
-  </span>
-);
+/** The number of letters left shows from here on. */
+export const NEARLY_FULL = 40;
+
+/** How many letters are left, or how many there are too many. The field itself says it to a screen reader. */
+export const Remaining = ({ value }: { value: number }) =>
+  value <= NEARLY_FULL && (
+    <span aria-hidden className={cn("shrink-0 text-13", value < 0 ? "text-liked" : "text-ink-3")}>
+      <Count value={Math.abs(value)} />
+      {value < 0 && " over"}
+    </span>
+  );
 
 interface RailProps {
   /** Counted from 0. */

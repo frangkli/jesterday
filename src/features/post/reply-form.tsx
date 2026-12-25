@@ -36,9 +36,6 @@ import { Button } from "#/ui/button.tsx";
 import { createDialog } from "#/ui/dialog-handle.ts";
 import { toast } from "#/ui/toast.ts";
 
-/** The number of letters left shows from here on. */
-const NEARLY_FULL = 40;
-
 interface ReplyFormProps {
   post: PlainPost;
   /** `page` is one line under the post until you use it. The others are in a dialog. */
@@ -182,7 +179,7 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
         />
       </div>
       <span className="ml-auto flex items-center gap-3">
-        {remaining <= NEARLY_FULL && <Remaining value={remaining} />}
+        <Remaining value={remaining} />
         <Button
           type="submit"
           variant={canSend ? "solid" : "outline"}

@@ -56,8 +56,6 @@ import { usePost } from "./use-post.ts";
 const CLOSE_MS = 480;
 /** Of what is being written, in pixels. */
 const LINE = 24;
-/** The number of letters left shows from here on. */
-const NEARLY_FULL = 40;
 
 /** Below a long text, a part that is just opening would stay under the edge of the screen. */
 function keepInSight(field: HTMLElement | null) {
@@ -236,7 +234,7 @@ export function Composer({
       You can’t edit it later, and people will see if you delete it.
     </p>
   );
-  const left = remaining <= NEARLY_FULL && <Remaining value={remaining} />;
+  const left = <Remaining value={remaining} />;
 
   const placeholderOf = (index: number) => {
     if (parts[index]?.poll) return "Ask something";
