@@ -26,7 +26,7 @@ import { Picture } from "#/ui/picture.tsx";
 
 import type { Box, Showing } from "./lightbox.tsx";
 import { LikeAction } from "./post-actions.tsx";
-import { GonePost } from "./post.tsx";
+import { GonePost, PartWords } from "./post.tsx";
 import { postLink } from "./row.tsx";
 import { useCamera } from "./use-camera.ts";
 
@@ -368,7 +368,9 @@ function Caption({ post: cached, children }: { post: Post; children: ReactNode }
       >
         <Avatar person={author} size={20} />
         <span className="max-w-3/5 shrink-0 truncate font-strong text-ink">{author.name}</span>
-        <span className="truncate">{parts[0]?.text}</span>
+        <span className="truncate">
+          <PartWords part={parts[0]} />
+        </span>
       </Link>
       <span className="flex shrink-0 items-center gap-5">
         <span className="text-13 text-ink-3 tabular-nums">{children}</span>

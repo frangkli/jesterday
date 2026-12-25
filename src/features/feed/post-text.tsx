@@ -31,7 +31,13 @@ function marked(text: string, words: string[]): ReactNode {
 
 const linkClass = "rounded-[3px] decoration-ink/30 underline-offset-2 hover:underline";
 
-function EntityLink({ entity }: { entity: Entity }) {
+interface EntityLinkProps {
+  entity: Entity;
+  /** The text that follows it. */
+  after: string;
+}
+
+function EntityLink({ entity, after }: EntityLinkProps) {
   const { type, text, value } = entity;
   switch (type) {
     case "mention":
@@ -55,7 +61,7 @@ function EntityLink({ entity }: { entity: Entity }) {
           rel="noreferrer nofollow ugc"
           className="rounded-[3px] underline decoration-ink/30 underline-offset-2 hover:decoration-ink"
         >
-          {displayUrl(text)}
+          {displayUrl(text, after)}
         </a>
       );
   }
@@ -70,7 +76,7 @@ export function RichText({ children: text }: { children: string }) {
       {entities.map((entity, index) => (
         <Fragment key={entity.start}>
           {marked(text.slice(entities[index - 1]?.end ?? 0, entity.start), words)}
-          <EntityLink entity={entity} />
+          <EntityLink entity={entity} after={text.slice(entity.end)} />
         </Fragment>
       ))}
       {marked(text.slice(entities.at(-1)?.end ?? 0), words)}

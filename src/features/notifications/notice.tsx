@@ -12,7 +12,7 @@ import {
 } from "react";
 
 import { PostActions, ReplyActions } from "#/features/feed/post-actions.tsx";
-import { MediaWords, PostBody, Quote } from "#/features/feed/post.tsx";
+import { PartWords, PostBody, Quote } from "#/features/feed/post.tsx";
 import { postLink, Row } from "#/features/feed/row.tsx";
 import { PersonAvatar, PersonName } from "#/features/people/person-link.tsx";
 import { useMe } from "#/lib/me.ts";
@@ -331,7 +331,7 @@ function Done({ notice, icon, words }: DoneProps) {
 /** Yours only remind you which post it was. */
 const Excerpt = ({ post }: { post: Post }) => (
   <p dir="auto" className="mt-0.5 truncate text-14 text-ink-3">
-    {post.parts[0]?.text || <MediaWords part={post.parts[0]} />}
+    <PartWords part={post.parts[0]} />
   </p>
 );
 

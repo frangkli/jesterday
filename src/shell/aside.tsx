@@ -8,7 +8,7 @@ import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { type ReactNode, Suspense } from "react";
 
-import { MediaWords } from "#/features/feed/post.tsx";
+import { PartWords } from "#/features/feed/post.tsx";
 import { FollowButton } from "#/features/people/follow-button.tsx";
 import { linesOf, shownIn, TileLine } from "#/features/people/media-tiles.tsx";
 import { PersonAvatar, PersonName } from "#/features/people/person-link.tsx";
@@ -157,10 +157,7 @@ function NextPost({ item: { what, post, dueAt } }: { item: ScheduledItem }) {
   let words: ReactNode = "A post you can’t see";
   if (!isGone(post)) {
     const [part] = post.parts;
-    words =
-      what === "repost"
-        ? `Repost of ${post.author.name}`
-        : part?.text || <MediaWords part={part} />;
+    words = what === "repost" ? `Repost of ${post.author.name}` : <PartWords part={part} />;
   }
   return (
     <Link

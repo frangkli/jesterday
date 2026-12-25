@@ -11,6 +11,7 @@ import {
   MAX_TEXT_UNITS,
   MAX_WEIGHT,
   displayUrl,
+  shortenLinks,
   isValidText,
   parseEntities,
   weightedLength,
@@ -1062,18 +1063,27 @@ describe("displayUrl", () => {
     ["example.com?x=1", "example.com?x=1"],
     // Real display_url values from Twitter API payloads.
     ["https://google.com/+dewittclinton", "google.com/+dewittclinton"],
-    ["https://github.com/jeremylow/himawari_bot", "github.com/jeremylow/hima…"],
-    ["https://www.youtube.com/watch?v=_z6OvehI584&feature=youtu.be", "youtube.com/watch?v=_z6Ove…"],
+    // Longer ones end after a whole word, and without what follows the question mark.
+    ["https://github.com/jeremylow/himawari_bot", "github.com/jeremylow…"],
+    ["https://www.youtube.com/watch?v=_z6OvehI584&feature=youtu.be", "youtube.com/watch…"],
     [
       "http://www.dotnetfoundation.org/blog/open-live-writer",
       "dotnetfoundation.org/blog/open-live…",
     ],
-    [
-      "http://rammb.cira.colostate.edu/ramsdis/online/himawari-8.asp",
-      "rammb.cira.colostate.edu/ramsdis/online…",
-    ],
+    ["https://en.wikipedia.org/wiki/Allotment_(gardening)", "en.wikipedia.org/wiki/Allotment…"],
+    ["https://example.com/rota?plot=15&week=3", "example.com/rota…"],
+    ["https://example.com?plot=15&week=3&day=2", "example.com?plot=15&week=3…"],
+    ["https://example.com/averylongwordwithoutanend", "example.com/averylongwordw…"],
   ];
   test.each(cases)("%s", (url, shown) => assert.equal(displayUrl(url), shown));
+});
+
+test("links in plain text are short, and a sentence ends in one dot", () => {
+  assert.equal(
+    shortenLinks("Rota: https://example.com/rota?plot=15&week=3. By @ada, see https://a.org/."),
+    "Rota: example.com/rota. By @ada, see a.org.",
+  );
+  assert.equal(shortenLinks("no links #here"), "no links #here");
 });
 
 describe("isValidText", () => {

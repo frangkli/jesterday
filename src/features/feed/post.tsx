@@ -9,7 +9,7 @@ import { useMe } from "#/lib/me.ts";
 import { usePending, usePendingRow } from "#/lib/posts.ts";
 import type { Gone, LinkCard as Card, Part, PlainPost, Post } from "#/shared/contract.ts";
 import { dayPhrase, deletionText } from "#/shared/deletion.ts";
-import { parseEntities } from "#/shared/text.ts";
+import { parseEntities, shortenLinks } from "#/shared/text.ts";
 import { useClock } from "#/state/clock.ts";
 import { Avatar } from "#/ui/avatar.tsx";
 import { Glide } from "#/ui/glide.tsx";
@@ -289,6 +289,12 @@ export function MediaWords({ part }: { part: Part | undefined }) {
   return { image: "Photo", gif: "GIF", video: "Video" }[first.kind];
 }
 
+/** What someone wrote, as plain text. For where nothing in it can be pressed, such as a quote. */
+export function PartWords({ part }: { part: Part | undefined }) {
+  if (!part?.text) return <MediaWords part={part} />;
+  return shortenLinks(withoutLink(part) || part.text);
+}
+
 export function LinkCard({ link }: { link: Card }) {
   const { url, site, title, description, image } = link;
   return (
@@ -358,7 +364,7 @@ export function Quote({ quote }: { quote: PlainPost | Gone }) {
           dir="auto"
           className="line-clamp-5 min-w-0 grow text-14 wrap-break-word whitespace-pre-wrap text-ink"
         >
-          {part?.text || <MediaWords part={part} />}
+          <PartWords part={part} />
         </span>
         {photo && !quote.sensitive && (
           <span

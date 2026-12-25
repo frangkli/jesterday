@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as m from "motion/react-m";
 import { type ReactNode, useRef, useState } from "react";
 
-import { MediaWords } from "#/features/feed/post.tsx";
+import { PartWords } from "#/features/feed/post.tsx";
 import { isGone } from "#/lib/cache.ts";
 import { cn } from "#/lib/cn.ts";
 import { skip, type Skipped } from "#/lib/local.ts";
@@ -146,5 +146,5 @@ function Words({ what, post }: Pick<Skipped["mine"][number], "what" | "post">) {
   if (isGone(post)) return "A post you can’t see";
   if (what === "repost") return `Repost of ${post.author.name}`;
   const [part] = post.parts;
-  return part?.text || <MediaWords part={part} />;
+  return <PartWords part={part} />;
 }

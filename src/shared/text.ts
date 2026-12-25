@@ -278,16 +278,39 @@ export function isValidText(text: string): boolean {
 
 const DISPLAY_TAIL = 15;
 
-/** `https://www.example.com/a/very/long/path` becomes `example.com/a/very/long/p…`. The host is never cut. */
-export function displayUrl(url: string): string {
+/**
+ * `https://www.example.com/a-very-long-title?page=2` becomes `example.com/a-very-long…`. The host is
+ * never cut, and nothing ends in half a word. `after` is what follows it in the text: the dot at the
+ * end of a sentence would make four of them.
+ */
+export function displayUrl(url: string, after = ""): string {
   const bare = url.replace(/^https?:\/\//i, "").replace(/^www\./i, "");
   const cut = bare.search(/[/?#]/);
   if (cut < 0) return bare;
   const host = bare.slice(0, cut);
   const tail = Array.from(bare.slice(cut));
   if (tail.length === 1 && tail[0] === "/") return host;
-  return (
-    host + (tail.length > DISPLAY_TAIL ? `${tail.slice(0, DISPLAY_TAIL).join("")}…` : tail.join(""))
+  if (tail.length <= DISPLAY_TAIL) return host + tail.join("");
+  const path = tail.join("").replace(/(?<=.)[?#].*/, "");
+  const start = Array.from(path).slice(0, DISPLAY_TAIL).join("");
+  const isHalf = /^[\p{L}\p{N}]/u.test(path.slice(start.length));
+  const words = (isHalf ? start.replace(/[\p{L}\p{N}]+$/u, "") : start).replace(
+    /[^\p{L}\p{N}]+$/u,
+    "",
+  );
+  return host + (words || start) + (after.startsWith(".") ? "" : "…");
+}
+
+/** A text with its links written like that, for where they can't be pressed. */
+export function shortenLinks(text: string): string {
+  return parseEntities(text).reduceRight(
+    (whole, { type, start, end }) =>
+      type === "url"
+        ? whole.slice(0, start) +
+          displayUrl(text.slice(start, end), text.slice(end)) +
+          whole.slice(end)
+        : whole,
+    text,
   );
 }
 
