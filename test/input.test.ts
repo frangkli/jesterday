@@ -87,7 +87,13 @@ test("nothing a client sends makes the server fail", { timeout: 120_000 }, async
     person: { id: bob, handle: "bob" },
     post: await world.post(bob),
     poll: await world.post(bob),
-    me: { handle: "ann", post: await world.post(ann), list, draft: newId() },
+    me: {
+      handle: "ann",
+      post: await world.post(ann),
+      answer: await world.answer(bob, ann),
+      list,
+      draft: newId(),
+    },
     uploads: await Promise.all(Array.from({ length: 4 }, async () => (await world.upload(ann)).id)),
   };
   const inputs = goodInputs(about);

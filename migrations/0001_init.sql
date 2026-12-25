@@ -55,6 +55,8 @@ CREATE TABLE posts (
   repost_of_id text COLLATE "C" REFERENCES posts ON DELETE CASCADE,
   reply_policy text NOT NULL DEFAULT 'everyone' CHECK (reply_policy IN ('everyone', 'following', 'mentioned')),
   sensitive boolean NOT NULL DEFAULT false,
+  -- A reply that whoever started the conversation doesn't want under it. Those who ask still see it.
+  hidden_reply boolean NOT NULL DEFAULT false,
   written_at timestamptz NOT NULL DEFAULT now(),
   due_at timestamptz NOT NULL,
   published_at timestamptz,

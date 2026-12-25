@@ -146,6 +146,7 @@ export interface Posts {
   repostOfId: string | null;
   replyPolicy: ColumnType<string, string | undefined, string>;
   sensitive: ColumnType<boolean, boolean | undefined, boolean>;
+  hiddenReply: ColumnType<boolean, boolean | undefined, boolean>;
   writtenAt: ColumnType<Date, Date | string | undefined, Date | string>;
   dueAt: ColumnType<Date, Date | string, Date | string>;
   publishedAt: ColumnType<Date | null, Date | string | null, Date | string | null>;

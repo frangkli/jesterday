@@ -95,6 +95,12 @@ export async function createWorld() {
       return id;
     },
 
+    /** What someone says under a new post of someone else. */
+    async answer(authorId: string, to: string) {
+      const root = await this.post(to);
+      return this.post(authorId, { parentId: root, rootId: root });
+    },
+
     /** An upload that nobody has used yet. Without a file, it is one that failed. */
     async upload(ownerId: string, kind: "image" | "gif" | "video" = "image", file = true) {
       const type = ({ image: "image/webp", gif: "image/gif", video: "video/mp4" } as const)[kind];

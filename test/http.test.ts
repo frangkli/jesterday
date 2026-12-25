@@ -74,6 +74,15 @@ test("every route works", { timeout: 60_000 }, async () => {
     .executeTakeFirstOrThrow();
   const mine = await api.people.feed({ handle: ME, tab: "posts" });
   const own = mine.rows.find((row) => row.kind === "post")!;
+  const theirAnswer = await world.db
+    .selectFrom("posts")
+    .innerJoin("posts as root", "root.id", "posts.rootId")
+    .innerJoin("users", "users.id", "root.authorId")
+    .select("posts.id")
+    .where("handle", "=", ME)
+    .whereRef("posts.authorId", "<>", "root.authorId")
+    .where("posts.deletedAt", "is", null)
+    .executeTakeFirstOrThrow();
   const list = newId();
   await api.lists.create({ id: list, name: "Birds", description: "", private: true });
   const uploads = await Promise.all(Array.from({ length: 4 }, () => upload(api)));
@@ -81,7 +90,13 @@ test("every route works", { timeout: 60_000 }, async () => {
     person: theirs[0]!.author,
     post: theirs[0]!.id,
     poll,
-    me: { handle: ME, post: own.post.id, list, draft: (await api.drafts.list())[0]!.id },
+    me: {
+      handle: ME,
+      post: own.post.id,
+      answer: theirAnswer.id,
+      list,
+      draft: (await api.drafts.list())[0]!.id,
+    },
     uploads: uploads.map(({ id }) => id),
   });
   expect(Object.keys(inputs)).toHaveLength(allRoutes().size - 1);

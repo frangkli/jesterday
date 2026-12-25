@@ -50,6 +50,7 @@ function selectPosts(db: Database, viewer: Viewer, ids: readonly string[], isWho
         "posts.rootId",
         "posts.quoteId",
         "posts.sensitive",
+        "posts.hiddenReply",
         "posts.writtenAt",
         "posts.dueAt",
         "posts.publishedAt",
@@ -283,6 +284,7 @@ export async function loadPosts(
             : null,
         pinned: row.pinned,
         muted: row.muted,
+        ...(row.startedIt && !own && { hidReply: row.hiddenReply }),
       },
     };
   };

@@ -67,7 +67,7 @@ async function pickReplies(db: Database, reader: Reader, postIds: string[]) {
     SELECT post.id AS post_id, reply.id AS reply_id
     FROM posts post CROSS JOIN LATERAL (
       SELECT reply.id FROM posts reply
-      WHERE reply.parent_id = post.id AND reply.likes >= 2
+      WHERE reply.parent_id = post.id AND reply.likes >= 2 AND NOT reply.hidden_reply
         AND (reply.author_id = post.author_id OR EXISTS (
           SELECT FROM follows
           WHERE follower_id = ${reader.viewer ?? ""} AND followed_id = reply.author_id

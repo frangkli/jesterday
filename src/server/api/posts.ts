@@ -5,6 +5,7 @@ import {
   setHidden,
   setLike,
   setPinned,
+  setReplyHidden,
   setReplyPolicy,
   setSaved,
   untag,
@@ -56,6 +57,10 @@ export const posts = {
   }),
   hide: signedIn.posts.hide.handler(async ({ context, input }) => {
     await setHidden(db(), context.viewer, input.id, input.on);
+    return done;
+  }),
+  hideReply: signedIn.posts.hideReply.handler(async ({ context, input }) => {
+    await setReplyHidden(db(), context.viewer, input.id, input.on);
     return done;
   }),
   mute: signedIn.posts.mute.handler(async ({ context, input }) => {

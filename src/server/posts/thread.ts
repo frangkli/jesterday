@@ -39,15 +39,18 @@ export async function loadThread(
   return { post, above: rows.map((row) => posts.get(row.id)!) };
 }
 
-type Sort = "relevant" | "recent" | "likes";
+interface RepliesInput {
+  id: string;
+  sort: "relevant" | "recent" | "likes";
+  /** Only the ones that whoever started the conversation hid. */
+  hidden?: boolean | undefined;
+  cursor?: string | undefined;
+}
 
-export async function listReplies(
-  db: Database,
-  viewer: Viewer,
-  { id, sort, cursor }: { id: string; sort: Sort; cursor?: string | undefined },
-) {
+export async function listReplies(db: Database, viewer: Viewer, input: RepliesInput) {
+  const { id } = input;
   const { authorId } = await findPostOrNote(db, viewer, id);
-  const { replies, next } = await pageOfReplies(db, viewer, { id, authorId, sort, cursor });
+  const { replies, next } = await pageOfReplies(db, viewer, { ...input, authorId });
   const answers = await answersUnder(db, authorId, replies);
   const posts = await loadPosts(
     db,
@@ -67,7 +70,17 @@ export async function listReplies(
       return { post, below, more: Math.max(0, all - below.length) };
     }),
     next,
+    hidden: next === null ? await countHidden(db, viewer, id) : 0,
   };
+}
+
+async function countHidden(db: Database, viewer: Viewer, id: string) {
+  const reader = await loadReader(db, viewer);
+  const { rows } = await sql<{ count: number }>`
+    SELECT count(*)::int AS count FROM posts
+    WHERE parent_id = ${id} AND hidden_reply AND ${isWanted(reader, "posts")}
+  `.execute(db);
+  return rows[0]!.count;
 }
 
 interface ReplyLine {
@@ -85,12 +98,7 @@ interface ReplyLine {
 async function pageOfReplies(
   db: Database,
   viewer: Viewer,
-  {
-    id,
-    authorId,
-    sort,
-    cursor,
-  }: { id: string; authorId: string; sort: Sort; cursor?: string | undefined },
+  { id, authorId, sort, hidden = false, cursor }: RepliesInput & { authorId: string },
 ) {
   const reader = await loadReader(db, viewer);
   const from = readCursor(cursor);
@@ -135,6 +143,7 @@ async function pageOfReplies(
       FROM (SELECT ${from?.at ?? sql`now()`}::timestamptz AS as_of) AS clock CROSS JOIN posts
         LEFT JOIN LATERAL ${underDeleted} answer ON true
       WHERE posts.parent_id = ${id} AND posts.published_at <= clock.as_of
+        AND posts.hidden_reply = ${hidden}
         AND (${isWanted(reader, "posts")} OR answer.id IS NOT NULL)
     ) AS reply
     WHERE ${rankBefore ? sql`(rank, id) < (${rankBefore}::numeric, ${idBefore})` : sql`true`}
@@ -165,6 +174,7 @@ async function answersUnder(db: Database, authorId: string, replies: ReplyLine[]
       SELECT thread.reply, answer.id, steps + 1 FROM thread CROSS JOIN LATERAL (
         SELECT posts.id FROM posts
         WHERE parent_id = thread.id AND author_id = ${authorId} AND deleted_at IS NULL
+          AND NOT hidden_reply
         ORDER BY published_at, posts.id LIMIT 1
       ) AS answer
       WHERE steps < ${MAX_BELOW}

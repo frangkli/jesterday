@@ -169,7 +169,7 @@ describe("replies", () => {
 
   test("to a post that waits: its author sees none, others see no post", async () => {
     const id = await world.post(ann, { waiting: true });
-    expect(await world.as(ann).posts.replies({ id })).toEqual({ items: [], next: null });
+    expect(await world.as(ann).posts.replies({ id })).toEqual({ items: [], next: null, hidden: 0 });
     await expect(world.as(bob).posts.replies({ id })).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
@@ -232,4 +232,38 @@ describe("quotes, reposts and likes of a post", () => {
     ]);
     expect((await world.as(null).posts.quotes({ id: root })).rows).toHaveLength(2);
   });
+});
+
+test("a reply that was hidden is only there for those who ask", async () => {
+  const [kept, rude] = [await reply(bob, root, "kept"), await reply(cat, root, "rude")];
+  const nested = await reply(bob, kept, "nested");
+  const ask = async (viewer: string | null, id: string, hidden?: boolean) => {
+    const page = await world.as(viewer).posts.replies({ id, hidden });
+    return [page.items.map(({ post }) => post.id), page.hidden];
+  };
+  const { hideReply } = world.as(ann).posts;
+  await hideReply({ id: rude, on: true });
+  await hideReply({ id: nested, on: true });
+  for (const viewer of [null, ann, bob, cat]) {
+    expect(await ask(viewer, root)).toEqual([[kept], 1]);
+    expect(await ask(viewer, root, true)).toEqual([[rude], 1]);
+    expect(await ask(viewer, kept)).toEqual([[], 1]);
+  }
+  const mine = async (viewer: string) =>
+    (await world.as(viewer).posts.get({ id: rude })).post.mine.hidReply;
+  expect([await mine(ann), await mine(bob), await mine(cat)]).toEqual([true, undefined, undefined]);
+
+  await hideReply({ id: rude, on: false });
+  expect(await ask(null, root)).toEqual([[rude, kept], 0]);
+  // Only in your own conversation, and only what others wrote.
+  const own = await reply(ann, root, "own");
+  for (const [viewer, id] of [
+    [bob, rude],
+    [bob, nested],
+    [ann, own],
+    [ann, root],
+  ] as const)
+    await expect(world.as(viewer).posts.hideReply({ id, on: true })).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
 });

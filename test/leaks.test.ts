@@ -93,11 +93,12 @@ const reads = (api: Api, ids: string[]): Record<string, (() => Promise<unknown>)
     "feeds.list": feeds.map((name) => () => api.feeds.list({ name })),
     "feeds.fresh": feeds.map((name) => () => api.feeds.fresh({ name, since: inDays(-90) })),
     "posts.get": about.map((id) => () => api.posts.get({ id })),
-    "posts.replies": about.flatMap((id) =>
-      (["relevant", "recent", "likes"] as const).map(
+    "posts.replies": about.flatMap((id) => [
+      ...(["relevant", "recent", "likes"] as const).map(
         (sort) => () => api.posts.replies({ id, sort }),
       ),
-    ),
+      () => api.posts.replies({ id, hidden: true }),
+    ]),
     "posts.people": about.flatMap((id) =>
       (["likes", "reposts"] as const).map((what) => () => api.posts.people({ id, what })),
     ),
@@ -163,6 +164,7 @@ const writes = (api: Api, id: string): Record<string, (() => Promise<unknown>)[]
     "posts.pin": [() => api.posts.pin(on), () => api.posts.pin(off)],
     "posts.policy": [() => api.posts.policy({ id, replyPolicy: "everyone" })],
     "posts.hide": [() => api.posts.hide(on), () => api.posts.hide(off)],
+    "posts.hideReply": [() => api.posts.hideReply(on), () => api.posts.hideReply(off)],
     "posts.mute": [() => api.posts.mute(on), () => api.posts.mute(off)],
     "posts.seen": [() => api.posts.seen({ ids: [id] })],
     "posts.untag": [() => api.posts.untag({ id })],

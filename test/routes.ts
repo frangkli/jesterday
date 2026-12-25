@@ -29,8 +29,8 @@ interface About {
   person: { id: string; handle: string };
   post: string;
   poll: string;
-  /** What belongs to whoever asks. */
-  me: { handle: string; post: string; list: string; draft: string };
+  /** What belongs to whoever asks. The answer is someone else's, in a conversation of theirs. */
+  me: { handle: string; post: string; answer: string; list: string; draft: string };
   uploads: string[];
 }
 
@@ -118,6 +118,7 @@ export function goodInputs({ person, post, poll, me, uploads }: About): Record<s
     "posts.pin": { id: me.post, on: true },
     "posts.policy": { id: me.post, replyPolicy: "following" },
     "posts.hide": { id: post, on: true },
+    "posts.hideReply": { id: me.answer, on: true },
     "posts.mute": { id: post, on: true },
     "posts.seen": { ids: [post] },
     "posts.untag": { id: post },

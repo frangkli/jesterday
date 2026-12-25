@@ -64,7 +64,13 @@ async function askAll(viewer: string | null) {
     person: { id: bob, handle: "bob" },
     post: await world.post(bob),
     poll,
-    me: { handle: "ann", post: await world.post(ann), list, draft },
+    me: {
+      handle: "ann",
+      post: await world.post(ann),
+      answer: await world.answer(bob, ann),
+      list,
+      draft,
+    },
     uploads: await Promise.all(uploads),
   });
   const said: Record<string, string[]> = {};
@@ -103,11 +109,11 @@ test("nobody can touch what belongs to someone else", async () => {
   expect(refused).toEqual({
     // With a photo, or the handle, of someone else.
     BAD_REQUEST: ["me.update", "posts.schedule", "posts.reply", "me.remove"],
-    FORBIDDEN: ["posts.pin", "lists.update", "lists.setMember", "lists.remove"],
+    FORBIDDEN: ["posts.pin", "posts.hideReply", "lists.update", "lists.setMember", "lists.remove"],
     NOT_FOUND: ["posts.policy", "posts.remove"],
     UNAUTHORIZED: ["me.setup"],
   });
-  expect(ok).toHaveLength(allRoutes().size - 12);
+  expect(ok).toHaveLength(allRoutes().size - 13);
   const { me, lists, drafts } = world.as(ann);
   expect(await me.get()).toMatchObject({ person: { handle: "ann" }, unread: 0, scheduled: 0 });
   expect(await lists.all({ personId: bob })).toMatchObject([{ name: "Friends", has: false }]);
@@ -127,6 +133,7 @@ const actsOn = ({ posts }: ReturnType<World["as"]>, id: string) => ({
   repost: () => posts.repost({ id: newId(), postId: id, dueAt: inDays(30) }),
   pin: () => posts.pin({ id, on: true }),
   hide: () => posts.hide({ id, on: true }),
+  hideReply: () => posts.hideReply({ id, on: true }),
   mute: () => posts.mute({ id, on: true }),
   report: () => posts.report({ id, reason: "spam" }),
 });

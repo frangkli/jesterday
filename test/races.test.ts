@@ -55,7 +55,13 @@ test("every request can be sent five times at once and counts once", async () =>
     person: { id: bob, handle: "bob" },
     post: await world.post(bob),
     poll,
-    me: { handle: "ann", post: await world.post(ann), list, draft: newId() },
+    me: {
+      handle: "ann",
+      post: await world.post(ann),
+      answer: await world.answer(bob, ann),
+      list,
+      draft: newId(),
+    },
     uploads: await Promise.all(Array.from({ length: 4 }, async () => (await world.upload(ann)).id)),
   });
   // The second time there may be nothing left to remove.
@@ -75,9 +81,9 @@ test("every request can be sent five times at once and counts once", async () =>
   await world.expectRightCounts();
   const count = async (table: "posts" | "likes" | "saves" | "pollVotes" | "reports" | "follows") =>
     (await world.db.selectFrom(table).selectAll().execute()).length;
-  // The poll, the other post, the scheduled one, the reply, the repost that was taken back, and the
-  // one that was deleted.
-  expect(await count("posts")).toBe(6);
+  // The poll, the other post, the scheduled one, the reply, the repost that was taken back, the one
+  // that was deleted, and the answer that was hidden with the post it is under.
+  expect(await count("posts")).toBe(8);
   for (const table of ["likes", "saves", "pollVotes", "follows"] as const)
     expect([table, await count(table)]).toEqual([table, 1]);
   expect(await count("reports")).toBe(2);

@@ -136,6 +136,8 @@ const Mine = z.object({
   pinned: z.boolean(),
   /** You turned off notifications for this conversation. */
   muted: z.boolean(),
+  /** Only on a reply by someone else in a conversation you started: whether you hid it. */
+  hidReply: z.optional(z.boolean()),
 });
 
 /** Stands where a post was, or where the viewer may not look. */
@@ -541,6 +543,8 @@ export const contract = {
         z.object({
           id: Id,
           sort: z._default(z.enum(["relevant", "recent", "likes"]), "relevant"),
+          /** The ones that whoever started the conversation hid, instead of the others. */
+          hidden: z.optional(z.boolean()),
           cursor: Cursor,
         }),
       )
@@ -549,7 +553,12 @@ export const contract = {
        * A deleted reply keeps its place while there are answers under it, and `below` starts with one
        * of them. This route still answers for a deleted post, so the rest can be read as well.
        */
-      .output(page(z.object({ post: PostOrGone, below: z.array(Post), more: z.int() }))),
+      .output(
+        z.extend(page(z.object({ post: PostOrGone, below: z.array(Post), more: z.int() })), {
+          /** On the last page: how many were hidden by whoever started the conversation. */
+          hidden: z.int(),
+        }),
+      ),
     remove: remove("/posts/{id}")
       .input(z.object({ id: Id }))
       .output(Done),
@@ -578,6 +587,10 @@ export const contract = {
       .output(Done),
     /** "Not interested": folds it away for you only. */
     hide: put("/posts/{id}/hidden")
+      .input(z.extend(Switch, { id: Id }))
+      .output(Done),
+    /** Hides a reply in a conversation you started, from everyone who doesn't ask for it. */
+    hideReply: put("/posts/{id}/hidden-reply")
       .input(z.extend(Switch, { id: Id }))
       .output(Done),
     mute: put("/posts/{id}/muted")

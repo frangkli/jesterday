@@ -9,7 +9,7 @@ import { forbidden, invalid, notFound } from "../errors.ts";
 import { notify } from "../notify.ts";
 import { checkPace, DAY } from "../pace.ts";
 import { addCounts } from "./counts.ts";
-import { countsOf, findPost, lockPost, requirePost } from "./read.ts";
+import { countsOf, findPost, findPostOrNote, lockPost, requirePost } from "./read.ts";
 
 // Everything here sets a state, so doing it twice changes nothing. Counters move with the row.
 
@@ -140,6 +140,15 @@ export async function setReplyPolicy(
 export async function setHidden(db: Database, viewer: string, id: string, on: boolean) {
   await findPost(db, viewer, id);
   await setRow(db, "hiddenPosts", viewer, id, on);
+}
+
+/** Whoever started a conversation decides which replies by others stand in it. */
+export async function setReplyHidden(db: Database, viewer: string, id: string, on: boolean) {
+  const { authorId, rootId } = await findPost(db, viewer, id);
+  const root = rootId ? await findPostOrNote(db, viewer, rootId) : null;
+  if (root?.authorId !== viewer || authorId === viewer)
+    throw forbidden("Only whoever started a conversation can hide replies by others in it.");
+  await db.updateTable("posts").set({ hiddenReply: on }).where("id", "=", id).execute();
 }
 
 /** Turns off notifications for the whole conversation, from any post in it. */
