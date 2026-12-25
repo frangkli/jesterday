@@ -20,7 +20,9 @@ export async function removePeople(
     const others = await findOthers(tx, ids);
     const { rows } = await sql<{ key: string | null }>`
       SELECT unnest(ARRAY[key, small_key]) AS key FROM media WHERE owner_id = ANY(${ids})
-      UNION SELECT unnest(ARRAY[avatar, banner]) FROM users WHERE id = ANY(${ids})`.execute(tx);
+      UNION SELECT unnest(ARRAY[avatar, photo, banner]) FROM users WHERE id = ANY(${ids})`.execute(
+      tx,
+    );
     await tx.deleteFrom("users").where("id", "in", ids).execute();
     await recount(tx, others);
     await beforeCommit?.();

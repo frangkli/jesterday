@@ -8,7 +8,7 @@ import { api } from "#/lib/api.ts";
 import { changeName } from "#/lib/cache.ts";
 import { useHandleCheck } from "#/lib/handle-check.ts";
 import { useMe } from "#/lib/me.ts";
-import { uploadPhoto } from "#/lib/media/crop.ts";
+import { uploadFace, uploadPhoto } from "#/lib/media/crop.ts";
 import { slide } from "#/lib/motion.ts";
 import { profileQuery } from "#/lib/queries.ts";
 import { explain } from "#/lib/query-client.ts";
@@ -67,8 +67,8 @@ function useLetGo(url: string | undefined) {
   }, [url]);
 }
 
-const send = async (photo: PhotoChange) =>
-  photo ? (await uploadPhoto(photo.file, photo.size)).id : photo;
+const send = async (photo: PhotoChange, upload: typeof uploadPhoto | typeof uploadFace) =>
+  photo ? (await upload(photo.file, photo.size)).id : photo;
 
 function Editor({ handle, onDone }: { handle: string; onDone: () => void }) {
   // As it was when the dialog opened. A fetch in the meantime must not change what is being written.
@@ -104,7 +104,7 @@ function Editor({ handle, onDone }: { handle: string; onDone: () => void }) {
     event.preventDefault();
     save.mutate({ fields, avatar, banner });
   };
-  const shownAvatar = avatar === undefined ? before.avatar : (avatar?.url ?? null);
+  const shownAvatar = avatar === undefined ? before.photo : (avatar?.url ?? null);
   const shownBanner = banner === undefined ? before.banner : (banner?.url ?? null);
   return (
     <div className="relative flex min-h-0 grow flex-col overflow-hidden tablet:rounded-b-2xl">
@@ -116,7 +116,8 @@ function Editor({ handle, onDone }: { handle: string; onDone: () => void }) {
         transition={slide}
         className="flex min-h-0 grow flex-col"
       >
-        <DialogBody className="flex flex-col gap-4">
+        {/* The padding is for the ring around the banner. */}
+        <DialogBody className="flex flex-col gap-4 pt-1">
           <BannerField
             src={shownBanner}
             onChoose={(file) => void choose("wide", file)}
@@ -233,7 +234,10 @@ function useSaveProfile(onDone: () => void) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async ({ fields, avatar, banner }: Changes) => {
-      const [avatarId, bannerId] = await Promise.all([send(avatar), send(banner)]);
+      const [avatarId, bannerId] = await Promise.all([
+        send(avatar, uploadFace),
+        send(banner, uploadPhoto),
+      ]);
       return api.me.update({ ...fields, avatarId, bannerId });
     },
     onSuccess: (profile) => {
@@ -267,7 +271,7 @@ const PictureInput = ({ onChoose, label }: { onChoose: (file: File) => void; lab
 );
 
 const FileButton = ({ onChoose, children }: FileButtonProps) => (
-  <span className="press relative inline-flex h-8 items-center rounded-lg bg-raised px-3 text-14 font-medium shadow-control select-none focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus hover:bg-[color-mix(in_srgb,var(--raised),var(--ink)_4%)] max-tablet:h-10">
+  <span className="press relative inline-flex h-8 items-center rounded-lg bg-raised px-3 text-14 font-medium shadow-control select-none hover:bg-[color-mix(in_srgb,var(--raised),var(--ink)_4%)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus max-tablet:h-10">
     {children}
     <PictureInput onChoose={onChoose} label={children} />
   </span>
@@ -283,7 +287,7 @@ function BannerField({ src, onChoose, onRemove }: BannerFieldProps) {
   return (
     <div className="photo-edge relative aspect-3/1 shrink-0 rounded-xl bg-fill">
       {src && <img src={src} alt="" className="absolute size-full rounded-xl object-cover" />}
-      <span className="absolute inset-0 rounded-xl focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus">
+      <span className="absolute inset-0 rounded-xl has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus">
         <span
           className={
             src

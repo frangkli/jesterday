@@ -82,7 +82,9 @@ export function SharedDialog<Payload>({
               initialFocus={() =>
                 isTouch()
                   ? popup.current
-                  : (popup.current?.querySelector<HTMLElement>("input, textarea") ?? true)
+                  : (popup.current?.querySelector<HTMLElement>(
+                      "input:not([type=file]), textarea",
+                    ) ?? true)
               }
               className={cn(
                 isPhone

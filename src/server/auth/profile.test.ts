@@ -65,19 +65,37 @@ test("a new photo takes the place of the old one", async () => {
   expect(await storage().has(first.key)).toBe(true);
   await api.me.update({ avatarId: second.id, name: "Frida" });
   expect(await storage().has(first.key)).toBe(false);
-  // A profile has one size of a photo, so a smaller copy is not kept.
-  const [third, small] = [await world.upload(me), await world.upload(me)];
-  await world.db.deleteFrom("media").where("id", "=", small.id).execute();
-  await world.db
-    .updateTable("media")
-    .set({ smallKey: small.key })
-    .where("id", "=", third.id)
-    .execute();
-  await api.me.update({ avatarId: third.id });
-  expect(await storage().has(small.key)).toBe(false);
-  expect(await storage().has(third.key)).toBe(true);
   expect(await api.me.update({ avatarId: null })).toMatchObject({ avatar: null, name: "Frida" });
   expect(await storage().has(second.key)).toBe(false);
+});
+
+test("lists show the small copy of a photo, and a banner has none", async () => {
+  const me = await world.person("gina");
+  const api = world.as(me);
+  const withCopy = async () => {
+    const [photo, small] = [await world.upload(me), await world.upload(me)];
+    await world.db.deleteFrom("media").where("id", "=", small.id).execute();
+    await world.db
+      .updateTable("media")
+      .set({ smallKey: small.key })
+      .where("id", "=", photo.id)
+      .execute();
+    return { id: photo.id, key: photo.key, smallKey: small.key };
+  };
+  const [face, banner] = [await withCopy(), await withCopy()];
+  const profile = await api.me.update({ avatarId: face.id, bannerId: banner.id });
+  expect(profile).toMatchObject({
+    avatar: `/media/${face.smallKey}`,
+    photo: `/media/${face.key}`,
+    banner: `/media/${banner.key}`,
+  });
+  const kept = () =>
+    Promise.all(
+      [face.key, face.smallKey, banner.key, banner.smallKey].map((key) => storage().has(key)),
+    );
+  expect(await kept()).toEqual([true, true, true, false]);
+  await api.me.update({ avatarId: null, bannerId: null });
+  expect(await kept()).toEqual([false, false, false, false]);
 });
 
 test("leaving takes your posts and leaves right numbers behind", async () => {

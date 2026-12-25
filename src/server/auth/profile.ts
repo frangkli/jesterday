@@ -157,28 +157,30 @@ export async function updateProfile(
     await transact(db, async (tx) => {
       const before = await tx
         .selectFrom("users")
-        .select(["avatar", "banner"])
+        .select(["avatar", "photo", "banner"])
         .where("id", "=", viewer)
         .forNoKeyUpdate()
         .executeTakeFirstOrThrow();
+      const avatar = await takePhoto(tx, viewer, avatarId);
+      const banner = await takePhoto(tx, viewer, bannerId);
       const changes = {
         ...(name === undefined ? {} : { name: cleanName(name) }),
         ...(handle === undefined ? {} : { handle }),
         ...(bio === undefined ? {} : { bio: cleanBio(bio) }),
         ...(location === undefined ? {} : { location: oneLine(location) }),
         ...(website === undefined ? {} : { website: cleanWebsite(website) }),
-        ...(avatarId === undefined
-          ? {}
-          : { avatar: await takePhoto(tx, viewer, avatarId, unused) }),
-        ...(bannerId === undefined
-          ? {}
-          : { banner: await takePhoto(tx, viewer, bannerId, unused) }),
+        ...(avatar && {
+          avatar: avatar.smallKey ?? avatar.key,
+          photo: avatar.smallKey && avatar.key,
+        }),
+        ...(banner && { banner: banner.key }),
       };
       if (Object.keys(changes).length === 0) return;
       await tx.updateTable("users").set(changes).where("id", "=", viewer).execute();
       await announce(tx, { kind: "profile", to: viewer });
-      if (avatarId !== undefined) unused.push(before.avatar);
-      if (bannerId !== undefined) unused.push(before.banner);
+      if (avatar) unused.push(before.avatar, before.photo);
+      // A banner is only shown large.
+      if (banner) unused.push(before.banner, banner.smallKey);
     });
   } catch (error) {
     throw handleTaken(error);
@@ -187,17 +189,10 @@ export async function updateProfile(
   return loadProfile(db, viewer, viewer);
 }
 
-/**
- * From here on the photo belongs to the profile, so its upload is no longer a loose one to clean up.
- * A profile has one size of it. The smaller copy is added to `unused`.
- */
-async function takePhoto(
-  tx: Database,
-  viewer: string,
-  id: string | null,
-  unused: (string | null)[],
-) {
-  if (id === null) return null;
+/** From here on a photo belongs to the profile, so its upload is no longer a loose one to clean up. */
+async function takePhoto(tx: Database, viewer: string, id: string | null | undefined) {
+  if (id === undefined) return null;
+  if (id === null) return { key: null, smallKey: null };
   const upload = await tx
     .deleteFrom("media")
     .where("id", "=", id)
@@ -206,10 +201,10 @@ async function takePhoto(
     .where("kind", "=", "image")
     .returning(["key", "smallKey"])
     .executeTakeFirst();
-  if (!upload || !(await storage().has(upload.key)))
-    throw invalid("That photo is missing. Add it again.");
-  unused.push(upload.smallKey);
-  return upload.key;
+  const files = upload ? [upload.key, ...(upload.smallKey ? [upload.smallKey] : [])] : [];
+  const arrived = await Promise.all(files.map((key) => storage().has(key)));
+  if (!upload || arrived.includes(false)) throw invalid("That photo is missing. Add it again.");
+  return upload;
 }
 
 /** Removes the viewer for good, here and at Clerk. `typed` is their handle, to be sure they mean it. */

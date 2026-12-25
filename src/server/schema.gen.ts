@@ -186,6 +186,7 @@ export interface Users {
   location: ColumnType<string, string | undefined, string>;
   website: ColumnType<string, string | undefined, string>;
   avatar: string | null;
+  photo: string | null;
   banner: string | null;
   pinnedPostId: string | null;
   followers: ColumnType<number, number | undefined, number>;

@@ -54,12 +54,12 @@ export function sharedPost({ author, kind, parts, sensitive, writtenAt }: PlainP
   };
 }
 
-export const sharedProfile = ({ name, handle, bio, avatar }: Profile): Shared => ({
+export const sharedProfile = ({ name, handle, bio, photo }: Profile): Shared => ({
   type: "profile",
   title: `${name} (@${handle})`,
   words: bio || `What ${name} writes here goes out at least a week later.`,
-  picture: avatar ?? SITE.picture,
-  isWide: avatar === null,
+  picture: photo ?? SITE.picture,
+  isWide: photo === null,
 });
 
 /** What other sites and messages show for a link. The closest route to the page has the last word. */

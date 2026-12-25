@@ -50,8 +50,8 @@ export function ProfileHeader({ handle }: { handle: string }) {
   const isMine = profile.id === me?.id;
   const who = useRef<HTMLDivElement>(null);
   const isPast = useIsPast(who);
-  const { name, avatar, banner, relation } = profile;
-  const photo = <Avatar person={profile} size={80} />;
+  const { name, photo, banner, relation } = profile;
+  const face = <Avatar person={{ name, avatar: photo }} size={80} />;
   return (
     <>
       <Bar profile={profile} isMine={isMine} isPast={isPast} />
@@ -76,17 +76,17 @@ export function ProfileHeader({ handle }: { handle: string }) {
           ref={who}
           className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 pt-5 max-tablet:grid-cols-[1fr_auto] max-tablet:pt-4"
         >
-          {avatar ? (
+          {photo ? (
             <ProfilePhoto
-              src={avatar}
+              src={photo}
               label={`Photo of ${name}`}
               shape="round"
               className="press justify-self-start rounded-full"
             >
-              {photo}
+              {face}
             </ProfilePhoto>
           ) : (
-            photo
+            face
           )}
           <div className="min-w-0 max-tablet:order-1 max-tablet:col-span-2 max-tablet:mt-3">
             <h1

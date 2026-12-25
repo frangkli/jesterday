@@ -23,7 +23,7 @@ export async function loadProfile(db: Database, viewer: Viewer, id: string): Pro
     loadCards(db, viewer, [id]),
     db
       .selectFrom("users")
-      .select(["banner", "location", "website", "createdAt", "posts"])
+      .select(["photo", "banner", "location", "website", "createdAt", "posts"])
       .where("id", "=", id)
       .executeTakeFirst(),
     viewer === id ? loadWaiting(db, id) : null,
@@ -32,6 +32,7 @@ export async function loadProfile(db: Database, viewer: Viewer, id: string): Pro
   if (!card || !about) throw notFound("This person");
   return {
     ...card,
+    photo: about.photo ? mediaUrl(about.photo) : card.avatar,
     banner: mediaUrl(about.banner),
     location: about.location,
     website: about.website,
