@@ -51,7 +51,7 @@ function Toasts() {
             )}
           >
             {shown.type === "done" && <CheckIcon className="shrink-0 text-ink" />}
-            <span className="truncate text-14 text-ink">{words}</span>
+            <span className="line-clamp-2 text-14 text-pretty text-ink">{words}</span>
             {shown.actionProps && (
               // Not a Toast.Action, which would show the next one's words while this one leaves.
               <button
