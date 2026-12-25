@@ -9,6 +9,7 @@ import { env } from "#/server/env.ts";
 import { typeOf } from "#/server/media/file.ts";
 import { storage } from "#/server/media/storage.ts";
 import type { DB } from "#/server/schema.gen.ts";
+import { spaceOut } from "#/shared/search.ts";
 
 import { World } from "../sample/world.ts";
 
@@ -62,11 +63,22 @@ export async function seed(db: Database) {
 
     const posts = world.posts.map(({ id }) => id);
     await recount(tx, { posts, people: world.users.map(({ id }) => id) });
+    const out = await tx
+      .selectFrom("posts")
+      .select(["id", "parts"])
+      .where("id", "in", posts)
+      .where("kind", "<>", "repost")
+      .where("publishedAt", "is not", null)
+      .where("deletedAt", "is", null)
+      .execute();
+    const texts = out.map(({ id, parts }) => ({
+      id,
+      text: spaceOut(parts.map(({ text }) => text).join("\n")),
+    }));
     await sql`
-      UPDATE posts SET search = to_tsvector('simple', (
-        SELECT string_agg(part ->> 'text', E'\n') FROM jsonb_array_elements(parts) AS part
-      ))
-      WHERE id = ANY(${posts}) AND kind = 'post' AND published_at IS NOT NULL AND deleted_at IS NULL
+      UPDATE posts SET search = to_tsvector('plain', written.text)
+      FROM jsonb_to_recordset(${JSON.stringify(texts)}::jsonb) AS written(id text, text text)
+      WHERE posts.id = written.id
     `.execute(tx);
   });
   return world;

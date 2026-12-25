@@ -22,15 +22,18 @@ test("finds a word that starts like that, then what is spelled a little differen
   await rename("anne", "Ánne Márquez");
   await follow(db, "me", "marta");
   // You follow the first. Then by followers.
-  expect(ids(await findPeople(db, "me", "@mar")).slice(0, 4)).toEqual([
+  expect(ids(await findPeople(db, "me", "@mar")).slice(0, 5)).toEqual([
     "marta",
     "zed",
+    "anne",
     "mara",
     "mark_x",
   ]);
   expect(ids(await findPeople(db, "me", "MARSH"))[0]).toBe("zed");
   expect(ids(await findPeople(db, "me", "mark_"))[0]).toBe("mark_x");
   expect(ids(await findPeople(db, "me", "martha"))).toContain("marta");
+  expect(ids((await searchPeople(db, "me", { q: "martha", loose: false })).items)).toEqual([]);
+  expect(ids((await searchPeople(db, "me", { q: "ÀNNE", loose: false })).items)).toEqual(["anne"]);
   expect(ids(await findPeople(db, "me", "%"))).toEqual([]);
   expect(ids(await findPeople(db, "me", ""))).toEqual(["marta"]);
   for (const odd of ["\0", "\\", "_", "'", "@", "@@", "🤡", "a\0"])
@@ -38,7 +41,7 @@ test("finds a word that starts like that, then what is spelled a little differen
 
   await block("marta", "me");
   await block("me", "zed");
-  expect(ids(await findPeople(db, "me", "mar")).slice(0, 2)).toEqual(["mara", "mark_x"]);
+  expect(ids(await findPeople(db, "me", "mar")).slice(0, 2)).toEqual(["anne", "mara"]);
   expect(ids(await findPeople(db, "me", "mar"))).not.toContain("marta");
 });
 
@@ -49,7 +52,7 @@ test("search pages through everyone once", async () => {
   const seen: string[] = [];
   let cursor: string | null | undefined;
   do {
-    const page = await searchPeople(db, null, "ann", cursor ?? undefined);
+    const page = await searchPeople(db, null, { q: "ann", cursor: cursor ?? undefined });
     seen.push(...ids(page.items));
     cursor = page.next;
   } while (cursor);

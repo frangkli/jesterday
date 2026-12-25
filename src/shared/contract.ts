@@ -646,9 +646,10 @@ export const contract = {
 
   search: {
     /**
-     * Understands "exact words", `-without`, `OR`, `#tag`, `from:handle`, `filter:follows` for people
-     * you follow, and `since:2026-12-01` and `until:2026-12-24`, from the first day until before the
-     * second.
+     * Understands "exact words", `-without`, `OR`, `#tag`, `from:handle`, `min_faves:50` for likes,
+     * `filter:follows` for people you follow, `filter:media`, and `since:2026-12-01` and
+     * `until:2026-12-24`, from the first day until before the second. Replies are only found with
+     * `filter:replies`, or `to:handle` for those to one person.
      */
     posts: get("/search/posts")
       .input(
@@ -660,7 +661,14 @@ export const contract = {
       )
       .output(FeedPage),
     people: get("/search/people")
-      .input(z.object({ q: z.string().check(z.maxLength(200)), cursor: Cursor }))
+      .input(
+        z.object({
+          q: z.string().check(z.maxLength(200)),
+          /** Off, it leaves out names that are only written a little like that. */
+          loose: z._default(z.boolean(), true),
+          cursor: Cursor,
+        }),
+      )
       .output(page(PersonCard)),
     trends: get("/trends").output(z.array(Trend)),
     /** For `#` while writing: tags that start like that, the most used first, at most eight. */

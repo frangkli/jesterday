@@ -1,5 +1,6 @@
 import { sql } from "kysely";
 
+import { spaceOut } from "#/shared/search.ts";
 import { parseEntities } from "#/shared/text.ts";
 
 import { announce } from "../bus.ts";
@@ -228,7 +229,7 @@ async function markPublished(tx: Database, due: Due[], out: Set<string>) {
     return {
       id,
       authorId,
-      text,
+      text: text && spaceOut(text),
       minutes: text === null ? null : (parts.find((part) => part.poll)?.poll?.minutes ?? null),
       tags: Array.from(tags, ([tag, shownAs]) => ({ tag, shownAs })),
     };
@@ -243,7 +244,7 @@ async function markPublished(tx: Database, due: Due[], out: Set<string>) {
       UPDATE posts SET
         published_at = moment.at,
         poll_closes_at = moment.at + make_interval(mins => due.minutes),
-        search = to_tsvector('simple', nullif(left(due.text, ${MAX_SEARCHED}), ''))
+        search = to_tsvector('plain', nullif(left(due.text, ${MAX_SEARCHED}), ''))
       FROM due, moment WHERE posts.id = due.id
     )
     INSERT INTO hashtags (tag, post_id, author_id, shown_as, published_at)

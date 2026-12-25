@@ -3,6 +3,14 @@
 -- `published_at` is when it really went out. Nobody else may learn of a post before that.
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS unaccent;
+
+-- "cafe" finds "café". Nothing else is taken off a word, because people write in every language.
+CREATE TEXT SEARCH CONFIGURATION plain (COPY = simple);
+ALTER TEXT SEARCH CONFIGURATION plain ALTER MAPPING FOR word, hword, hword_part WITH unaccent, simple;
+-- The same for names. Postgres only builds an index on what never changes, which `unaccent` can't promise.
+CREATE FUNCTION plain(text) RETURNS text LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+  RETURN lower(unaccent('unaccent', $1));
 
 CREATE TABLE users (
   id text COLLATE "C" PRIMARY KEY,
@@ -22,7 +30,7 @@ CREATE TABLE users (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX users_handle ON users (lower(handle));
-CREATE INDEX users_find ON users USING gin (lower(handle) gin_trgm_ops, lower(name) gin_trgm_ops);
+CREATE INDEX users_find ON users USING gin (lower(handle) gin_trgm_ops, plain(name) gin_trgm_ops);
 
 -- Our ids are our own. A login only points at them, so another provider is one more row.
 CREATE TABLE logins (

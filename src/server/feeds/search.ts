@@ -1,7 +1,7 @@
-import { sql } from "kysely";
+import { type RawBuilder, sql } from "kysely";
 
 import type { FeedPage, Trend } from "#/shared/contract.ts";
-import { parseEntities } from "#/shared/text.ts";
+import { isUnspaced, parseQuery, type Query, spaceOut, type Term } from "#/shared/search.ts";
 
 import type { Database } from "../db.ts";
 import { exact, readCursor, writeCursor } from "../page.ts";
@@ -16,87 +16,66 @@ const POOL = 1000;
 const TRENDS = 10;
 const FOUND = 8;
 
-interface Term {
-  value: string;
-  without: boolean;
-}
+/** What search finds a text by. */
+export const searchable = (text: string) => sql<string>`to_tsvector('plain', ${spaceOut(text)})`;
 
-interface Query {
-  /** Handles after `from:`. */
-  from: Term[];
-  tags: Term[];
-  /** Only by people the reader follows. */
-  follows: boolean;
-  /** Days such as `2026-12-24`: from the first on, and before the second. */
-  since: string | null;
-  until: string | null;
-  /** The rest, for `websearch_to_tsquery`: it knows "exact phrases" and -without, and takes any text. */
-  words: string;
-}
-
-/** The day in `since:2026-12-24`, unless there is no such day. */
-function dayAfter(word: string, token: string) {
-  const day = new RegExp(`^${word}:([12]\\d{3}-\\d\\d-\\d\\d)$`, "i").exec(token)?.[1];
-  const time = Date.parse(`${day}T00:00Z`);
-  return day && time && new Date(time).toISOString().startsWith(day) ? day : null;
-}
-
-export function parseQuery(typed: string): Query {
-  const query: Query = { from: [], tags: [], follows: false, since: null, until: null, words: "" };
-  const words: string[] = [];
-  for (const token of oneLine(typed).match(/-?"[^"]*"?|[^\s"]+/g) ?? []) {
-    const without = token.startsWith("-");
-    const handle = /^-?from:@?(\w+)$/i.exec(token)?.[1];
-    const tag = /^-?#/.test(token) && parseEntities(token.replace("-", ""))[0];
-    const since = dayAfter("since", token);
-    const until = dayAfter("until", token);
-    if (handle) query.from.push({ value: handle.toLowerCase(), without });
-    else if (since) query.since = since;
-    else if (until) query.until = until;
-    else if (token === "filter:follows") query.follows = true;
-    else if (tag && tag.type === "hashtag")
-      query.tags.push({ value: tag.value.toLowerCase(), without });
-    // Only OR in capitals means either, as in "now or never".
-    else words.push(token === "or" ? '"or"' : token);
-  }
-  query.words = words.join(" ");
-  return query;
-}
+/** For `websearch_to_tsquery`: it knows "exact phrases", -without and OR, and takes any text. */
+const inSearch = (word: string) => {
+  // Only OR in capitals means either, as in "now or never".
+  if (word === "or") return '"or"';
+  if (!isUnspaced(word)) return word;
+  const letters = spaceOut(word.replace(/^-/, "").replaceAll('"', ""));
+  return `${word.startsWith("-") ? "-" : ""}"${letters}"`;
+};
 
 const unless = ({ without }: Term) => (without ? sql`NOT` : sql``);
 
-function matches(
-  { from, tags, follows, since, until, words }: Query,
-  { viewer, timeZone }: Reader,
-) {
+function matches(query: Query, { viewer, timeZone }: Reader) {
+  const { from, to, tags, filters, likes, since, until, words } = query;
   const start = (day: string) => sql`(${day}::timestamp AT TIME ZONE ${timeZone})`;
-  const wanted = sql`websearch_to_tsquery('simple', ${words})`;
+  const isBy = (author: RawBuilder<unknown>, handle: string) => sql`EXISTS (
+    SELECT FROM users WHERE lower(handle) = ${handle} AND id = ${author}
+  )`;
+  const named: Record<string, RawBuilder<unknown>> = {
+    follows: sql`EXISTS (
+      SELECT FROM follows WHERE follower_id = ${viewer} AND followed_id = event.author_id
+    )`,
+    media: sql`event.has_media`,
+    replies: sql`event.kind = 'reply'`,
+  };
   const rules = [
-    sql`event.published_at IS NOT NULL AND event.deleted_at IS NULL AND event.kind = 'post'`,
+    sql`event.published_at IS NOT NULL AND event.deleted_at IS NULL`,
+    // Replies don't wait, so they are only found by whoever asks for them.
+    sql`event.kind = ${wantsReplies(query) ? "reply" : "post"}`,
     notBlocked(viewer, "event.authorId"),
-    ...(words ? [sql`event.search @@ ${wanted}`] : []),
+    ...(words.length > 0
+      ? [sql`event.search @@ websearch_to_tsquery('plain', ${words.map(inSearch).join(" ")})`]
+      : []),
     ...tags.map(
       (tag) => sql`${unless(tag)} EXISTS (
         SELECT FROM hashtags WHERE tag = ${tag.value} AND post_id = event.id
       )`,
     ),
     ...from.map(
+      (person) => sql`${unless(person)} ${isBy(sql.ref("event.authorId"), person.value)}`,
+    ),
+    ...to.map(
       (person) => sql`${unless(person)} EXISTS (
-        SELECT FROM users WHERE lower(handle) = ${person.value} AND id = event.author_id
+        SELECT FROM posts parent
+        WHERE parent.id = event.parent_id AND ${isBy(sql.ref("parent.authorId"), person.value)}
       )`,
     ),
-    ...(follows
-      ? [
-          sql`EXISTS (
-            SELECT FROM follows WHERE follower_id = ${viewer} AND followed_id = event.author_id
-          )`,
-        ]
-      : []),
+    ...filters.map((filter) => sql`${unless(filter)} ${named[filter.value]}`),
+    ...(likes > 0 ? [sql`event.likes >= ${likes}`] : []),
     ...(since ? [sql`event.published_at >= ${start(since)}`] : []),
     ...(until ? [sql`event.published_at < ${start(until)}`] : []),
   ];
   return sql`(${sql.join(rules, sql` AND `)})`;
 }
+
+const wantsReplies = ({ to, filters }: Query) =>
+  to.some(({ without }) => !without) ||
+  filters.some(({ value, without }) => value === "replies" && !without);
 
 interface Search {
   q: string;
@@ -107,8 +86,7 @@ interface Search {
 
 /**
  * "Latest" and "media" are in the order of time. In "top" a post counts as a month younger each
- * time its likes double. Replies are not found, for the same reason that they have no row in a home
- * feed: they don't wait.
+ * time its likes double.
  */
 export async function searchPosts(
   db: Database,
@@ -116,10 +94,11 @@ export async function searchPosts(
   { q, sort, cursor, timeZone = "UTC" }: Search,
 ): Promise<FeedPage> {
   const asOf = new Date().toISOString();
-  const query = parseQuery(q);
-  const { from, tags, ...rest } = query;
-  if (from.length === 0 && tags.length === 0 && !Object.values(rest).some(Boolean))
-    return { rows: [], next: null, asOf };
+  const query = parseQuery(oneLine(q));
+  const asksNothing = Object.values(query).every(
+    (part) => !part || (Array.isArray(part) && !part[0]),
+  );
+  if (asksNothing) return { rows: [], next: null, asOf };
 
   const reader: Reader = { viewer, mutedWords: null, timeZone };
   const after = readCursor(cursor);
@@ -154,7 +133,10 @@ export async function searchPosts(
   const shown = lines.slice(0, PAGE);
   const last = shown.at(-1);
   return {
-    rows: await toRows(db, reader, shown, { isWhole: sort === "media" }),
+    rows: await toRows(db, reader, shown, {
+      isWhole: sort === "media",
+      withParents: wantsReplies(query),
+    }),
     next: lines.length > PAGE && last ? writeCursor({ at: last.rank, id: last.id }) : null,
     asOf,
   };

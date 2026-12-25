@@ -9,6 +9,7 @@ import { isBlank, isValidText, MAX_WEIGHT, parseEntities } from "#/shared/text.t
 import { announce } from "../bus.ts";
 import { type Database, transact } from "../db.ts";
 import { forbidden, invalid } from "../errors.ts";
+import { searchable } from "../feeds/search.ts";
 import { typeOf } from "../media/file.ts";
 import { storage } from "../media/storage.ts";
 import { type Notice, notify } from "../notify.ts";
@@ -289,7 +290,15 @@ async function insertWritten(
 
   await tx
     .insertInto("posts")
-    .values({ ...post, parts: toJson(parts), hasMedia: mediaIds.length > 0 })
+    .values({
+      ...post,
+      parts: toJson(parts),
+      hasMedia: mediaIds.length > 0,
+      // A reply is out from the start. For everything else the publisher does this on the day.
+      ...(post.kind === "reply" && {
+        search: searchable(parts.map(({ text }) => text).join("\n")),
+      }),
+    })
     .execute();
   if (mediaIds.length > 0)
     await tx.updateTable("media").set({ postId: post.id }).where("id", "in", mediaIds).execute();

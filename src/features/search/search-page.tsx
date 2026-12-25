@@ -1,12 +1,15 @@
+import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type KeyboardEvent, useRef, useState } from "react";
 
-import { Feed } from "#/features/feed/feed.tsx";
+import { Feed, FeedSkeleton, Pages } from "#/features/feed/feed.tsx";
 import { SearchedFor } from "#/features/feed/post-text.tsx";
 import { MediaTiles } from "#/features/people/media-tiles.tsx";
 import { PeopleList } from "#/features/people/people-list.tsx";
+import { PersonRow } from "#/features/people/person-row.tsx";
 import { useMe } from "#/lib/me.ts";
-import { searchPeopleQuery, searchPostsQuery } from "#/lib/queries.ts";
+import { calledQuery, searchPeopleQuery, searchPostsQuery } from "#/lib/queries.ts";
+import { parseQuery } from "#/shared/search.ts";
 import { PageHeader, useGoBack } from "#/shell/page-header.tsx";
 import { useCompose } from "#/state/compose.tsx";
 import { rememberSearch } from "#/state/recent-searches.ts";
@@ -18,7 +21,7 @@ import { Tabs } from "#/ui/tabs.tsx";
 import { Explore } from "./explore.tsx";
 import { SearchHelp } from "./search-help.tsx";
 import { useSuggestionList } from "./suggestions.tsx";
-import { isTag, wordsIn } from "./words.ts";
+import { isTag, nameIn, wordsIn } from "./words.ts";
 
 const TABS = [
   { value: "top", label: "Top" },
@@ -144,19 +147,76 @@ function Found({ q, tab }: SearchPageProps) {
         empty={<Empty title={`Nobody called “${q}”`}>Try their handle, or a part of it.</Empty>}
       />
     );
+  if (tab === "top")
+    return (
+      <Pages key={name} name={name} failed="This didn’t load" skeleton={<FeedSkeleton />}>
+        <Top q={q} />
+      </Pages>
+    );
   const list = { name, query: searchPostsQuery(q, tab), empty: <NothingFound q={q} tab={tab} /> };
   return tab === "media" ? <MediaTiles {...list} /> : <Feed {...list} />;
 }
 
-const NothingFound = ({ q, tab }: SearchPageProps) => (
-  <>
-    <Empty title={tab === "media" ? `No photos or videos for “${q}”` : `Nothing for “${q}”`}>
-      Only posts that have gone out can be found, and only by whole words.
-    </Empty>
-    {/* Beside the page when there is room for a column. */}
-    <section className="mx-auto max-w-80 px-4 desk:hidden">
-      <h2 className="mb-1 text-14 font-strong">Narrow it down</h2>
-      <SearchHelp />
-    </section>
-  </>
-);
+/** Who is called like that, then the posts. */
+function Top({ q }: { q: string }) {
+  const { data } = useSuspenseInfiniteQuery(calledQuery(nameIn(q)));
+  const people = data.pages[0]?.items ?? [];
+  return (
+    <>
+      {people.length > 0 && (
+        <section className="border-b border-line pt-[30px] pb-3 max-tablet:mx-4 max-tablet:pt-5">
+          <div className="mb-1 flex items-baseline justify-between">
+            <h2 className="text-14 font-strong">People</h2>
+            <Link
+              to="/search"
+              search={{ q, tab: "people" }}
+              replace
+              className="hit rounded-[3px] text-13 text-ink-3 transition-colors duration-140 hover:text-ink"
+            >
+              See all
+            </Link>
+          </div>
+          <div className="max-tablet:-mx-4">
+            {people.slice(0, MOST_PEOPLE).map((person) => (
+              <PersonRow key={person.id} person={person} />
+            ))}
+          </div>
+        </section>
+      )}
+      <Feed
+        name={`search top ${q}`}
+        query={searchPostsQuery(q, "top")}
+        empty={
+          people.length > 0 ? (
+            <p className="py-10 text-center text-14 text-ink-3">No posts with these words</p>
+          ) : (
+            <NothingFound q={q} tab="top" />
+          )
+        }
+      />
+    </>
+  );
+}
+
+const MOST_PEOPLE = 3;
+
+function NothingFound({ q, tab }: SearchPageProps) {
+  const [unknown] = parseQuery(q).unknown;
+  const title = tab === "media" ? `No photos or videos for “${q}”` : `Nothing for “${q}”`;
+  if (!unknown)
+    return (
+      <Empty title={title}>
+        Only posts that have gone out can be found, and only by whole words.
+      </Empty>
+    );
+  return (
+    <>
+      <Empty title={title}>“{unknown}” isn’t something search understands.</Empty>
+      {/* Beside the page when there is room for a column. */}
+      <section className="mx-auto max-w-80 px-4 desk:hidden">
+        <h2 className="mb-1 text-14 font-strong">What it does understand</h2>
+        <SearchHelp />
+      </section>
+    </>
+  );
+}
