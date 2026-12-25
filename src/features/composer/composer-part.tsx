@@ -85,7 +85,11 @@ export function ComposerPart({
           <Unfold key="media">
             <Attachments
               media={media}
-              onChange={(next) => onChange({ media: next })}
+              onChange={(next) => {
+                onChange({ media: next });
+                // The button that took the last one away is gone as well.
+                if (next.length === 0) field.current?.focus();
+              }}
               onDescribe={onDescribe}
             />
           </Unfold>

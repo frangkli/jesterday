@@ -155,7 +155,11 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
           <Unfold>
             <Attachments
               media={media}
-              onChange={(next) => update({ media: next })}
+              onChange={(next) => {
+                update({ media: next });
+                // The button that took the last one away is gone as well.
+                if (next.length === 0) field.current?.focus();
+              }}
               onDescribe={(key) => describer.openWithPayload({ key })}
             />
           </Unfold>
