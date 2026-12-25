@@ -149,7 +149,7 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
       />
       <AnimatePresence initial={false}>
         {media.length > 0 && (
-          <Unfold>
+          <Unfold key="media">
             <Attachments
               media={media}
               onChange={(next) => {
@@ -161,10 +161,10 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
             />
           </Unfold>
         )}
+        {link && link !== closedLink && (
+          <LinkPreview key="link" url={link} onClose={() => update({ closedLink: link })} />
+        )}
       </AnimatePresence>
-      {link && link !== closedLink && (
-        <LinkPreview url={link} onClose={() => update({ closedLink: link })} />
-      )}
     </div>
   );
 

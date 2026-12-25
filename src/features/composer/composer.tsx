@@ -1,6 +1,13 @@
 import { AnimatePresence, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
-import { type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from "react";
+import {
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { Quote } from "#/features/feed/post.tsx";
 import { cn } from "#/lib/cn.ts";
@@ -46,11 +53,12 @@ import { flyToScheduled } from "./fly.ts";
 import { GifDialog } from "./gif-dialog.tsx";
 import { ReplyPolicyMenu } from "./reply-policy.tsx";
 import { ScheduleControl } from "./schedule-control.tsx";
-import { Rail, Remaining, TagsAndWarning } from "./small.tsx";
+import { AttachedCard, Rail, Remaining, TagsAndWarning } from "./small.tsx";
 import { TagDialog } from "./tag-dialog.tsx";
 import { Unfold } from "./unfold.tsx";
 import { useFiles } from "./use-files.ts";
 import { usePost } from "./use-post.ts";
+import { useQuote } from "./use-quote.ts";
 
 /** Until the box in the feed has closed and settled after posting. */
 const CLOSE_MS = 480;
@@ -184,6 +192,12 @@ export function Composer({
     add(dropped);
   });
 
+  const quoting = useQuote(part);
+  const removeQuote = () => {
+    quoting.remove();
+    fieldOf()?.focus();
+  };
+
   const addPart = () => {
     const added = newPart();
     updateDraft({ parts: parts.toSpliced(parts.indexOf(part) + 1, 0, added) });
@@ -285,11 +299,15 @@ export function Composer({
           ))}
         </AnimatePresence>
       </div>
-      {quote && (
-        <div inert>
-          <Quote quote={quote} />
-        </div>
-      )}
+      <AnimatePresence initial={false}>
+        {quote && (
+          <AttachedCard label="Remove the quote" onRemove={removeQuote}>
+            <div inert>
+              <Quote quote={quote} />
+            </div>
+          </AttachedCard>
+        )}
+      </AnimatePresence>
       <AnimatePresence initial={false}>
         {hasMedia && (
           <Unfold>
@@ -399,6 +417,10 @@ export function Composer({
       if (!target.closest("button, input, textarea, li")) focusAtEnd(fieldOf());
     },
     ...handlers,
+    onPaste: (event: ClipboardEvent) => {
+      handlers.onPaste(event);
+      void quoting.onPaste(event);
+    },
   };
 
   const dialogs = (

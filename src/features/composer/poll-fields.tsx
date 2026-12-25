@@ -5,8 +5,10 @@ import { useRef } from "react";
 import { settle } from "#/lib/motion.ts";
 import { LIMITS } from "#/shared/limits.ts";
 import { type DraftPoll, newAnswer } from "#/state/draft.ts";
-import { ChevronDownIcon, PlusIcon, SmallCloseIcon } from "#/ui/icons.tsx";
+import { ChevronDownIcon, PlusIcon } from "#/ui/icons.tsx";
 import { Menu, MenuChoice } from "#/ui/menu.tsx";
+
+import { TakeOut } from "./small.tsx";
 
 const HOUR = 60;
 const DAY = 24 * HOUR;
@@ -68,14 +70,11 @@ export function PollFields({ poll, onChange }: PollFieldsProps) {
                 className="field h-9 w-full pr-10 pl-3 text-14 max-tablet:h-11 max-tablet:text-16"
               />
               {answers.length > 2 && (
-                <button
-                  type="button"
-                  aria-label={`Remove answer ${index + 1}`}
+                <TakeOut
+                  label={`Remove answer ${index + 1}`}
                   onClick={() => remove(index)}
-                  className="press hit absolute! top-1.5 right-1.5 flex size-6 items-center justify-center rounded-md text-ink-3 hover:bg-fill hover:text-ink max-tablet:top-2.5"
-                >
-                  <SmallCloseIcon />
-                </button>
+                  className="top-1.5 right-1.5 max-tablet:top-2.5"
+                />
               )}
             </div>
           </m.div>

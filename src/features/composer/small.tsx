@@ -1,9 +1,11 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "#/lib/cn.ts";
 import type { Person } from "#/shared/contract.ts";
 import { Count } from "#/ui/count.tsx";
-import { CheckIcon, SmallPersonIcon } from "#/ui/icons.tsx";
+import { CheckIcon, SmallCloseIcon, SmallPersonIcon } from "#/ui/icons.tsx";
+
+import { Unfold } from "./unfold.tsx";
 
 /** The number of letters left shows from here on. */
 export const NEARLY_FULL = 40;
@@ -16,6 +18,44 @@ export const Remaining = ({ value }: { value: number }) =>
       {value < 0 && " over"}
     </span>
   );
+
+interface TakeOutProps {
+  label: string;
+  onClick: () => void;
+  /** Where it is, in whatever it takes out. */
+  className: string;
+}
+
+export const TakeOut = ({ label, onClick, className }: TakeOutProps) => (
+  <button
+    type="button"
+    aria-label={label}
+    onClick={onClick}
+    className={cn(
+      "press hit absolute! flex size-6 items-center justify-center rounded-md text-ink-3 hover:bg-fill hover:text-ink",
+      className,
+    )}
+  >
+    <SmallCloseIcon />
+  </button>
+);
+
+interface AttachedCardProps {
+  children: ReactNode;
+  /** Of the button that takes it out. */
+  label: string;
+  onRemove: () => void;
+}
+
+/** A link or a post that comes with the words. */
+export const AttachedCard = ({ children, label, onRemove }: AttachedCardProps) => (
+  <Unfold>
+    <div className="relative [&_a]:mb-0 [&_a]:pr-9">
+      {children}
+      <TakeOut label={label} onClick={onRemove} className="top-2.5 right-1.5" />
+    </div>
+  </Unfold>
+);
 
 interface RailProps {
   /** Counted from 0. */

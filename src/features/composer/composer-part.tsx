@@ -4,11 +4,11 @@ import { type KeyboardEvent, useEffect, useRef } from "react";
 import { cn } from "#/lib/cn.ts";
 import { focusAtEnd } from "#/lib/focus-at-end.ts";
 import { type DraftPart, isEmptyPart, lastLink } from "#/state/draft.ts";
-import { SmallCloseIcon } from "#/ui/icons.tsx";
 
 import { Attachments } from "./attachments.tsx";
 import { LinkPreview } from "./link-preview.tsx";
 import { PollFields } from "./poll-fields.tsx";
+import { TakeOut } from "./small.tsx";
 import { Unfold } from "./unfold.tsx";
 import { WritingField } from "./writing-field.tsx";
 
@@ -71,14 +71,7 @@ export function ComposerPart({
         className={cn("text-16", count > 1 && "pr-8")}
       />
       {count > 1 && (
-        <button
-          type="button"
-          aria-label={`Remove part ${index + 1}`}
-          onClick={onRemove}
-          className="press hit absolute! top-0 -right-1 flex size-6 items-center justify-center rounded-md text-ink-3 hover:bg-fill hover:text-ink"
-        >
-          <SmallCloseIcon />
-        </button>
+        <TakeOut label={`Remove part ${index + 1}`} onClick={onRemove} className="top-0 -right-1" />
       )}
       <AnimatePresence initial={false}>
         {media.length > 0 && (
@@ -99,10 +92,10 @@ export function ComposerPart({
             <PollFields poll={poll} onChange={(next) => onChange({ poll: next })} />
           </Unfold>
         )}
+        {link && link !== closedLink && (
+          <LinkPreview key="link" url={link} onClose={() => onChange({ closedLink: link })} />
+        )}
       </AnimatePresence>
-      {link && link !== closedLink && (
-        <LinkPreview url={link} onClose={() => onChange({ closedLink: link })} />
-      )}
     </div>
   );
 }
