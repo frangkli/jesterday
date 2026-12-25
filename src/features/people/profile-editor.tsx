@@ -6,6 +6,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Pages } from "#/features/feed/feed.tsx";
 import { api } from "#/lib/api.ts";
 import { changeName } from "#/lib/cache.ts";
+import { useHandleCheck } from "#/lib/handle-check.ts";
 import { useMe } from "#/lib/me.ts";
 import { uploadPhoto } from "#/lib/media/crop.ts";
 import { slide } from "#/lib/motion.ts";
@@ -22,7 +23,7 @@ import { TextField } from "#/ui/text-field.tsx";
 import { toast } from "#/ui/toast.ts";
 
 import { profileEditor } from "./edit-profile-button.tsx";
-import { HandleField, useHandleCheck } from "./handle-field.tsx";
+import { HandleField } from "./handle-field.tsx";
 import { PhotoCrop, type Shape } from "./photo-crop.tsx";
 
 export function ProfileEditor() {
@@ -82,7 +83,7 @@ function Editor({ handle, onDone }: { handle: string; onDone: () => void }) {
   useLetGo(avatar?.url);
   useLetGo(banner?.url);
   useLetGo(cropping?.url);
-  const { problem } = useHandleCheck(fields.handle, before.handle);
+  const { canUse } = useHandleCheck(fields.handle, before.handle);
 
   const isChanged =
     avatar !== undefined ||
@@ -182,7 +183,7 @@ function Editor({ handle, onDone }: { handle: string; onDone: () => void }) {
           <Button
             type="submit"
             variant="solid"
-            disabled={!isChanged || isBlank(fields.name) || problem !== null || save.isPending}
+            disabled={!isChanged || isBlank(fields.name) || !canUse || save.isPending}
           >
             {save.isPending ? "Saving…" : "Save"}
           </Button>

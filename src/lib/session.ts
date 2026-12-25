@@ -3,6 +3,8 @@ import type { AnyRouter } from "@tanstack/react-router";
 
 import { pageKey } from "#/state/layers.ts";
 
+import { tabStorage } from "./storage.ts";
+
 declare global {
   interface Window {
     /** Clerk's own code, on pages that need it. See src/features/account/clerk.tsx. */
@@ -18,9 +20,13 @@ let isLeaving = false;
 
 /**
  * Does what it takes to sign in or out, then loads `next` for whoever is signed in from there on.
- * It takes the place of the page we are on, so Back skips it.
+ * It takes the place of the page we are on, so Back skips it. `left` when nobody is signed in then.
  */
-export async function startOver(next: string, change?: () => Promise<unknown>) {
+export async function startOver(
+  next: string,
+  change?: () => Promise<unknown>,
+  what: "changed" | "left" = "changed",
+) {
   isLeaving = true;
   try {
     await change?.();
@@ -29,18 +35,23 @@ export async function startOver(next: string, change?: () => Promise<unknown>) {
     throw error;
   }
   // oxlint-disable-next-line unicorn/require-post-message-target-origin -- That is for windows.
-  tabs?.postMessage("changed");
+  tabs?.postMessage(what);
   location.replace(next);
 }
 
 /** Someone came or went elsewhere: shows the same address as it is for them. */
-export function catchUp() {
+export function reloadForSession() {
   if (!isLeaving) location.reload();
 }
 
 export function followOtherTabs() {
-  tabs?.addEventListener("message", catchUp);
-  return () => tabs?.removeEventListener("message", catchUp);
+  const follow = ({ data }: MessageEvent) => {
+    // Whoever comes next should not find what someone was about to answer.
+    if (data === "left") tabStorage.clear();
+    reloadForSession();
+  };
+  tabs?.addEventListener("message", follow);
+  return () => tabs?.removeEventListener("message", follow);
 }
 
 /**
@@ -57,7 +68,7 @@ const PLACE = "came-from";
 export function rememberPlace(router: AnyRouter) {
   router.subscribe("onBeforeLoad", ({ fromLocation, toLocation }) => {
     if (fromLocation && fromLocation.pathname !== "/sign-in" && toLocation.pathname === "/sign-in")
-      sessionStorage.setItem(
+      tabStorage.write(
         PLACE,
         JSON.stringify({ href: fromLocation.href, key: pageKey(fromLocation) }),
       );
@@ -69,10 +80,10 @@ export function rememberPlace(router: AnyRouter) {
  * one they left, so the router scrolls to where they were. Call it before the router reads it.
  */
 export function returnToPlace() {
-  const place = sessionStorage.getItem(PLACE);
+  const place = tabStorage.read(PLACE);
   if (!place || history.state) return;
   const { href, key }: { href: string; key: string } = JSON.parse(place);
   if (href !== location.pathname + location.search) return;
-  sessionStorage.removeItem(PLACE);
+  tabStorage.remove(PLACE);
   history.replaceState({ key, __TSR_key: key, __TSR_index: 0 }, "");
 }

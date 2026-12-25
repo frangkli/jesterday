@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { cn } from "#/lib/cn.ts";
+import { formatSeconds } from "#/lib/dates.ts";
 import { cancelUpload, retryUpload, useUpload } from "#/lib/media/uploads.ts";
 import { quick, settle } from "#/lib/motion.ts";
 import type { Attachment } from "#/state/draft.ts";
@@ -276,8 +277,6 @@ function Tile({
 }
 
 const fill = "size-full rounded-[inherit] object-cover dark:brightness-92";
-const clock = (seconds: number) =>
-  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
 /** GIFs from a search are silent videos. One from a file is a picture like any other. */
 export const isFilm = ({ kind, url }: Attachment["shown"]) =>
@@ -298,7 +297,7 @@ function Picture({ one: { shown, saved, alt } }: { one: Attachment }) {
           </span>
           {saved.seconds !== null && (
             <span className="absolute right-2 bottom-2 rounded-[5px] bg-black/60 px-1.5 text-11 leading-5 font-medium text-white tabular-nums">
-              {clock(saved.seconds)}
+              {formatSeconds(saved.seconds)}
             </span>
           )}
         </span>

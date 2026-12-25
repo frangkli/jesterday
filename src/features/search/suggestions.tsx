@@ -31,12 +31,12 @@ function useSuggestions(typed: string): Suggestion[] {
     placeholderData: keepPreviousData,
   });
   const { data: trends = [] } = useQuery(trendsQuery);
-  const recent = useRecentSearches();
+  const { searches } = useRecentSearches();
   const start = typed.toLowerCase().replace(/^#/, "");
   const starts = (text: string) => text.toLowerCase().startsWith(start);
   return [
     { kind: "words", words: typed },
-    ...recent
+    ...searches
       .filter((words) => words !== typed && words.toLowerCase().startsWith(typed.toLowerCase()))
       .slice(0, OTHERS)
       .map((words) => ({ kind: "recent" as const, words })),

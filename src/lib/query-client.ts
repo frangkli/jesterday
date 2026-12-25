@@ -13,7 +13,7 @@ declare module "@tanstack/react-query" {
 }
 
 /** The server answered, and asking again would get the same answer. */
-const isFinal = (error: unknown) => error instanceof ORPCError && error.status < 500;
+export const isFinal = (error: unknown) => error instanceof ORPCError && error.status < 500;
 
 /** What to tell someone. The server's own words when it refused, otherwise ours. */
 export const explain = (error: unknown, fallback: string) =>

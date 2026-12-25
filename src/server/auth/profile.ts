@@ -4,7 +4,7 @@ import pg from "pg";
 
 import type { Me, Profile } from "#/shared/contract.ts";
 import { newId } from "#/shared/id.ts";
-import { type HandleProblem, handleProblem, LIMITS } from "#/shared/limits.ts";
+import { HANDLE_WORDS, type HandleProblem, handleProblem, LIMITS } from "#/shared/limits.ts";
 
 import { announce } from "../bus.ts";
 import { type Database, transact } from "../db.ts";
@@ -227,22 +227,15 @@ export async function removeProfile(db: Database, viewer: string, typed: string)
   });
 }
 
-const PROBLEMS: Record<HandleProblem, string> = {
-  short: `A handle has at least ${LIMITS.handleMin} characters.`,
-  long: `A handle has at most ${LIMITS.handleMax} characters.`,
-  characters: "A handle can only have letters, numbers and _.",
-  reserved: "That handle is not available.",
-};
-
 function checkHandle(handle: string) {
   const problem = handleProblem(handle);
-  if (problem) throw invalid(PROBLEMS[problem]);
+  if (problem) throw invalid(HANDLE_WORDS[problem]);
 }
 
 /** What to tell someone when the database refused their handle. Any other error stays what it is. */
 function handleTaken(error: unknown) {
   return error instanceof pg.DatabaseError && error.constraint === "users_handle"
-    ? new ORPCError("HANDLE_TAKEN", { status: 409, message: "That handle is taken." })
+    ? new ORPCError("HANDLE_TAKEN", { status: 409, message: HANDLE_WORDS.taken })
     : error;
 }
 

@@ -1,11 +1,12 @@
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
-import { useDeferredValue, useEffect, useState } from "react";
+import { useDeferredValue, useState } from "react";
 
 import { More, Pages } from "#/features/feed/feed.tsx";
 import { api } from "#/lib/api.ts";
 import { useMe } from "#/lib/me.ts";
 import { type Gif, gifsQuery, reportPick } from "#/lib/media/gifs.ts";
 import { explain } from "#/lib/query-client.ts";
+import { usePaused } from "#/lib/use-paused.ts";
 import { newId } from "#/shared/id.ts";
 import type { Attachment } from "#/state/draft.ts";
 import type { DialogHandle } from "#/ui/dialog-handle.ts";
@@ -47,13 +48,8 @@ interface PickerProps {
 
 function Picker({ klipyKey, onPick }: PickerProps) {
   const [typed, setTyped] = useState("");
-  const [words, setWords] = useState("");
-  useEffect(() => {
-    const timer = setTimeout(() => setWords(typed.trim()), REST_MS);
-    return () => clearTimeout(timer);
-  }, [typed]);
   // The ones before stay until the next ones are here.
-  const q = useDeferredValue(words);
+  const q = useDeferredValue(usePaused(typed.trim(), REST_MS));
 
   const pick = async (gif: Gif) => {
     const { film, still, title } = gif;

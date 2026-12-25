@@ -1,50 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, useId, useRef, useState } from "react";
 
-import { api, orpc } from "#/lib/api.ts";
+import { api } from "#/lib/api.ts";
 import { cn } from "#/lib/cn.ts";
+import { useHandleCheck } from "#/lib/handle-check.ts";
 import { meQuery, useMe } from "#/lib/me.ts";
 import { explain } from "#/lib/query-client.ts";
 import { signOut } from "#/lib/sign-out.ts";
 import { useTypedEarly } from "#/lib/typed-early.ts";
 import type { Me } from "#/shared/contract.ts";
-import { type HandleProblem, handleProblem, LIMITS } from "#/shared/limits.ts";
 import { Button, TextButton } from "#/ui/button.tsx";
 
 import { StepTitle } from "./frame.tsx";
-
-/** Typing stops for this long before we ask whether a handle is free. */
-const PAUSE_MS = 250;
-
-const PROBLEMS: Record<HandleProblem | "taken", string> = {
-  short: `At least ${LIMITS.handleMin} characters.`,
-  long: `At most ${LIMITS.handleMax} characters.`,
-  characters: "Only letters, numbers and _.",
-  reserved: "That one isn’t available.",
-  taken: "Someone already has that one.",
-};
-
-/** What there is to say about a handle while it is being typed. */
-function useHandleCheck(handle: string) {
-  const [settled, setSettled] = useState(handle);
-  useEffect(() => {
-    const timer = setTimeout(setSettled, PAUSE_MS, handle);
-    return () => clearTimeout(timer);
-  }, [handle]);
-  const wrong = handle ? handleProblem(handle) : null;
-  const { data } = useQuery({
-    ...orpc.me.handle.queryOptions({ input: { handle: settled } }),
-    enabled: settled !== "" && handleProblem(settled) === null,
-  });
-  const answer = settled === handle ? data : undefined;
-  const problem = wrong ?? answer?.problem ?? null;
-  return {
-    /** Too short is only wrong once someone stops there. */
-    isWrong: problem !== null && (problem !== "short" || settled === handle),
-    words: problem ? PROBLEMS[problem] : answer ? "Nobody has it yet." : "",
-    canUse: handle !== "" && problem === null,
-  };
-}
 
 /** The one thing nobody else can have, so it comes first. It makes the profile. */
 export function HandleStep({
@@ -55,13 +22,13 @@ export function HandleStep({
   onDone: () => void;
 }) {
   const client = useQueryClient();
-  const { features } = useMe();
+  const me = useMe();
   const note = useId();
   const [handle, setHandle] = useState(suggestion.handle);
   const field = useRef<HTMLInputElement>(null);
   const type = (typed: string) => setHandle(typed.trim().replace(/^@/, ""));
   useTypedEarly(field, type);
-  const check = useHandleCheck(handle);
+  const check = useHandleCheck(handle, "");
   const { mutate, isPending, error } = useMutation({
     mutationFn: () => api.me.setup({ handle, name: suggestion.name || handle }),
     onSuccess: async () => {
@@ -109,7 +76,10 @@ export function HandleStep({
         role="status"
         className={cn("mt-2 h-5 text-14", isWrong ? "text-liked" : "text-ink-3")}
       >
-        {check.words || (error && explain(error, "That didn’t get saved. Check your connection."))}
+        {check.words ??
+          (check.isFree
+            ? "Nobody has it yet."
+            : error && explain(error, "That didn’t get saved. Check your connection."))}
       </p>
       <Button
         type="submit"
@@ -121,8 +91,7 @@ export function HandleStep({
         Continue
       </Button>
       <p className="mt-6 text-14 text-ink-3">
-        Not the right account?{" "}
-        <TextButton onClick={() => void signOut(features)}>Sign out</TextButton>
+        Not the right account? <TextButton onClick={() => void signOut(me)}>Sign out</TextButton>
       </p>
     </form>
   );

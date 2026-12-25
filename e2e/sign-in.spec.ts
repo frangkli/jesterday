@@ -71,7 +71,7 @@ test("someone new gets in with a code, chooses a handle and is back where they w
   await expect(heading(page, "Choose a handle")).toBeVisible();
   const handle = page.getByRole("textbox", { name: "Handle" });
   await handle.fill("martaruiz");
-  await expect(page.getByText("Someone already has that one.")).toBeVisible();
+  await expect(page.getByText("Someone else has that handle.")).toBeVisible();
   await handle.fill(`ann${Date.now() % 1e9}`);
   await expect(page.getByText("Nobody has it yet.")).toBeVisible();
   await page.keyboard.press("Enter");

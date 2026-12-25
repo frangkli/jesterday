@@ -6,7 +6,7 @@ import { Pages } from "#/features/feed/feed.tsx";
 import { PeopleSkeleton } from "#/features/people/people-list.tsx";
 import { PersonRow } from "#/features/people/person-row.tsx";
 import { suggestedQuery, trendsQuery } from "#/lib/queries.ts";
-import { forgetAllSearches, forgetSearch, useRecentSearches } from "#/state/recent-searches.ts";
+import { useRecentSearches } from "#/state/recent-searches.ts";
 import { formatCount } from "#/ui/count.tsx";
 import { Gliding } from "#/ui/gliding.tsx";
 import { ClockIcon, SmallCloseIcon } from "#/ui/icons.tsx";
@@ -41,7 +41,7 @@ const Section = ({ title, end, children }: SectionProps) => (
 );
 
 function Recent({ onSearch }: { onSearch: (words: string) => void }) {
-  const searches = useRecentSearches();
+  const { searches, forget, forgetAll } = useRecentSearches();
   const box = useRef<HTMLUListElement>(null);
   if (searches.length === 0) return null;
   return (
@@ -50,7 +50,7 @@ function Recent({ onSearch }: { onSearch: (words: string) => void }) {
       end={
         <button
           type="button"
-          onClick={forgetAllSearches}
+          onClick={forgetAll}
           className="hit rounded-[3px] text-13 text-ink-3 transition-colors duration-140 hover:text-ink"
         >
           Clear
@@ -78,7 +78,7 @@ function Recent({ onSearch }: { onSearch: (words: string) => void }) {
               <button
                 type="button"
                 aria-label={`Forget ${words}`}
-                onClick={() => forgetSearch(words)}
+                onClick={() => forget(words)}
                 className="press hit flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-3 hover:bg-fill hover:text-ink"
               >
                 <SmallCloseIcon />

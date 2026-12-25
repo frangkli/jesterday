@@ -70,3 +70,45 @@ test("another tab shows what you did in this one, and follows you to a new handl
   expect((await rename("tomhale")).ok()).toBe(true);
   await expect(other).toHaveURL(/\/tomhale\/followers$/);
 });
+
+test("a draft goes along with who wrote it, and the next one finds nothing", async ({
+  context,
+  page,
+}) => {
+  await signIn(context, "samwhitlock");
+  const words = unique("Only on this device");
+  await open(page, "/search");
+  await page.getByRole("main").getByRole("searchbox").fill("a secret");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/a\+secret$/);
+  await page.getByRole("button", { name: "New post" }).first().click();
+  await page.getByRole("dialog").getByRole("textbox").first().fill(words);
+  await open(page, "/about");
+  await page.getByRole("button", { name: "Your account" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible();
+  const left = await page.evaluate(() =>
+    [localStorage, sessionStorage].map((kept) => JSON.stringify(kept)).join(),
+  );
+  expect(left).not.toContain(words);
+  expect(left).not.toContain("a secret");
+
+  await signIn(context, "samwhitlock");
+  const answer = await context.request.get("/api/v1/drafts");
+  expect(await answer.text()).toContain(words);
+});
+
+test("with storage blocked the page still comes alive", async ({ context, page }) => {
+  await signIn(context, "frangkli");
+  await page.addInitScript(() => {
+    for (const name of ["localStorage", "sessionStorage"])
+      Object.defineProperty(window, name, {
+        get() {
+          throw new DOMException("Not allowed", "SecurityError");
+        },
+      });
+  });
+  await open(page, "/martaruiz");
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+});

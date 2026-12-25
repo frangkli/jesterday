@@ -46,11 +46,12 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
 );
 
 function Delete() {
-  const { person, features } = useMe();
+  const me = useMe();
+  const { person } = me;
   const [typed, setTyped] = useState("");
   const { mutate, isPending, isSuccess, error } = useMutation({
     mutationFn: () => api.me.remove({ handle: typed }),
-    onSuccess: () => signOut(features),
+    onSuccess: () => signOut(me),
   });
   if (!person) return null;
   const isSure = typed.trim().replace(/^@/, "").toLowerCase() === person.handle.toLowerCase();

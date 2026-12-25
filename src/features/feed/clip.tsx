@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import { cn } from "#/lib/cn.ts";
+import { formatSeconds } from "#/lib/dates.ts";
 import type { Media } from "#/shared/contract.ts";
 import { ExpandIcon, MutedIcon, PauseIcon, PlayIcon, ShrinkIcon, SoundIcon } from "#/ui/icons.tsx";
 
@@ -20,10 +21,6 @@ declare global {
     webkitEnterFullscreen?: () => void;
   }
 }
-
-/** "0:07" */
-const clock = (seconds: number) =>
-  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
 /** Runs by itself while it is on screen. */
 export const Gif = ({ gif }: { gif: Media }) =>
@@ -219,7 +216,7 @@ export function Video({ clip }: { clip: Media }) {
             showsTools && "opacity-0",
           )}
         >
-          {clock(seconds - (isPlaying ? time : 0))}
+          {formatSeconds(seconds - (isPlaying ? time : 0))}
         </span>
       </span>
 
@@ -243,8 +240,8 @@ export function Video({ clip }: { clip: Media }) {
             }}
           />
           <span className="shrink-0">
-            {clock(time)}
-            <span className="@max-[300px]:hidden"> / {clock(seconds)}</span>
+            {formatSeconds(time)}
+            <span className="@max-[300px]:hidden"> / {formatSeconds(seconds)}</span>
           </span>
         </span>
         <Tool label={isFull ? "Leave full screen" : "Full screen"} onClick={expand}>
