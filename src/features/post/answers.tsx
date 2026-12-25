@@ -35,7 +35,8 @@ export function Answers({ post, sort, onSort }: AnswersProps) {
   return (
     <>
       {me ? (
-        <Suspense>
+        // As tall as the box, so the replies don't move when it comes.
+        <Suspense fallback={<div className="h-16.5 border-y border-line max-tablet:mx-4" />}>
           <ReplyBox post={post} />
         </Suspense>
       ) : (
