@@ -17,6 +17,7 @@ import { lazy, type ReactNode, Suspense, useEffect } from "react";
 
 import { LightboxProvider } from "#/features/feed/lightbox.tsx";
 import { meQuery, useMe } from "#/lib/me.ts";
+import { pressAgain, REMEMBER_PRESS } from "#/lib/pressed-early.ts";
 import { followOtherTabs } from "#/lib/session.ts";
 import { SITE, shareTags } from "#/lib/share.ts";
 import { keepClicksSteady } from "#/lib/steady-clicks.ts";
@@ -86,6 +87,7 @@ function Document({ children }: { children: ReactNode }) {
       <head>
         <meta name="theme-color" content={themeColor(theme)} suppressHydrationWarning />
         <ScriptOnce>{START_SCRIPT}</ScriptOnce>
+        <ScriptOnce>{REMEMBER_PRESS}</ScriptOnce>
         <HeadContent />
       </head>
       <body>
@@ -97,6 +99,15 @@ function Document({ children }: { children: ReactNode }) {
 }
 
 const Nothing = () => null;
+
+/** Beside what opens over the page, so it is there when that is. */
+function PressAgain() {
+  useEffect(() => {
+    // Menus get to know their buttons once all of this is on the page.
+    setTimeout(pressAgain);
+  }, []);
+  return null;
+}
 
 function Root() {
   const clock = Route.useLoaderData();
@@ -124,6 +135,7 @@ function Root() {
                       <Overlays />
                       {person && <MemberOverlays />}
                       {features.signIn && (person || setup) && <KeepSession />}
+                      <PressAgain />
                     </Suspense>
                   </CatchBoundary>
                 )}
