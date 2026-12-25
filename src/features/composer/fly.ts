@@ -1,7 +1,35 @@
+import { useState, useSyncExternalStore } from "react";
+
 const FLIGHT_MS = 460;
 const CATCH_MS = 280;
 /** Around the words. */
 const EDGE = { x: 10, y: 5 };
+
+/** How many are on their way. */
+let flying = 0;
+const listeners = new Set<() => void>();
+
+function change(by: number) {
+  flying += by;
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+/** What it was before the date took off, until it lands. */
+export function useLanded(count: number) {
+  const isFlying = useSyncExternalStore(
+    subscribe,
+    () => flying > 0,
+    () => false,
+  );
+  const [landed, setLanded] = useState(count);
+  if (!isFlying && landed !== count) setLanded(count);
+  return landed;
+}
 
 const middleOf = (element: Element) => {
   const { left, top, width, height } = element.getBoundingClientRect();
@@ -35,6 +63,7 @@ export function flyToScheduled(date: HTMLElement, words: string) {
   outer.append(inner);
   document.body.append(outer);
 
+  change(1);
   const timing = { duration: FLIGHT_MS, fill: "forwards" } as const;
   outer.animate(
     { translate: ["0 0", `${to.x - from.x}px 0`] },
@@ -51,6 +80,7 @@ export function flyToScheduled(date: HTMLElement, words: string) {
   );
   flight.addEventListener("finish", () => {
     outer.remove();
+    change(-1);
     icon.animate({ scale: [1, 1.2, 1] }, { duration: CATCH_MS, easing: "ease-out" });
   });
 }

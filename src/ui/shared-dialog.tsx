@@ -86,8 +86,7 @@ export function SharedDialog<Payload>({
     >
       {({ payload }) => (
         <Dialog.Portal>
-          {/* Also over another dialog that it was opened from. */}
-          <Dialog.Backdrop forceRender className={backdropClass} />
+          <Dialog.Backdrop className={backdropClass} />
           <Dialog.Viewport
             style={isPhone ? visible : undefined}
             // A size of its own, so what is in it can be measured by the room above the keyboard.
@@ -105,7 +104,7 @@ export function SharedDialog<Payload>({
               }
               className={cn(
                 isPhone
-                  ? "sheet w-full rounded-t-[22px] bg-floating pb-[env(safe-area-inset-bottom)] shadow-dialog outline-none"
+                  ? "dialog sheet w-full rounded-t-[22px] bg-floating pb-(--safe-bottom) shadow-dialog outline-none"
                   : dialogClass,
                 "flex max-h-full flex-col tablet:w-full tablet:max-w-110",
                 className,

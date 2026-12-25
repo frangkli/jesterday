@@ -121,7 +121,9 @@ export function Calendar({ value, range, onSelect, onDone, busy }: CalendarProps
           aria-expanded={choosingMonth}
           className="press hit flex h-8 items-center gap-0.5 rounded-lg pr-1.5 pl-2 text-14 font-medium hover:bg-fill max-tablet:text-16"
         >
-          {choosingMonth ? year : `${MONTHS[month.getMonth()]} ${year}`}
+          <span aria-live="polite">
+            {choosingMonth ? year : `${MONTHS[month.getMonth()]} ${year}`}
+          </span>
           <ChevronDownIcon
             className={cn(
               "text-ink-3 transition-[rotate] duration-200 ease-out",

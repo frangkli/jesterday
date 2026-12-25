@@ -87,13 +87,18 @@ export const onDeviceQuery = {
   staleTime: 0,
 } as const;
 
+/** A post to quote. Null when it is gone, or not out yet. */
+export async function findQuotable(client: QueryClient, id: string) {
+  const found = await client.fetchQuery(postQuery(id)).catch(() => null);
+  return found && !isGone(found.post) && found.post.publishedAt ? found.post : null;
+}
+
 /** Goes on with one from the account, with the post it quotes if that is still there. */
 export function useOpenAccountDraft() {
   const client = useQueryClient();
   return async (draft: AccountDraft) => {
     const { quoteId } = draft.body;
-    const found = quoteId && (await client.fetchQuery(postQuery(quoteId)).catch(() => null));
-    const quote = found && !isGone(found.post) ? found.post : null;
+    const quote = quoteId ? await findQuotable(client, quoteId) : null;
     if (quoteId && !quote) toast("The post you were quoting is gone", undefined, "note");
     openDraft(fromAccount(draft, quote));
   };

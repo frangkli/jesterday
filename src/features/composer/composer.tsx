@@ -1,12 +1,21 @@
 import { AnimatePresence, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
-import { type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from "react";
+import {
+  type ClipboardEvent,
+  Fragment,
+  type KeyboardEvent,
+  type MouseEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { Quote } from "#/features/feed/post.tsx";
 import { cn } from "#/lib/cn.ts";
 import { formatDayShort, formatTime } from "#/lib/dates.ts";
 import { isSameDay } from "#/lib/days.ts";
 import { hasAllFiles, uploadsOf } from "#/lib/drafts.ts";
+import { focusAtEnd } from "#/lib/focus-at-end.ts";
 import { withMod } from "#/lib/keys.ts";
 import { useMe } from "#/lib/me.ts";
 import { quick, settle } from "#/lib/motion.ts";
@@ -45,15 +54,17 @@ import { flyToScheduled } from "./fly.ts";
 import { GifDialog } from "./gif-dialog.tsx";
 import { ReplyPolicyMenu } from "./reply-policy.tsx";
 import { ScheduleControl } from "./schedule-control.tsx";
-import { Rail, Remaining, TagsAndWarning } from "./small.tsx";
+import { AttachedCard, Rail, Remaining, TagsAndWarning } from "./small.tsx";
 import { TagDialog } from "./tag-dialog.tsx";
+import { Unfold } from "./unfold.tsx";
 import { useFiles } from "./use-files.ts";
 import { usePost } from "./use-post.ts";
+import { useQuote } from "./use-quote.ts";
 
 /** Until the box in the feed has closed and settled after posting. */
 const CLOSE_MS = 480;
-/** The number of letters left shows from here on. */
-const NEARLY_FULL = 40;
+/** Of what is being written, in pixels. */
+const LINE = 24;
 
 /** Below a long text, a part that is just opening would stay under the edge of the screen. */
 function keepInSight(field: HTMLElement | null) {
@@ -109,9 +120,9 @@ export function Composer({
   const due = dueOf(draft, clock);
   const remaining = remainingIn(part.text);
   const hasMedia = parts.some(({ media }) => media.length > 0);
-  /** Nothing but words so far. */
-  const isAlone = parts.length === 1 && !quote && !hasMedia && !part.poll;
   const hasPoll = parts.some(({ poll }) => poll !== null);
+  const isOnlyWords = parts.length === 1 && !quote && !hasMedia && !hasPoll;
+  const room = expanded && isOnlyWords ? (isInline ? 2 : 2.5) * LINE : LINE;
 
   const fieldOf = (key = part.key) =>
     root.current?.querySelector<HTMLTextAreaElement>(`[data-part="${key}"] textarea`) ?? null;
@@ -182,6 +193,12 @@ export function Composer({
     add(dropped);
   });
 
+  const quoting = useQuote(part);
+  const removeQuote = () => {
+    quoting.remove();
+    fieldOf()?.focus();
+  };
+
   const addPart = () => {
     const added = newPart();
     updateDraft({ parts: parts.toSpliced(parts.indexOf(part) + 1, 0, added) });
@@ -196,9 +213,7 @@ export function Composer({
     if (!removed || !next) return;
     updateDraft({ parts: parts.toSpliced(index, 1) });
     setActiveKey(next.key);
-    const field = fieldOf(next.key);
-    field?.focus();
-    field?.setSelectionRange(field.value.length, field.value.length);
+    focusAtEnd(fieldOf(next.key));
     if (isEmptyPart(removed)) return;
     toast("Part removed", {
       label: "Undo",
@@ -234,7 +249,7 @@ export function Composer({
       You can’t edit it later, and people will see if you delete it.
     </p>
   );
-  const left = remaining <= NEARLY_FULL && <Remaining value={remaining} />;
+  const left = <Remaining value={remaining} />;
 
   const placeholderOf = (index: number) => {
     if (parts[index]?.poll) return "Ask something";
@@ -251,58 +266,63 @@ export function Composer({
       )}
     >
       {place !== "screen" && me && <Avatar person={me} size={24} className="absolute! left-4" />}
-      <div className={cn(!expanded && "pr-46")}>
-        {/* Another draft is another set of parts. They only move within one. */}
-        <AnimatePresence key={draft.id} initial={false}>
-          {parts.map((one, index) => (
-            <m.div
-              key={one.key}
-              initial={{ height: 0, opacity: 0, overflowY: "clip" }}
-              // A photo in someone's hand may leave its part.
-              animate={{ height: "auto", opacity: 1, transitionEnd: { overflowY: "visible" } }}
-              exit={{ height: 0, opacity: 0, overflowY: "clip" }}
-              transition={settle}
-              onUpdate={() => keepInSight(fieldOf(one.key))}
-              className="relative"
-            >
-              {parts.length > 1 && (
-                <Rail index={index} count={parts.length} isUnderPhoto={place !== "screen"} />
-              )}
-              <div className={cn(index > 0 && "pt-4")}>
-                <ComposerPart
-                  part={one}
-                  index={index}
-                  count={parts.length}
-                  placeholder={placeholderOf(index)}
-                  room={isAlone && expanded ? (isInline ? "min-h-12" : "min-h-15") : "min-h-6"}
-                  autoFocus={focusKey === one.key}
-                  readOnly={isWaiting}
-                  onChange={(changes) => updatePart(one.key, changes)}
-                  onFocus={() => {
-                    setActive(true);
-                    setActiveKey(one.key);
-                  }}
-                  onRemove={() => removePart(one.key)}
-                  onDescribe={(key) => describer.openWithPayload({ key })}
-                />
-              </div>
-            </m.div>
-          ))}
-        </AnimatePresence>
-      </div>
-      {quote && (
-        <div inert>
-          <Quote quote={quote} />
+      {/* With another draft everything is another. Things only move within one. */}
+      <Fragment key={draft.id}>
+        <div className={cn(!expanded && "pr-46")}>
+          <AnimatePresence initial={false}>
+            {parts.map((one, index) => (
+              <Unfold
+                key={one.key}
+                onUpdate={() => keepInSight(fieldOf(one.key))}
+                className="relative"
+              >
+                {parts.length > 1 && (
+                  <Rail index={index} count={parts.length} isUnderPhoto={place !== "screen"} />
+                )}
+                <div className={cn(index > 0 && "pt-4")}>
+                  <ComposerPart
+                    part={one}
+                    index={index}
+                    count={parts.length}
+                    placeholder={placeholderOf(index)}
+                    room={room}
+                    autoFocus={focusKey === one.key}
+                    readOnly={isWaiting}
+                    onChange={(changes) => updatePart(one.key, changes)}
+                    onFocus={() => {
+                      setActive(true);
+                      setActiveKey(one.key);
+                    }}
+                    onRemove={() => removePart(one.key)}
+                    onDescribe={(key) => describer.openWithPayload({ key })}
+                  />
+                </div>
+              </Unfold>
+            ))}
+          </AnimatePresence>
         </div>
-      )}
-      {hasMedia && (
-        <TagsAndWarning
-          tagged={tagged}
-          onTag={() => tagger.openWithPayload(true)}
-          sensitive={sensitive}
-          onSensitive={() => updateDraft({ sensitive: !sensitive })}
-        />
-      )}
+        <AnimatePresence initial={false}>
+          {quote && (
+            <AttachedCard label="Remove the quote" onRemove={removeQuote}>
+              <div inert>
+                <Quote quote={quote} />
+              </div>
+            </AttachedCard>
+          )}
+        </AnimatePresence>
+        <AnimatePresence initial={false}>
+          {hasMedia && (
+            <Unfold>
+              <TagsAndWarning
+                tagged={tagged}
+                onTag={() => tagger.openWithPayload(true)}
+                sensitive={sensitive}
+                onSensitive={() => updateDraft({ sensitive: !sensitive })}
+              />
+            </Unfold>
+          )}
+        </AnimatePresence>
+      </Fragment>
       {place !== "screen" && (
         <AnimatePresence initial={false}>
           {expanded && (
@@ -394,12 +414,16 @@ export function Composer({
     "data-composer": place,
     tabIndex: -1,
     onKeyDown,
-    // Anywhere in the box that isn't a button puts you in the text.
+    // Anywhere in the box that isn't a button puts you at the end of the text.
     onClick: ({ target, currentTarget }: MouseEvent) => {
       if (!(target instanceof Element) || !currentTarget.contains(target)) return;
-      if (!target.closest("button, input, textarea, li")) fieldOf()?.focus();
+      if (!target.closest("button, input, textarea, li")) focusAtEnd(fieldOf());
     },
     ...handlers,
+    onPaste: (event: ClipboardEvent) => {
+      handlers.onPaste(event);
+      void quoting.onPaste(event);
+    },
   };
 
   const dialogs = (
@@ -427,7 +451,7 @@ export function Composer({
           {note}
           {left}
         </div>
-        <div className="flex items-center gap-2 border-t border-line py-2 pr-4 pb-[max(8px,env(safe-area-inset-bottom))] pl-[5.5px]">
+        <div className="flex items-center gap-2 border-t border-line py-2 pr-4 pb-[max(8px,var(--safe-bottom))] pl-[5.5px]">
           {tools}
         </div>
         {dialogs}

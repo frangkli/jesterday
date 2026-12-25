@@ -116,7 +116,8 @@ describe("at the same moment", () => {
       ]);
       expect(refused).toBeNull();
     }
-    expect(await world.as(ann).scheduled.list()).toEqual([]);
+    const kept = await world.as(ann).scheduled.list();
+    expect(kept.every(({ post }) => "gone" in post)).toBe(true);
   });
 
   test("two people save something under one id", async () => {

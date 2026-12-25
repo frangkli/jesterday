@@ -1,4 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
+import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
@@ -10,6 +11,7 @@ import { DropHint } from "#/features/composer/drop-hint.tsx";
 import { GifDialog } from "#/features/composer/gif-dialog.tsx";
 import { LinkPreview } from "#/features/composer/link-preview.tsx";
 import { Remaining } from "#/features/composer/small.tsx";
+import { Unfold } from "#/features/composer/unfold.tsx";
 import { useFiles } from "#/features/composer/use-files.ts";
 import { WritingField } from "#/features/composer/writing-field.tsx";
 import { PostText } from "#/features/feed/post-text.tsx";
@@ -33,9 +35,6 @@ import { Avatar } from "#/ui/avatar.tsx";
 import { Button } from "#/ui/button.tsx";
 import { createDialog } from "#/ui/dialog-handle.ts";
 import { toast } from "#/ui/toast.ts";
-
-/** The number of letters left shows from here on. */
-const NEARLY_FULL = 40;
 
 interface ReplyFormProps {
   post: PlainPost;
@@ -145,21 +144,27 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
         readOnly={isWaiting}
         placeholder={`Reply to ${first}`}
         label="Your reply"
-        className={cn(
-          isOnPage ? "text-15 touch:text-16" : "text-16",
-          !isOnPage && media.length === 0 && "min-h-15",
-        )}
+        room={isOnPage || media.length > 0 ? undefined : 60}
+        className={isOnPage ? "text-15 touch:text-16" : "text-16"}
       />
-      {media.length > 0 && (
-        <Attachments
-          media={media}
-          onChange={(next) => update({ media: next })}
-          onDescribe={(key) => describer.openWithPayload({ key })}
-        />
-      )}
-      {link && link !== closedLink && (
-        <LinkPreview url={link} onClose={() => update({ closedLink: link })} />
-      )}
+      <AnimatePresence initial={false}>
+        {media.length > 0 && (
+          <Unfold key="media">
+            <Attachments
+              media={media}
+              onChange={(next) => {
+                update({ media: next });
+                // The button that took the last one away is gone as well.
+                if (next.length === 0) field.current?.focus();
+              }}
+              onDescribe={(key) => describer.openWithPayload({ key })}
+            />
+          </Unfold>
+        )}
+        {link && link !== closedLink && (
+          <LinkPreview key="link" url={link} onClose={() => update({ closedLink: link })} />
+        )}
+      </AnimatePresence>
     </div>
   );
 
@@ -174,7 +179,7 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
         />
       </div>
       <span className="ml-auto flex items-center gap-3">
-        {remaining <= NEARLY_FULL && <Remaining value={remaining} />}
+        <Remaining value={remaining} />
         <Button
           type="submit"
           variant={canSend ? "solid" : "outline"}
@@ -223,7 +228,7 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
         ) : (
           <AutoHeight>{body}</AutoHeight>
         )}
-        <div className="flex items-center p-1.5 max-tablet:border-t max-tablet:border-line max-tablet:py-2 max-tablet:pr-4 max-tablet:pb-[max(8px,env(safe-area-inset-bottom))]">
+        <div className="flex items-center p-1.5 max-tablet:border-t max-tablet:border-line max-tablet:py-2 max-tablet:pr-4 max-tablet:pb-[max(8px,var(--safe-bottom))]">
           {tools}
         </div>
         <DropHint show={isOver} />

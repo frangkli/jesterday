@@ -23,7 +23,7 @@ import {
   suggestedQuery,
   trendsQuery,
 } from "#/lib/queries.ts";
-import { useWaiting } from "#/lib/scheduled.ts";
+import { isGoingOut, useWaiting } from "#/lib/scheduled.ts";
 import type { Person, ScheduledItem } from "#/shared/contract.ts";
 import { useCompose } from "#/state/compose.tsx";
 import { AutoHeight } from "#/ui/auto-height.tsx";
@@ -132,7 +132,7 @@ const NewHere = () => (
 );
 
 function GoingOutNext() {
-  const scheduled = useWaiting(useSuspenseQuery(scheduledQuery).data);
+  const scheduled = useWaiting(useSuspenseQuery(scheduledQuery).data).filter(isGoingOut);
   if (scheduled.length === 0) return null;
   return (
     <Section

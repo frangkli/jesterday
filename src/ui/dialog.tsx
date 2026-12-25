@@ -11,7 +11,7 @@ export const backdropClass =
   "scrim fixed inset-0 z-30 bg-scrim transition-opacity duration-200 ease-soft data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:duration-140";
 
 export const dialogClass =
-  "pop rounded-2xl bg-floating shadow-dialog outline-none data-starting-style:translate-y-1 data-starting-style:scale-97 data-ending-style:scale-98";
+  "dialog pop rounded-2xl bg-floating shadow-dialog outline-none data-starting-style:translate-y-1 data-starting-style:scale-97 data-ending-style:scale-98";
 
 interface QuestionProps extends Question {
   /** Where the keyboard goes afterwards. */

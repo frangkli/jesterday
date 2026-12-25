@@ -14,6 +14,7 @@ import type {
   PlainPost,
   Post,
   ReplyPolicy,
+  ScheduledItem,
   ReportReason,
 } from "#/shared/contract.ts";
 import { newId } from "#/shared/id.ts";
@@ -249,6 +250,28 @@ export function useUnrepost() {
         },
       );
     });
+}
+
+/** Takes a repost that won't go out off your list. Nobody else hears of it. */
+export function useDropRepost() {
+  const send = useSend();
+  return ({ id, post }: ScheduledItem) =>
+    send((change, client) =>
+      change(
+        { kind: "repost", repost: null },
+        {
+          mutationKey: keyOf(post.id),
+          mutationFn: () => api.posts.remove({ id }),
+          onSuccess: () => {
+            client.setQueryData(scheduledQuery.queryKey, (items) =>
+              items?.filter((item) => item.id !== id),
+            );
+            void refreshOwn(client);
+          },
+          meta: { failed: "The repost is still there." },
+        },
+      ),
+    );
 }
 
 /** Deletes a post of yours, or a reply. Where it was, a note takes its place. */

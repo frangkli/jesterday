@@ -8,6 +8,7 @@ import { type Database, transact } from "../db.ts";
 import { refreshLink } from "../media/link.ts";
 import { type Notice, notify } from "../notify.ts";
 import { addCounts } from "./counts.ts";
+import { isLost } from "./lost.ts";
 import type { StoredPart } from "./parts.ts";
 
 export const BATCH = 100;
@@ -74,7 +75,7 @@ async function publishBatch(tx: Database, posts: DuePosts) {
     tx,
     due.flatMap((post) => post.quoteId ?? post.repostOfId ?? []),
   );
-  const lost = await dropLostReposts(tx, due, targets);
+  const lost = await dropLostReposts(tx, due);
   // Deleted while waiting: it only gets a time, so that its note shows up today.
   const out = due.filter((post) => !post.deletedAt && !lost.has(post.id));
 
@@ -130,27 +131,18 @@ async function lockTargets(tx: Database, ids: string[]): Promise<Targets> {
   return new Map(rows.map((row) => [row.id, row]));
 }
 
-/** Removes reposts of what can't be seen any more, without a note: their authors deleted nothing. */
-async function dropLostReposts(tx: Database, due: Due[], targets: Targets) {
-  const reposts = due.filter((post) => post.repostOfId && !post.deletedAt);
+async function dropLostReposts(tx: Database, due: Due[]) {
+  const reposts = due.flatMap(({ id, repostOfId, deletedAt }) =>
+    repostOfId && !deletedAt ? id : [],
+  );
   if (reposts.length === 0) return new Set<string>();
-  const { rows: blocked } = await sql<{ id: string }>`
-    SELECT repost.id FROM posts repost
-    JOIN posts original ON original.id = repost.repost_of_id
-    JOIN blocks ON (blocker_id, blocked_id) = (repost.author_id, original.author_id)
-      OR (blocked_id, blocker_id) = (repost.author_id, original.author_id)
-    WHERE repost.id = ANY(${reposts.map((post) => post.id)})
-  `.execute(tx);
-  const lost = new Set([
-    ...blocked.map((repost) => repost.id),
-    ...reposts.flatMap(({ id, repostOfId }) => (targets.get(repostOfId!)?.deletedAt ? id : [])),
-  ]);
-  if (lost.size > 0)
-    await tx
-      .deleteFrom("posts")
-      .where("id", "in", [...lost])
-      .execute();
-  return lost;
+  const lost = await tx
+    .deleteFrom("posts")
+    .where("id", "in", reposts)
+    .where(isLost)
+    .returning("id")
+    .execute();
+  return new Set(lost.map(({ id }) => id));
 }
 
 async function countPosts(tx: Database, ids: string[]) {

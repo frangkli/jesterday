@@ -6,6 +6,7 @@ import { isBlank } from "#/shared/text.ts";
 import { type Draft, isEmptyPart, lastLink, toBody } from "#/state/draft.ts";
 
 import { api } from "./api.ts";
+import { isGone } from "./cache.ts";
 import { usePendingChanges, useSend } from "./changes.ts";
 import { readMe, useMe } from "./me.ts";
 import { refreshOwn } from "./posts.ts";
@@ -135,11 +136,14 @@ export function useWaiting(items: ScheduledItem[]) {
   return useMemo(() => include(items, sending), [items, sending]);
 }
 
+/** Not a repost of something that was deleted or can't be seen any more. */
+export const isGoingOut = ({ post }: ScheduledItem) => !isGone(post);
+
 /** For the number beside Scheduled. */
 export function useWaitingCount() {
   const { person, scheduled } = useMe();
   // Watched here, so it is kept current on pages that don't show the list itself.
   const { data } = useQuery({ ...scheduledQuery, enabled: person !== null });
   const sending = usePendingChanges<ScheduledItem>(KEY);
-  return data ? include(data, sending).length : scheduled + sending.length;
+  return data ? include(data, sending).filter(isGoingOut).length : scheduled + sending.length;
 }

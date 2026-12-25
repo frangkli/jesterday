@@ -4,7 +4,7 @@ import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 
 
 import { postLink } from "#/features/feed/row.tsx";
 import { cn } from "#/lib/cn.ts";
-import { type Clock, formatDay, monthFromNow } from "#/lib/dates.ts";
+import { formatDay, monthFromNow } from "#/lib/dates.ts";
 import { quick } from "#/lib/motion.ts";
 import { useTypedEarly } from "#/lib/typed-early.ts";
 import { isBlank, MAX_WEIGHT } from "#/shared/text.ts";
@@ -24,7 +24,12 @@ const ROLL_MS = 950;
 const FIRST_MS = 250;
 const NEXT_MS = 130;
 
-function passing(from: Date, to: Date, clock: Clock) {
+/** The dates run once. Whoever comes back finds the page as they left it. */
+let haveRun = false;
+
+function usePassing(from: Date, to: Date) {
+  const clock = useClock();
+  const [run] = useState(() => !haveRun);
   const name = (date: Date) => {
     const day = formatDay(date, clock);
     return day === formatDay(clock.now, clock) ? "Today" : day;
@@ -33,7 +38,7 @@ function passing(from: Date, to: Date, clock: Clock) {
     const share = step / (STEPS - 1);
     return name(new Date(from.getTime() + share * (to.getTime() - from.getTime())));
   });
-  return { days, first: days[0] };
+  return { days: run ? days : days.slice(-1), first: days[0], run };
 }
 
 /** The day it was written, the words, and the day people read them. Under each other on a phone. */
@@ -48,6 +53,9 @@ const dateText = "text-22 tracking-[-0.018em] max-tablet:text-15 max-tablet:trac
  * others wrote a while ago and that arrive today, and a line of your own that arrives in a month.
  */
 export function Welcome({ arrivals }: { arrivals: Arrival[] }) {
+  useEffect(() => {
+    haveRun = true;
+  }, []);
   return (
     <main className="mx-auto flex min-h-dvh max-w-236 flex-col px-6 max-tablet:px-5">
       <header className="flex h-19 shrink-0 items-center justify-between max-tablet:h-16">
@@ -87,9 +95,8 @@ export function Welcome({ arrivals }: { arrivals: Arrival[] }) {
 }
 
 function ArrivedLine({ arrival, delay }: { arrival: Arrival; delay: number }) {
-  const clock = useClock();
   const { author, text, writtenAt, publishedAt } = arrival;
-  const { days, first } = passing(new Date(writtenAt), new Date(publishedAt), clock);
+  const { days, first, run } = usePassing(new Date(writtenAt), new Date(publishedAt));
   return (
     <Link
       {...postLink(arrival)}
@@ -103,7 +110,11 @@ function ArrivedLine({ arrival, delay }: { arrival: Arrival; delay: number }) {
         {first}
       </span>
       <span className={cn(wordsCell, largeText, "text-pretty wrap-anywhere")}>
-        <span dir="auto" className="comes-up" style={{ animationDelay: `${delay + ROLL_MS}ms` }}>
+        <span
+          dir="auto"
+          className={cn(run && "comes-up")}
+          style={{ animationDelay: `${delay + ROLL_MS}ms` }}
+        >
           {text}
         </span>{" "}
         <span className="text-15 tracking-normal text-ink-3 hover-fade group-hover/line:text-ink group-hover/line:duration-0">
@@ -129,7 +140,7 @@ function YourLine() {
   const words = typed ?? kept;
   const field = useRef<HTMLTextAreaElement>(null);
   const hasWords = !isBlank(words);
-  const { days, first } = passing(clock.now, monthFromNow(clock), clock);
+  const { days, first } = usePassing(clock.now, monthFromNow(clock));
 
   useTypedEarly(field, setTyped);
   useEffect(() => {
@@ -145,11 +156,7 @@ function YourLine() {
     event?.preventDefault();
     if (!hasWords) return;
     keepWords(words.trim());
-    const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    void router.navigate({
-      to: "/sign-in",
-      viewTransition: isStill ? false : { types: ["line"] },
-    });
+    void router.navigate({ to: "/sign-in" });
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;

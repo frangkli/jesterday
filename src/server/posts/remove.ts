@@ -5,6 +5,7 @@ import { type Database, transact } from "../db.ts";
 import { notFound } from "../errors.ts";
 import { removeFiles } from "../media/storage.ts";
 import { addCounts } from "./counts.ts";
+import { isLost } from "./lost.ts";
 
 /**
  * Deletes a post, a reply or a repost of the viewer. What was in it is gone at once, and the row
@@ -13,9 +14,9 @@ import { addCounts } from "./counts.ts";
 export async function removePost(db: Database, viewer: string, id: string) {
   const files = await transact(db, async (tx) => {
     // The publisher holds reposts before it counts them on the original. Take them in that order.
-    await tx
+    const reposts = await tx
       .selectFrom("posts")
-      .select("id")
+      .select(["authorId", "publishedAt", "deletedAt"])
       .where("repostOfId", "=", id)
       .orderBy("id", "desc")
       .forUpdate()
@@ -40,11 +41,13 @@ export async function removePost(db: Database, viewer: string, id: string) {
       return uploads;
     }
 
-    const reposts = await tx
+    // The ones that are still waiting stay until their day, so whoever planned them can see why they
+    // don't go out.
+    await tx
       .deleteFrom("posts")
       .where("repostOfId", "=", id)
+      .where("publishedAt", "is not", null)
       .where("deletedAt", "is", null)
-      .returning(["authorId", "publishedAt"])
       .execute();
     await addCounts(tx, [
       ...(post.parentId ? [{ id: post.parentId, replies: -1 }] : []),
@@ -62,7 +65,7 @@ export async function removePost(db: Database, viewer: string, id: string) {
       tx,
       { kind: "deleted", id, authorId: viewer },
       ...reposts
-        .filter((repost) => repost.publishedAt === null)
+        .filter((repost) => repost.publishedAt === null && repost.deletedAt === null)
         .map(({ authorId }) => ({ kind: "scheduled" as const, to: authorId })),
     );
     return uploads;
@@ -134,6 +137,16 @@ export const removeRepost = (db: Database, viewer: string, postId: string) =>
   transact(db, (tx) => takeBack(tx, viewer, postId));
 
 async function takeBack(tx: Database, viewer: string, postId: string) {
+  const lost = await tx
+    .deleteFrom("posts")
+    .where("authorId", "=", viewer)
+    .where("repostOfId", "=", postId)
+    .where("publishedAt", "is", null)
+    .where("deletedAt", "is", null)
+    .where(isLost)
+    .returning("id")
+    .executeTakeFirst();
+  if (lost) return announce(tx, { kind: "scheduled", to: viewer });
   const repost = await tx
     .updateTable("posts")
     .set({ deletedAt: now })

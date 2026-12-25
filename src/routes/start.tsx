@@ -20,6 +20,8 @@ export const Route = createFileRoute("/start")({
     if (!me.person || !step) throw redirect({ href: next ?? "/" });
     return { step };
   },
+  // Each step runs the loader, so the last one finds its people waiting.
+  loaderDeps: ({ search: { step } }) => ({ step }),
   loader: ({ context: { queryClient, me } }) => {
     if (me.person) void queryClient.prefetchQuery(suggestedQuery);
   },

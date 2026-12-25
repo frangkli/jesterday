@@ -1,9 +1,17 @@
-import { type KeyboardEvent, type ReactNode, type RefObject, useRef } from "react";
+import { useReducedMotion } from "motion/react";
+import * as m from "motion/react-m";
+import { type KeyboardEvent, type ReactNode, type RefObject, useId, useRef } from "react";
 
 import { cn } from "#/lib/cn.ts";
+import { settle } from "#/lib/motion.ts";
 import { MAX_TEXT_UNITS, MAX_WEIGHT, parseEntities, weightedLength } from "#/shared/text.ts";
+import { remainingIn } from "#/state/draft.ts";
 
+import { NEARLY_FULL } from "./small.tsx";
 import { useSuggestions } from "./suggestions.tsx";
+
+/** From here on a screen reader is told that there is little room left. */
+const HURRY = 20;
 
 interface WritingFieldProps {
   /** Lets the owner put the keyboard in it. */
@@ -18,7 +26,8 @@ interface WritingFieldProps {
   readOnly?: boolean;
   /** Finds the field by the post it answers. */
   "data-reply-field"?: string;
-  /** For the size of the text, and how much room there is before there is any. */
+  /** How tall it is at least, in pixels. */
+  room?: number;
   className?: string;
 }
 
@@ -34,13 +43,21 @@ export function WritingField({
   placeholder,
   label,
   onKeyDown,
+  room = 0,
   className,
   ...field
 }: WritingFieldProps) {
   const copy = useRef<HTMLDivElement>(null);
+  const isStill = useReducedMotion();
   const suggestions = useSuggestions({ field: ref, copy, text: value });
+  const leftId = useId();
+  const left = remainingIn(value);
   return (
-    <div
+    <m.div
+      initial={false}
+      // In step with whatever opens below it, so together they are one movement.
+      animate={{ minHeight: `${room}px` }}
+      transition={isStill ? { duration: 0 } : settle}
       className={cn(
         "grid min-w-0 grid-cols-[minmax(0,1fr)] wrap-anywhere whitespace-pre-wrap *:col-start-1 *:row-start-1",
         className,
@@ -59,6 +76,7 @@ export function WritingField({
         maxLength={MAX_TEXT_UNITS}
         placeholder={placeholder}
         aria-label={label}
+        aria-describedby={leftId}
         onChange={(event) => {
           onChange(event.target.value);
           suggestions.look();
@@ -70,7 +88,15 @@ export function WritingField({
         className="block w-full min-w-0 resize-none overflow-hidden bg-transparent tracking-[inherit] wrap-anywhere outline-none [font:inherit]"
       />
       {suggestions.list}
-    </div>
+      <span id={leftId} className="sr-only">
+        {left < 0 ? `${-left} letters too many` : left <= NEARLY_FULL && `${left} letters left`}
+      </span>
+      {/* Said while someone types, so without a number that changes with every letter. */}
+      <span role="status" className="sr-only">
+        {suggestions.said ||
+          (left < 0 ? "Too long" : left <= HURRY && `Up to ${HURRY} letters left`)}
+      </span>
+    </m.div>
   );
 }
 

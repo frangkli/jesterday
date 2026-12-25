@@ -269,8 +269,10 @@ const ScheduledItem = z.object({
   what: z.enum(["post", "repost"]),
   writtenAt: When,
   dueAt: When,
-  /** Your own post. For a repost, the post it repeats. */
+  /** Your own post. For a repost, the post it repeats. When that is gone, the repost doesn't go out. */
   post: PostOrGone,
+  /** Who wrote what a repost repeats, also when that is gone. */
+  originalAuthor: z.optional(Person),
 });
 export type ScheduledItem = z.infer<typeof ScheduledItem>;
 

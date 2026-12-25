@@ -1,6 +1,7 @@
 import { Link, linkOptions, useLocation } from "@tanstack/react-router";
 import type { ComponentType, SVGProps } from "react";
 
+import { useLanded } from "#/features/composer/fly.ts";
 import { useRefreshFeed } from "#/features/feed/new-posts.tsx";
 import { cn } from "#/lib/cn.ts";
 import { useMe } from "#/lib/me.ts";
@@ -37,7 +38,7 @@ const place = <Where,>(label: string, link: Where, icon: Icon, count = 0) => ({
 /** The places you can always go to, with what is waiting there. */
 export function useDestinations() {
   const { person, unread } = useMe();
-  const scheduled = useWaitingCount();
+  const scheduled = useLanded(useWaitingCount());
   const { pathname, search: here } = useLocation();
   const last = useLastFeed();
   const feed = pathname === "/" ? here.feed : last;

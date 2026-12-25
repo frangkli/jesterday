@@ -10,6 +10,7 @@ import { draftsQuery } from "#/lib/queries.ts";
 import type { DraftBody, Media } from "#/shared/contract.ts";
 import { useCompose } from "#/state/compose.tsx";
 import { forgetDraft, openDraft, toBody } from "#/state/draft.ts";
+import { AutoHeight } from "#/ui/auto-height.tsx";
 import { IconButton } from "#/ui/button.tsx";
 import type { DialogHandle } from "#/ui/dialog-handle.ts";
 import { Empty } from "#/ui/empty.tsx";
@@ -82,29 +83,33 @@ function Drafts({ onClose }: { onClose: () => void }) {
     if (!compose.isOpen) compose.open();
   };
   return (
-    <div className="min-h-80 overflow-y-auto overscroll-contain px-2.5 pb-3 max-tablet:h-[70dvh] max-tablet:px-1.5">
-      {!items && <Waiting />}
-      {items?.length === 0 && (
-        <Empty title="No drafts">
-          When you close a post before it’s finished, you can keep it here.
-        </Empty>
-      )}
-      <AnimatePresence initial={false}>
-        {items?.map((item) => (
-          <m.div
-            key={item.id}
-            exit={{ height: 0, opacity: 0 }}
-            transition={settle}
-            className="overflow-y-clip"
-          >
-            <DraftRow
-              item={item}
-              onOpen={() => void open(item)}
-              onDelete={() => void item.remove()}
-            />
-          </m.div>
-        ))}
-      </AnimatePresence>
+    <div className="overflow-y-auto overscroll-contain">
+      <AutoHeight>
+        <div className="px-2.5 pb-3 max-tablet:px-1.5">
+          {!items && <Waiting />}
+          {items?.length === 0 && (
+            <Empty title="No drafts">
+              When you close a post before it’s finished, you can keep it here.
+            </Empty>
+          )}
+          <AnimatePresence initial={false}>
+            {items?.map((item) => (
+              <m.div
+                key={item.id}
+                exit={{ height: 0, opacity: 0 }}
+                transition={settle}
+                className="overflow-y-clip"
+              >
+                <DraftRow
+                  item={item}
+                  onOpen={() => void open(item)}
+                  onDelete={() => void item.remove()}
+                />
+              </m.div>
+            ))}
+          </AnimatePresence>
+        </div>
+      </AutoHeight>
     </div>
   );
 }

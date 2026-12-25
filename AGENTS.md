@@ -39,6 +39,7 @@ A social site like X with one twist: posts, quotes and reposts go out later, nev
 - What pages ask for is in `src/lib/queries.ts`, for a route's loader and its components alike. Use `load` and `orNotFound` from `src/lib/load.ts` in a loader.
 - Lists of posts are a `Feed`, lists of people a `PeopleList`, anything else long uses `Rows`. They draw only what is near the screen.
 - A dialog is a `SharedDialog` with a handle from `createDialog`. When closing would lose something, what is in it says so with `useUnsaved`. For a yes or no there is `ask`.
+- What comes and goes while someone writes is an `Unfold`, and a box that follows the height of what is in it an `AutoHeight`. They go together.
 - When rows of a list change places, wrap the list in `Gliding`. Buttons that switch something on and off are a `StateButton`.
 - What someone puts away leaves a line with Undo in its place in lists that are `Selective`, through `foldPost`. Elsewhere a toast says it.
 - Videos and GIFs play through `src/features/feed/autoplay.ts`, which knows what is on screen, who asked for less movement and who saves data.

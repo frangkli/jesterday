@@ -41,15 +41,23 @@ function nameCard(postId: string | undefined) {
   }
 }
 
+/** Between the welcome page and signing in, where what someone wrote goes along. */
+function isWithLine({ fromLocation, toLocation }: Move) {
+  const ends = new Set([fromLocation?.pathname, toLocation.pathname]);
+  return ends.has("/") && ends.has("/sign-in");
+}
+
 let swiped = false;
 
 /** For the router's defaultViewTransition. `false` means no animation. */
 export function transitionTypes(move: Move) {
   const postId = postOf(move);
   const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const skip = swiped || isSamePage(move) || isStill || !postId;
+  const skip = swiped || isSamePage(move) || isStill;
   swiped = false;
   if (skip) return false;
+  if (isWithLine(move)) return ["line"];
+  if (!postId) return false;
   nameCard(postId);
   return ["post"];
 }

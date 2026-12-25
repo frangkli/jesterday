@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { LinkCard } from "#/features/feed/post.tsx";
 import { linkQuery } from "#/lib/queries.ts";
 import { usePaused } from "#/lib/use-paused.ts";
-import { SmallCloseIcon } from "#/ui/icons.tsx";
+
+import { AttachedCard } from "./small.tsx";
 
 /** After this long without typing, an address is finished and worth looking at. */
 const REST_MS = 500;
@@ -14,16 +15,8 @@ export function LinkPreview({ url, onClose }: { url: string; onClose: () => void
   const { data: link } = useQuery({ ...linkQuery(url), enabled: paused === url });
   if (!link) return null;
   return (
-    <div className="relative [&>a]:mb-0 [&>a]:pr-7">
+    <AttachedCard label="Remove the preview" onRemove={onClose}>
       <LinkCard link={link} />
-      <button
-        type="button"
-        aria-label="Remove the preview"
-        onClick={onClose}
-        className="press hit absolute! top-4 right-1.5 flex size-6 items-center justify-center rounded-md text-ink-3 hover:bg-fill hover:text-ink"
-      >
-        <SmallCloseIcon />
-      </button>
-    </div>
+    </AttachedCard>
   );
 }

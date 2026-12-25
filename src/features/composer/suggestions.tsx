@@ -4,6 +4,7 @@ import { type KeyboardEvent, type RefObject, useDeferredValue, useId, useState }
 
 import { orpc } from "#/lib/api.ts";
 import { cn } from "#/lib/cn.ts";
+import { plural } from "#/lib/plural.ts";
 import type { Person } from "#/shared/contract.ts";
 import { Avatar } from "#/ui/avatar.tsx";
 import { useFloating } from "#/ui/surface.tsx";
@@ -143,9 +144,12 @@ export function useSuggestions({ field, copy, text }: Options) {
     contextElement: copy.current ?? undefined,
   };
 
+  const count = matches.length;
   return {
     look,
     onKeyDown,
+    /** What there is to choose from, for whoever can't see it. */
+    said: isOpen && (token.kind === "#" ? plural(count, "tag") : plural(count, "person", "people")),
     field: {
       onSelect: look,
       "aria-autocomplete": "list" as const,
@@ -163,7 +167,13 @@ export function useSuggestions({ field, copy, text }: Options) {
             collisionPadding={12}
             className="z-50"
           >
-            <Popover.Popup initialFocus={false} finalFocus={false} className={popup}>
+            <Popover.Popup
+              // The list in it has a role and a name. This is only the box around it.
+              role="presentation"
+              initialFocus={false}
+              finalFocus={false}
+              className={popup}
+            >
               <div id={id} role="listbox" aria-label={token?.kind === "#" ? "Tags" : "People"}>
                 {matches.map((match, index) => (
                   <Option

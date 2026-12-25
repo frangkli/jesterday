@@ -46,5 +46,8 @@ export const param = <Schema extends z.ZodMiniType>(schema: Schema) =>
   // oxlint-disable-next-line promise/valid-params -- This is the catch of zod.
   z.catch(z.optional(schema), undefined);
 
-/** Where to go afterwards. Only addresses of our own, or a link could lead people elsewhere. */
-export const OwnAddress = z.string().check(z.regex(/^\/(?![/\\])/));
+/**
+ * Where to go afterwards. Only addresses of our own, or a link could lead people elsewhere. Without
+ * control characters, because browsers drop those first and then read something else than we did.
+ */
+export const OwnAddress = z.string().check(z.regex(/^\/(?![/\\])\P{Cc}*$/u));

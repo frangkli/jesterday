@@ -443,15 +443,37 @@
     transition-duration: 0ms;
   }
 
-  /* Comes up from the bottom of a phone as one solid piece, and follows a finger that pulls it. */
+  /* The page is dimmed once. A dialog with another one on top of it dims by itself. */
+  .dialog {
+    position: relative;
+  }
+  .dialog::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    border-radius: inherit;
+    background: var(--scrim);
+    opacity: 0;
+    transition: opacity 200ms var(--ease-soft);
+    pointer-events: none;
+  }
+  .dialog[data-nested-dialog-open]::before {
+    opacity: 1;
+  }
+
+  /*
+   * Comes up from the bottom of a phone as one solid piece, and follows a finger that pulls it. While
+   * it does, Base UI writes the transform itself, so this has to be one too and not a translate.
+   */
   .sheet {
     --sheet-away: calc(100% + 24px);
-    translate: 0 var(--drawer-swipe-movement-y, 0px);
-    transition: translate 420ms cubic-bezier(0.32, 0.72, 0, 1);
+    transform: translateY(var(--drawer-swipe-movement-y, 0px));
+    transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1);
   }
   .sheet[data-starting-style],
   .sheet[data-ending-style] {
-    translate: 0 var(--sheet-away);
+    transform: translateY(var(--sheet-away));
   }
   .sheet[data-ending-style] {
     transition-duration: 260ms;
@@ -629,7 +651,7 @@
 
 /*
  * From a feed to a post and back only the opened post moves, and from the welcome page to signing in
- * only what someone wrote there. The rest of the page swaps at once.
+ * and back only what someone wrote there. The rest of the page swaps at once.
  */
 :root {
   view-transition-name: none;
@@ -686,6 +708,7 @@
   }
   .sheet[data-starting-style],
   .sheet[data-ending-style] {
+    transform: none;
     opacity: 0;
   }
 }
