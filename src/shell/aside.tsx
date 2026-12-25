@@ -26,8 +26,8 @@ import {
 import { isGoingOut, useWaiting } from "#/lib/scheduled.ts";
 import type { Person, ScheduledItem } from "#/shared/contract.ts";
 import { useCompose } from "#/state/compose.tsx";
-import { AutoHeight } from "#/ui/auto-height.tsx";
 import { formatCount } from "#/ui/count.tsx";
+import { Glide } from "#/ui/glide.tsx";
 import { Day } from "#/ui/time.tsx";
 
 /**
@@ -187,16 +187,13 @@ function NextPost({ item: { what, post, dueAt } }: { item: ScheduledItem }) {
 function InThisPost({ people }: { people: Person[] }) {
   return (
     <Section title={people.length === 1 ? "Written by" : "In this post"}>
-      {/* What is below glides when a bio turns out longer or shorter than what stood in for it. */}
-      <AutoHeight>
-        <ul>
-          {people.map((person) => (
-            <li key={person.id} className="py-2">
-              <WithBio person={person} />
-            </li>
-          ))}
-        </ul>
-      </AutoHeight>
+      <ul>
+        {people.map((person) => (
+          <li key={person.id} className="py-2">
+            <WithBio person={person} />
+          </li>
+        ))}
+      </ul>
     </Section>
   );
 }
@@ -207,17 +204,26 @@ function WithBio({ person }: { person: Person }) {
   return (
     <>
       <PersonLine person={person} action={profile && <FollowButton person={profile} />} />
-      {isPending && (
-        <span className="mt-3 mb-1.5 flex flex-col gap-2.5">
-          <span className="skeleton h-2.5 rounded-full" />
-          <span className="skeleton h-2.5 w-3/5 rounded-full" />
-        </span>
-      )}
-      {profile?.bio && (
-        <p dir="auto" className="mt-1.5 line-clamp-3 text-14 text-pretty wrap-anywhere text-ink-2">
-          {profile.bio}
-        </p>
-      )}
+      {/* What is below moves along when a bio is longer or shorter than what stood in for it. */}
+      <Glide value={{ kind: isPending ? "waiting" : "there", bio: profile?.bio }}>
+        {({ kind, bio }) =>
+          kind === "waiting" ? (
+            <span className="mt-3 mb-1.5 flex flex-col gap-2.5">
+              <span className="skeleton h-2.5 rounded-full" />
+              <span className="skeleton h-2.5 w-3/5 rounded-full" />
+            </span>
+          ) : (
+            bio && (
+              <p
+                dir="auto"
+                className="mt-1.5 line-clamp-3 text-14 text-pretty wrap-anywhere text-ink-2"
+              >
+                {bio}
+              </p>
+            )
+          )
+        }
+      </Glide>
     </>
   );
 }

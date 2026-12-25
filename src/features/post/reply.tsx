@@ -2,12 +2,13 @@ import { useQueryClient, useSuspenseInfiniteQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router";
 import { createContext, type ReactNode, use, useLayoutEffect, useRef, useState } from "react";
 
-import { FeedSkeleton, More } from "#/features/feed/feed.tsx";
+import { More } from "#/features/feed/feed.tsx";
 import { FoldLine, useFold } from "#/features/feed/fold.tsx";
 import { ReplyActions } from "#/features/feed/post-actions.tsx";
 import { GONE, People, PostAge, PostBody } from "#/features/feed/post.tsx";
 import { postLink, Row } from "#/features/feed/row.tsx";
 import { Rows } from "#/features/feed/rows.tsx";
+import { FeedSkeleton } from "#/features/feed/skeleton.tsx";
 import { PersonAvatar, PersonName } from "#/features/people/person-link.tsx";
 import { isGone } from "#/lib/cache.ts";
 import { cn } from "#/lib/cn.ts";

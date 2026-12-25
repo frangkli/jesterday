@@ -2,7 +2,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { Suspense } from "react";
 
 import { FollowButton } from "#/features/people/follow-button.tsx";
-import { PeopleSkeleton } from "#/features/people/people-list.tsx";
+import { PeopleSkeleton } from "#/features/people/people-skeleton.tsx";
 import { useMe } from "#/lib/me.ts";
 import { suggestedQuery } from "#/lib/queries.ts";
 import { Avatar } from "#/ui/avatar.tsx";

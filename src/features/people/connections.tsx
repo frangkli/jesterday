@@ -1,7 +1,6 @@
-import { type QueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "@tanstack/react-router";
 
-import { load } from "#/lib/load.ts";
 import { useMe } from "#/lib/me.ts";
 import { type Connection, connectionsQuery, profileQuery } from "#/lib/queries.ts";
 import type { PersonCard } from "#/shared/contract.ts";
@@ -48,27 +47,18 @@ const EMPTY: Record<Connection, string> = {
   following: "When this account follows someone, they show up here.",
 };
 
-interface LoaderArgs {
-  context: { queryClient: QueryClient };
-  params: { handle: string };
-}
-
 const Follower = ({ item }: { item: PersonCard }) => <PersonRow person={item} areFollowers />;
 
 /** The three lists are the same page with other people. */
-export const connections = (what: Connection) => ({
-  loader: ({ context: { queryClient }, params: { handle } }: LoaderArgs) =>
-    load(queryClient.ensureInfiniteQueryData(connectionsQuery(handle, what))),
-  component: function Connections() {
-    const { handle } = useParams({ from: "/_app/$handle/_people" });
-    const { person: me } = useMe();
-    return (
-      <PeopleList
-        name={`${handle} ${what}`}
-        query={connectionsQuery(handle, what)}
-        {...(what === "followers" && handle === me?.handle && { row: Follower })}
-        empty={<Empty title="Nobody yet">{EMPTY[what]}</Empty>}
-      />
-    );
-  },
-});
+export function Connections({ what }: { what: Connection }) {
+  const { handle } = useParams({ from: "/_app/$handle/_people" });
+  const { person: me } = useMe();
+  return (
+    <PeopleList
+      name={`${handle} ${what}`}
+      query={connectionsQuery(handle, what)}
+      {...(what === "followers" && handle === me?.handle && { row: Follower })}
+      empty={<Empty title="Nobody yet">{EMPTY[what]}</Empty>}
+    />
+  );
+}

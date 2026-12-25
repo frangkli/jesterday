@@ -1,5 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { profileTab } from "#/features/people/profile-tab.tsx";
+import { ProfileTab } from "#/features/people/profile-tab.tsx";
+import { load } from "#/lib/load.ts";
+import { personFeedQuery } from "#/lib/queries.ts";
 
-export const Route = createFileRoute("/_app/$handle/_profile/replies")(profileTab("replies"));
+export const Route = createFileRoute("/_app/$handle/_profile/replies")({
+  loader: ({ context: { queryClient }, params: { handle } }) =>
+    load(queryClient.ensureInfiniteQueryData(personFeedQuery(handle, "replies"))),
+  component: () => <ProfileTab tab="replies" />,
+});

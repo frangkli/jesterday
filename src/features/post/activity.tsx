@@ -1,12 +1,10 @@
-import { type QueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Link, notFound, useLocation, useParams } from "@tanstack/react-router";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { Link, useLocation, useParams } from "@tanstack/react-router";
 
 import { PeopleList } from "#/features/people/people-list.tsx";
 import { isGone } from "#/lib/cache.ts";
-import { load } from "#/lib/load.ts";
 import { useMe } from "#/lib/me.ts";
 import { postPeopleQuery, postQuery } from "#/lib/queries.ts";
-import type { Me } from "#/shared/contract.ts";
 import { TitleHeader } from "#/shell/page-header.tsx";
 import { Empty } from "#/ui/empty.tsx";
 import { Tabs } from "#/ui/tabs.tsx";
@@ -49,26 +47,15 @@ const EMPTY = {
   likes: ["No likes yet", "Only you can see who liked your posts."],
 } as const;
 
-interface LoaderArgs {
-  context: { queryClient: QueryClient; me: Me };
-  params: { handle: string; postId: string };
-}
-
 /** Who reposted or liked a post. */
-export const postPeople = (what: "reposts" | "likes") => ({
-  loader: async ({ context: { queryClient, me }, params: { handle, postId } }: LoaderArgs) => {
-    if (what === "likes" && me.person?.handle !== handle) throw notFound();
-    await load(queryClient.ensureInfiniteQueryData(postPeopleQuery(postId, what)));
-  },
-  component: function PostPeople() {
-    const { postId } = useParams({ from: "/_app/$handle/post/$postId" });
-    const [title, words] = EMPTY[what];
-    return (
-      <PeopleList
-        name={`${what} ${postId}`}
-        query={postPeopleQuery(postId, what)}
-        empty={<Empty title={title}>{words}</Empty>}
-      />
-    );
-  },
-});
+export function PostPeople({ what }: { what: "reposts" | "likes" }) {
+  const { postId } = useParams({ from: "/_app/$handle/post/$postId" });
+  const [title, words] = EMPTY[what];
+  return (
+    <PeopleList
+      name={`${what} ${postId}`}
+      query={postPeopleQuery(postId, what)}
+      empty={<Empty title={title}>{words}</Empty>}
+    />
+  );
+}

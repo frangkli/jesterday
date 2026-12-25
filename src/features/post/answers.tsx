@@ -1,9 +1,11 @@
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { lazy, Suspense } from "react";
 
-import { FeedSkeleton, More, Pages } from "#/features/feed/feed.tsx";
+import { More, Pages } from "#/features/feed/feed.tsx";
 import { Selective } from "#/features/feed/fold.tsx";
 import { Rows } from "#/features/feed/rows.tsx";
+import { FeedSkeleton } from "#/features/feed/skeleton.tsx";
 import { isGone } from "#/lib/cache.ts";
 import { useSignInFirst } from "#/lib/changes.ts";
 import { useMe } from "#/lib/me.ts";
@@ -16,8 +18,10 @@ import { Glide } from "#/ui/glide.tsx";
 import { ChevronDownIcon } from "#/ui/icons.tsx";
 import { Menu, MenuChoice } from "#/ui/menu.tsx";
 
-import { ReplyBox } from "./reply-box.tsx";
 import { HiddenReplies, Reply, type ReplyItem } from "./reply.tsx";
+
+// With everything it takes to write, which readers do without.
+const ReplyBox = lazy(() => import("./reply-box.tsx"));
 
 interface AnswersProps {
   post: Post;
@@ -30,7 +34,13 @@ export function Answers({ post, sort, onSort }: AnswersProps) {
   const { person: me } = useMe();
   return (
     <>
-      {me ? <ReplyBox post={post} /> : <SignInToReply />}
+      {me ? (
+        <Suspense>
+          <ReplyBox post={post} />
+        </Suspense>
+      ) : (
+        <SignInToReply />
+      )}
       <section aria-label="Replies">
         <AnswersBar post={post} sort={sort} onSort={onSort} />
         <Pages

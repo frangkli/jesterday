@@ -5,16 +5,14 @@ import { cn } from "#/lib/cn.ts";
 import { useSeen } from "#/lib/seen.ts";
 import type { PlainPost } from "#/shared/contract.ts";
 
+import { rowFrame } from "./skeleton.tsx";
+
 /** Where a post lives. Use it in links and with the router's `navigate`. */
 export const postLink = ({ id, author }: Pick<PlainPost, "id" | "author">) =>
   ({ to: "/$handle/post/$postId", params: { handle: author.handle, postId: id } }) as const;
 
 /** How long a mouse rests on a post before its page is fetched in advance. */
 const REST_MS = 120;
-
-/** The room a row takes, and the line that ends it: it starts and stops where the text does. */
-export const rowFrame =
-  "relative -mx-3 flex gap-3 px-3 pt-4 pb-2 max-tablet:mx-0 max-tablet:px-4 max-tablet:pt-3.5 after:absolute after:right-3 after:bottom-0 after:left-16 after:h-px after:bg-line max-tablet:after:right-4 max-tablet:after:left-17";
 
 interface RowProps {
   children: ReactNode;

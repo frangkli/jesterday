@@ -32,6 +32,7 @@ import styles from "../styles.css?url";
 const loadMotion = async () => (await import("#/lib/motion-features.ts")).default;
 const KeepSession = lazy(() => import("#/features/account/clerk.tsx"));
 const Overlays = lazy(() => import("#/shell/overlays.tsx"));
+const MemberOverlays = lazy(() => import("#/shell/member-overlays.tsx"));
 
 /** Where someone was going, before signing in and setting up got in between. Not said for home. */
 function wantedOf({ pathname, href, searchStr }: ParsedLocation) {
@@ -121,6 +122,7 @@ function Root() {
                   <CatchBoundary getResetKey={() => "overlays"} errorComponent={Nothing}>
                     <Suspense>
                       <Overlays />
+                      {person && <MemberOverlays />}
                       {features.signIn && (person || setup) && <KeepSession />}
                     </Suspense>
                   </CatchBoundary>

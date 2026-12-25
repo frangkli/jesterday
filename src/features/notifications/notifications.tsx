@@ -7,10 +7,10 @@ import {
 import { Link } from "@tanstack/react-router";
 import { useEffect, useEffectEvent } from "react";
 
-import { More, Pages, TextLine } from "#/features/feed/feed.tsx";
+import { More, Pages } from "#/features/feed/feed.tsx";
 import { goToTop, NewButton } from "#/features/feed/new-posts.tsx";
-import { rowFrame } from "#/features/feed/row.tsx";
 import { Rows } from "#/features/feed/rows.tsx";
+import { TextLine, rowFrame } from "#/features/feed/skeleton.tsx";
 import { api, orpc } from "#/lib/api.ts";
 import { cn } from "#/lib/cn.ts";
 import { refreshMe, useMe } from "#/lib/me.ts";

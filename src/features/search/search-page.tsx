@@ -2,8 +2,9 @@ import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type KeyboardEvent, useRef, useState } from "react";
 
-import { Feed, FeedSkeleton, Pages } from "#/features/feed/feed.tsx";
+import { Feed, Pages } from "#/features/feed/feed.tsx";
 import { SearchedFor } from "#/features/feed/post-text.tsx";
+import { FeedSkeleton } from "#/features/feed/skeleton.tsx";
 import { MediaTiles } from "#/features/people/media-tiles.tsx";
 import { PeopleList } from "#/features/people/people-list.tsx";
 import { PersonRow } from "#/features/people/person-row.tsx";

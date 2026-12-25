@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { type ReactNode, useRef } from "react";
 
 import { Pages } from "#/features/feed/feed.tsx";
-import { PeopleSkeleton } from "#/features/people/people-list.tsx";
+import { PeopleSkeleton } from "#/features/people/people-skeleton.tsx";
 import { PersonRow } from "#/features/people/person-row.tsx";
 import { suggestedQuery, trendsQuery } from "#/lib/queries.ts";
 import { useRecentSearches } from "#/state/recent-searches.ts";
