@@ -117,10 +117,10 @@ describe("deleted after it went out", () => {
     });
     expect(await traces(id)).toBe(0);
     expect(removeFiles).toHaveBeenCalledExactlyOnceWith([key]);
+    // The repost that was out is gone, and the one that waits won't go out.
     expect(
-      await world.db.selectFrom("posts").select("id").where("kind", "=", "repost").execute(),
-    ).toEqual([]);
-    expect(await world.as(cat).scheduled.list()).toEqual([]);
+      await world.db.selectFrom("posts").select("authorId").where("kind", "=", "repost").execute(),
+    ).toEqual([{ authorId: cat }]);
     expect(
       await world.db
         .selectFrom("users")
@@ -274,6 +274,31 @@ describe("a repost", () => {
     await world.expectRightCounts();
   });
 
+  test("of a post that is deleted meanwhile stays in the list until its day, and is not counted", async () => {
+    const [first, second] = [
+      await repost(ann),
+      await repost(ann, { postId: await world.post(cat) }),
+    ];
+    const waiting = async () => (await world.as(ann).me.get()).scheduled;
+    expect(await waiting()).toBe(2);
+    await world.as(bob).posts.remove({ id: post });
+    await world.db.insertInto("blocks").values({ blockerId: cat, blockedId: ann }).execute();
+    expect(await world.as(ann).scheduled.list()).toMatchObject([
+      { id: first.id, post: { gone: "deleted" }, originalAuthor: { handle: "bob" } },
+      { id: second.id, post: { gone: "blocked" }, originalAuthor: { handle: "cat" } },
+    ]);
+    expect(await waiting()).toBe(0);
+
+    // Taken off the list there is no note either, because it would have left none.
+    await world.as(ann).posts.remove({ id: first.id });
+    expect(await rowOf(first.id)).toBeUndefined();
+    await world.publish();
+    expect(await rowOf(second.id)).toBeUndefined();
+    expect(await world.as(ann).scheduled.list()).toEqual([]);
+    expect(await world.told()).toEqual([]);
+    await world.expectRightCounts();
+  });
+
   test("of an original that is deleted while the publisher runs", async () => {
     for (let round = 0; round < 15; round++) {
       const original = await world.post(bob);
@@ -285,6 +310,8 @@ describe("a repost", () => {
         world.as(bob).posts.remove({ id: original }),
       ]);
     }
+    // Whatever was being deleted at that moment waits for the next round.
+    await world.publish();
     expect(
       await world.db.selectFrom("posts").select("id").where("kind", "=", "repost").execute(),
     ).toEqual([]);

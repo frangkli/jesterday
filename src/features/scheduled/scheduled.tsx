@@ -8,7 +8,6 @@ import { useAskToDelete, useAskToUnrepost } from "#/features/feed/deletion.tsx";
 import { Pages } from "#/features/feed/feed.tsx";
 import { MediaGrid } from "#/features/feed/media.tsx";
 import { PostText } from "#/features/feed/post-text.tsx";
-import { GONE } from "#/features/feed/post.tsx";
 import { Row } from "#/features/feed/row.tsx";
 import { Rows } from "#/features/feed/rows.tsx";
 import { isGone } from "#/lib/cache.ts";
@@ -16,9 +15,9 @@ import { cn } from "#/lib/cn.ts";
 import { formatDistance, formatTime, formatWeekday } from "#/lib/dates.ts";
 import { scrollBehavior, settle } from "#/lib/motion.ts";
 import { plural } from "#/lib/plural.ts";
-import { useIsDeleting, useIsUnreposting } from "#/lib/posts.ts";
+import { useDropRepost, useIsDeleting, useIsUnreposting } from "#/lib/posts.ts";
 import { scheduledQuery } from "#/lib/queries.ts";
-import { useWaiting } from "#/lib/scheduled.ts";
+import { isGoingOut, useWaiting } from "#/lib/scheduled.ts";
 import type { Post, ScheduledItem } from "#/shared/contract.ts";
 import { TitleHeader } from "#/shell/page-header.tsx";
 import { useCompose } from "#/state/compose.tsx";
@@ -99,7 +98,7 @@ function Waiting() {
   const marks = shown.map((item) => ({
     id: item.id,
     dueAt: hasLeft(item) ? item.left.dueAt : item.dueAt,
-    isLeaving: hasLeft(item),
+    isLeaving: hasLeft(item) || !isGoingOut(item),
   }));
   const goTo = (id: string) =>
     document
@@ -133,7 +132,7 @@ function ScheduledRow({ item }: { item: Shown }) {
   const shown = hasLeft(item) ? item.left : item;
   const isDeleting = useIsDeleting(shown.id);
   const isUnreposting = useIsUnreposting(shown.post.id);
-  const isDeleted = isGone(shown.post) && shown.post.gone === "deleted";
+  const isDeleted = shown.what === "post" && isGone(shown.post);
   const isGoing =
     hasLeft(item) || isDeleted || (shown.what === "repost" ? isUnreposting : isDeleting);
   const place = useRef<HTMLDivElement>(null);
@@ -167,37 +166,50 @@ function ScheduledRow({ item }: { item: Shown }) {
 /** The one whose bin was pressed last. */
 let pressed = "";
 
+const LOST = {
+  deleted: "The post was deleted, so this won’t go out.",
+  blocked: "You can’t see the post any more, so this won’t go out.",
+  missing: "The post doesn’t exist any more, so this won’t go out.",
+} as const;
+
 /** Words on the left, the day on the right. Pressing it shows all of it, on a page only you can see. */
 function WaitingRow({ item }: { item: ScheduledItem }) {
-  const { id, what, post, dueAt } = item;
+  const { id, what, post, dueAt, originalAuthor } = item;
   const pointAt = use(PointAt);
   const askToDelete = useAskToDelete();
   const askToUnrepost = useAskToUnrepost();
+  const drop = useDropRepost();
   const isRepost = what === "repost";
+  const isLost = isGone(post);
+  const words = isLost ? LOST[post.gone] : post.parts[0]?.text;
+  const remove = () => {
+    pressed = id;
+    if (isLost) drop(item);
+    else if (isRepost) askToUnrepost(post);
+    else askToDelete(post);
+  };
   return (
     <div onPointerEnter={() => pointAt(id)} onPointerLeave={() => pointAt(null)}>
       <Row
-        post={isGone(post) ? undefined : post}
-        label={
-          isGone(post) ? "Repost" : `${isRepost ? "Repost. " : ""}${post.parts[0]?.text ?? ""}`
-        }
+        post={isLost ? undefined : post}
+        label={[isRepost && "Repost.", words].filter(Boolean).join(" ")}
         className="items-baseline gap-2! py-4! after:left-3! max-tablet:after:left-4!"
       >
         <div className="min-w-0 grow pr-8 max-tablet:pr-3">
           {isRepost && (
             <p className="mb-0.5 flex items-baseline gap-1.5 text-13 text-ink-3">
               <SmallRepostIcon className="-ml-[2.5px] shrink-0 self-center" />
-              {isGone(post) ? "Repost" : `Repost of ${post.author.name}`}
+              {originalAuthor ? `Repost of ${originalAuthor.name}` : "Repost"}
             </p>
           )}
-          {isGone(post) ? (
-            <p className="text-15 text-ink-3">{GONE[post.gone]}</p>
+          {isLost ? (
+            <p className="text-15 text-pretty text-ink-3">{words}</p>
           ) : (
             <Summary post={post} isQuiet={isRepost} />
           )}
         </div>
         <div className="shrink-0 text-right">
-          <p className="text-14">
+          <p className={cn("text-14", isLost && "text-ink-3")}>
             <Day at={dueAt} format={formatWeekday} />
           </p>
           <p className="text-13 text-ink-3">
@@ -207,22 +219,16 @@ function WaitingRow({ item }: { item: ScheduledItem }) {
             </span>
           </p>
         </div>
-        {!isGone(post) && (
-          <Tooltip label={isRepost ? "Cancel" : "Delete"}>
-            <IconButton
-              label={isRepost ? "Cancel this repost" : "Delete this post"}
-              data-delete
-              onClick={() => {
-                pressed = id;
-                if (isRepost) askToUnrepost(post);
-                else askToDelete(post);
-              }}
-              className="-mt-[7px] -mr-[11px] self-start text-ink-3 hover:bg-liked-fill hover:text-liked"
-            >
-              <TrashIcon />
-            </IconButton>
-          </Tooltip>
-        )}
+        <Tooltip label={isLost ? "Remove" : isRepost ? "Cancel" : "Delete"}>
+          <IconButton
+            label={isLost ? "Remove it" : isRepost ? "Cancel this repost" : "Delete this post"}
+            data-delete
+            onClick={remove}
+            className="-mt-[7px] -mr-[11px] self-start text-ink-3 hover:bg-liked-fill hover:text-liked"
+          >
+            <TrashIcon />
+          </IconButton>
+        </Tooltip>
       </Row>
     </div>
   );

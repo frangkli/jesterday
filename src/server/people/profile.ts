@@ -5,6 +5,7 @@ import type { PersonCard, Profile } from "#/shared/contract.ts";
 import type { Database } from "../db.ts";
 import { notFound } from "../errors.ts";
 import { mediaUrl } from "../media/url.ts";
+import { isLost } from "../posts/lost.ts";
 import { loadCards, loadPeople, notBlocked, pageOfPeople, type Viewer } from "./read.ts";
 
 /** Someone's id, or an error if nobody has this handle. */
@@ -50,6 +51,7 @@ export async function loadWaiting(db: Database, id: string) {
     .where("authorId", "=", id)
     .where("publishedAt", "is", null)
     .where("deletedAt", "is", null)
+    .where((eb) => eb.not(isLost))
     .executeTakeFirstOrThrow();
   return { count, nextAt: nextAt?.toISOString() ?? null };
 }
