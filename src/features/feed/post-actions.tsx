@@ -22,6 +22,7 @@ import { useIsSelective } from "./fold.tsx";
 import { postLink } from "./row.tsx";
 
 interface ActionProps extends ComponentProps<"button"> {
+  /** Stays the same when it is on. `aria-pressed` says that. */
   label: string;
   count?: number;
   tone?: "plain" | "liked" | "reposted";
@@ -99,7 +100,7 @@ export function LikeAction({ post, className }: { post: PlainPost; className?: s
   const { liked } = post.mine;
   return (
     <Action
-      label={`${liked ? "Unlike" : "Like"}. ${counted(post.counts.likes, "like")}`}
+      label={`Like. ${counted(post.counts.likes, "like")}`}
       aria-pressed={liked}
       count={post.counts.likes}
       tone="liked"
@@ -238,12 +239,7 @@ export function PostActions({ post, className }: { post: PlainPost; className?: 
         <LikeAction post={post} />
       </div>
       <div className="-mr-0.5 ml-auto flex gap-5.5">
-        <Action
-          label={saved ? "Remove from saved" : "Save"}
-          aria-pressed={saved}
-          on={saved}
-          onClick={() => toggleSaved(post)}
-        >
+        <Action label="Save" aria-pressed={saved} on={saved} onClick={() => toggleSaved(post)}>
           <FilledIcon on={saved} icon={SaveIcon} />
         </Action>
         <MoreAction post={post} />

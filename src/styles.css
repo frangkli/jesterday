@@ -536,6 +536,24 @@
     animation: comes-up 700ms var(--ease-soft) backwards;
   }
 
+  /* A row that scrolls sideways fades out at both ends. On the left only once it has moved. */
+  .edge-fades {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--moved),
+      #000 calc(100% - 24px),
+      transparent
+    );
+  }
+  @supports (animation-timeline: scroll()) {
+    .edge-fades {
+      animation: moved linear both;
+      animation-timeline: scroll(self x);
+      animation-range: 0 24px;
+    }
+  }
+
   .photo-edge::after {
     content: "";
     position: absolute;
@@ -578,6 +596,16 @@
   }
 }
 
+@property --moved {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes moved {
+  to {
+    --moved: 24px;
+  }
+}
 @keyframes passing-days {
   from {
     transform: translateY(calc(var(--steps) * (1lh + 2 * var(--fade))));
@@ -638,7 +666,7 @@
 
 /* Things stop moving. Changes of colour and short fades stay. */
 @media (prefers-reduced-motion: reduce) {
-  *,
+  *:not(.edge-fades),
   *::before,
   *::after {
     transition-property: opacity, color, background-color, box-shadow !important;

@@ -11,7 +11,7 @@ interface TabsProps<Value extends string> {
 }
 
 /** The router calls a link current when the address goes on from it, and only one tab can be. */
-const EXACT = { exact: true, includeSearch: true, explicitUndefined: true };
+const EXACT = { exact: true, includeSearch: true };
 
 /** Plain words on a hairline. The short line under the chosen one slides to the next. */
 export function Tabs<Value extends string>({ value, tabs, className }: TabsProps<Value>) {

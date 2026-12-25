@@ -18,7 +18,7 @@ export const AltButton = ({ children: alt }: { children: string }) =>
     <Popover.Trigger
       handle={altCard}
       payload={alt}
-      aria-label="Show the description"
+      aria-label="Alt, show the description"
       className={cn(badgeClass, "press hit hover:bg-black/75 data-popup-open:bg-black/75")}
     >
       Alt
