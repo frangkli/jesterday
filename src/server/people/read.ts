@@ -52,6 +52,9 @@ export async function loadCards(
       sql<boolean>`EXISTS (SELECT FROM follows WHERE follower_id = ${me} AND followed_id = users.id)`.as(
         "isFollowing",
       ),
+      sql<boolean>`EXISTS (SELECT FROM follows WHERE follower_id = ${me} AND followed_id = users.id AND notified)`.as(
+        "notified",
+      ),
       sql<boolean>`EXISTS (SELECT FROM follows WHERE follower_id = users.id AND followed_id = ${me})`.as(
         "followsYou",
       ),
@@ -68,7 +71,7 @@ export async function loadCards(
     .where("id", "in", [...new Set(ids)])
     .execute();
   const cards = new Map(
-    rows.map(({ isFollowing, followsYou, muting, blocking, blockedBy, ...person }) => [
+    rows.map(({ isFollowing, notified, followsYou, muting, blocking, blockedBy, ...person }) => [
       person.id,
       {
         ...person,
@@ -76,7 +79,7 @@ export async function loadCards(
         relation:
           viewer === null || viewer === person.id
             ? null
-            : { following: isFollowing, followsYou, muting, blocking, blockedBy },
+            : { following: isFollowing, notified, followsYou, muting, blocking, blockedBy },
       },
     ]),
   );

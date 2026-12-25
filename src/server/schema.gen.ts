@@ -21,6 +21,7 @@ export interface Drafts {
 export interface Follows {
   followerId: string;
   followedId: string;
+  notified: ColumnType<boolean, boolean | undefined, boolean>;
   createdAt: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 

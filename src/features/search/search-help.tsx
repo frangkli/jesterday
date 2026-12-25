@@ -6,7 +6,11 @@ const WAYS = [
   ["-bread", "without this word"],
   ["bread OR soup", "one or the other"],
   ["from:martaruiz", "by one person"],
+  ["to:martaruiz", "replies to one person"],
   ["filter:follows", "by people you follow"],
+  ["filter:media", "with photos or a video"],
+  ["filter:replies", "replies instead of posts"],
+  ["min_faves:50", "with 50 likes or more"],
   ["since:2026-12-01", "from this day on"],
   ["until:2026-12-24", "before this day"],
 ] as const;

@@ -36,6 +36,8 @@ export type Person = z.infer<typeof Person>;
 /** How the viewer and this person stand. Null when signed out, and for yourself. */
 const Relation = z.object({
   following: z.boolean(),
+  /** You are told when they post, which only someone who follows them can be. */
+  notified: z.boolean(),
   followsYou: z.boolean(),
   muting: z.boolean(),
   blocking: z.boolean(),
@@ -125,6 +127,17 @@ const Counts = z.object({
 });
 export type Counts = z.infer<typeof Counts>;
 
+/** How the viewer stands with a post. */
+const Mine = z.object({
+  liked: z.boolean(),
+  saved: z.boolean(),
+  /** Your own repost of this, waiting or already out. */
+  repost: z.nullable(z.object({ id: Id, dueAt: When, live: z.boolean() })),
+  pinned: z.boolean(),
+  /** You turned off notifications for this conversation. */
+  muted: z.boolean(),
+});
+
 /** Stands where a post was, or where the viewer may not look. */
 const Gone = z.object({ id: z.string(), gone: z.enum(["deleted", "blocked", "missing"]) });
 export type Gone = z.infer<typeof Gone>;
@@ -151,15 +164,7 @@ const PlainPost = z.object({
   sensitive: z.boolean(),
   tagged: z.array(Person),
   counts: Counts,
-  mine: z.object({
-    liked: z.boolean(),
-    saved: z.boolean(),
-    /** Your own repost of this, waiting or already out. */
-    repost: z.nullable(z.object({ id: Id, dueAt: When, live: z.boolean() })),
-    pinned: z.boolean(),
-    /** You turned off notifications for this conversation. */
-    muted: z.boolean(),
-  }),
+  mine: Mine,
 });
 const Post = z.extend(PlainPost, {
   quote: z.nullable(z.union([PlainPost, Gone])),
@@ -320,6 +325,8 @@ const Notification = z.object({
     "mention",
     "quote",
     "tag",
+    /** Someone whose posts you asked to be told of. */
+    "post",
     "published",
     "poll",
   ]),
@@ -373,7 +380,17 @@ export type ReportReason = z.infer<typeof ReportReason>;
  * again". Clients ignore kinds they do not know.
  */
 const LiveEvent = z.object({
-  kind: z.enum(["resync", "published", "deleted", "counts", "reply", "inbox", "scheduled"]),
+  kind: z.enum([
+    "resync",
+    "published",
+    "deleted",
+    "counts",
+    "reply",
+    "inbox",
+    "scheduled",
+    "mine",
+    "profile",
+  ]),
   /** The post it is about. For `reply`, the new reply. */
   id: z.optional(z.string()),
   /** For `published` and `deleted`: whose it is. */
@@ -388,8 +405,10 @@ const LiveEvent = z.object({
   /** For `reply`: the post it answers and the top of the conversation. */
   parentId: z.optional(z.string()),
   rootId: z.optional(z.string()),
-  /** For `counts`: the ones that changed. */
-  counts: z.optional(z.partial(Counts)),
+  /** For `counts`: the posts whose numbers changed, with those that did. */
+  posts: z.optional(z.array(z.object({ id: z.string(), counts: z.partial(Counts) }))),
+  /** For `mine`: what you did to a post, perhaps on another device. */
+  mine: z.optional(z.partial(Mine)),
 });
 export type LiveEvent = z.infer<typeof LiveEvent>;
 
@@ -464,7 +483,14 @@ export const contract = {
 
   feeds: {
     list: get("/feeds/{name}")
-      .input(z.object({ name: FeedName, cursor: Cursor }))
+      .input(
+        z.object({
+          name: FeedName,
+          cursor: Cursor,
+          /** The `asOf` of the feed you have. What `fresh` counted since then comes first. */
+          since: z.optional(When),
+        }),
+      )
       .output(FeedPage),
     /** How many rows are waiting above the feed you have, and whose. Deletions do not count. */
     fresh: get("/feeds/{name}/fresh")
@@ -611,6 +637,10 @@ export const contract = {
     follow: put("/people/{id}/follow")
       .input(z.extend(Switch, { id: Id }))
       .output(Relation),
+    /** Whether you are told when they post. */
+    notify: put("/people/{id}/notified")
+      .input(z.extend(Switch, { id: Id }))
+      .output(Relation),
     mute: put("/people/{id}/mute")
       .input(z.extend(Switch, { id: Id }))
       .output(Relation),
@@ -639,9 +669,10 @@ export const contract = {
 
   search: {
     /**
-     * Understands "exact words", `-without`, `OR`, `#tag`, `from:handle`, `filter:follows` for people
-     * you follow, and `since:2026-12-01` and `until:2026-12-24`, from the first day until before the
-     * second.
+     * Understands "exact words", `-without`, `OR`, `#tag`, `from:handle`, `min_faves:50` for likes,
+     * `filter:follows` for people you follow, `filter:media`, and `since:2026-12-01` and
+     * `until:2026-12-24`, from the first day until before the second. Replies are only found with
+     * `filter:replies`, or `to:handle` for those to one person.
      */
     posts: get("/search/posts")
       .input(
@@ -653,7 +684,14 @@ export const contract = {
       )
       .output(FeedPage),
     people: get("/search/people")
-      .input(z.object({ q: z.string().check(z.maxLength(200)), cursor: Cursor }))
+      .input(
+        z.object({
+          q: z.string().check(z.maxLength(200)),
+          /** `exact` leaves out names that are only written a little like that. */
+          match: z._default(z.enum(["close", "exact"]), "close"),
+          cursor: Cursor,
+        }),
+      )
       .output(page(PersonCard)),
     trends: get("/trends").output(z.array(Trend)),
     /** For `#` while writing: tags that start like that, the most used first, at most eight. */

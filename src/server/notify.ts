@@ -16,7 +16,7 @@ export interface Notice {
   actorId: string | null;
   /**
    * The post it opens. For `like` and `repost` the one that was liked or reposted, for `reply`,
-   * `mention`, `quote` and `tag` the new one. Null only for `follow`.
+   * `mention`, `quote`, `tag` and `post` the new one. Null only for `follow`.
    */
   postId: string | null;
 }

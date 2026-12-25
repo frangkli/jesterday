@@ -1,8 +1,4 @@
-import {
-  useSuspenseInfiniteQuery,
-  useSuspenseQueries,
-  useSuspenseQuery,
-} from "@tanstack/react-query";
+import { useQuery, useSuspenseInfiniteQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { CatchBoundary, Link, useLocation, useMatch } from "@tanstack/react-router";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
@@ -12,9 +8,11 @@ import { PartWords } from "#/features/feed/post.tsx";
 import { FollowButton } from "#/features/people/follow-button.tsx";
 import { linesOf, shownIn, TileLine } from "#/features/people/media-tiles.tsx";
 import { PersonAvatar, PersonName } from "#/features/people/person-link.tsx";
+import { peopleIn } from "#/features/post/people-in.ts";
 import { SearchField } from "#/features/search/search-field.tsx";
 import { SearchHelp } from "#/features/search/search-help.tsx";
 import { isGone } from "#/lib/cache.ts";
+import { cn } from "#/lib/cn.ts";
 import { useMe } from "#/lib/me.ts";
 import { settle } from "#/lib/motion.ts";
 import {
@@ -26,43 +24,49 @@ import {
   trendsQuery,
 } from "#/lib/queries.ts";
 import { useWaiting } from "#/lib/scheduled.ts";
-import type { PersonCard, ScheduledItem } from "#/shared/contract.ts";
+import type { Person, ScheduledItem } from "#/shared/contract.ts";
 import { useCompose } from "#/state/compose.tsx";
+import { AutoHeight } from "#/ui/auto-height.tsx";
 import { formatCount } from "#/ui/count.tsx";
 import { Day } from "#/ui/time.tsx";
 
 /**
- * Three of everything fit on a small laptop. A taller screen shows more, instead of nothing under
- * them. By position, so the first HTML is right whatever the height.
+ * How many of your own posts there is room for, by the height of the screen. The other lists stay
+ * short, so this fills the column. By position, so the first HTML is right whatever the height.
  */
 const ROOM = [
   "",
   "",
   "",
-  "[@media(height<800px)]:hidden",
+  "[@media(height<860px)]:hidden",
   "[@media(height<900px)]:hidden",
+  "[@media(height<980px)]:hidden",
   "[@media(height<1060px)]:hidden",
-  "[@media(height<1180px)]:hidden",
-  "[@media(height<1300px)]:hidden",
+  "[@media(height<1060px)]:hidden",
 ];
+/** Of the other lists. */
+const FEW = 3;
 
 /** What belongs beside the page that is open. */
 export function Aside() {
   const { person } = useMe();
   const { pathname } = useLocation();
-  const post = useMatch({ from: "/_app/$handle/post/$postId", shouldThrow: false });
-  const profile = useMatch({ from: "/_app/$handle/_profile", shouldThrow: false });
-  const theirs = profile && profile.params.handle !== person?.handle ? profile.params.handle : null;
+  const postId = useOpen("/_app/$handle/post/$postId")?.postId;
+  const handle = useOpen("/_app/$handle/_profile")?.handle;
+  const theirs = handle !== person?.handle ? handle : undefined;
+  // The page itself asks for it.
+  const { data } = useQuery({ ...postQuery(postId ?? ""), enabled: false });
+  const inPost = postId && data ? peopleIn(data.post, person) : [];
   const isSearch = pathname === "/search";
-  const hasNext = person && !post && !theirs && pathname !== "/scheduled";
-  const place = post?.params.postId ?? pathname;
+  const hasNext = person && !postId && !theirs && pathname !== "/scheduled";
+  const place = postId ?? pathname;
   return (
     <aside className="sticky top-0 -mx-3 flex h-dvh [scrollbar-width:none] flex-col gap-8 overflow-y-auto px-3 pb-4 max-desk:hidden">
       <div className="sticky top-0 z-10 -mx-1 -mb-0.5 flex h-13 shrink-0 items-center bg-page px-1">
         {!isSearch && <SearchField />}
       </div>
       {!person && <NewHere />}
-      <Extra name={place}>{post && <InThisPost id={post.params.postId} />}</Extra>
+      {inPost.length > 0 && <InThisPost key={postId} people={inPost} />}
       <Extra name={place}>{theirs && <Photos handle={theirs} />}</Extra>
       <Extra name={place}>{hasNext && <GoingOutNext />}</Extra>
       {isSearch ? (
@@ -72,7 +76,7 @@ export function Aside() {
       ) : (
         <>
           <Extra name={place}>
-            <WhoToFollow except={theirs} />
+            <WhoToFollow except={[theirs, ...inPost.map((one) => one.handle)]} />
           </Extra>
           <Extra name={place}>
             <Trends />
@@ -82,6 +86,12 @@ export function Aside() {
       <Footer />
     </aside>
   );
+}
+
+/** What the open page is about, or nothing when it turned out not to be there. */
+function useOpen<From extends "/_app/$handle/post/$postId" | "/_app/$handle/_profile">(from: From) {
+  const match = useMatch({ from, shouldThrow: false });
+  return match && match.status !== "notFound" && match.status !== "error" ? match.params : null;
 }
 
 /** Nice to have. If it is late or doesn't come at all, the page does without it. */
@@ -96,10 +106,11 @@ interface SectionProps {
   title: string;
   end?: ReactNode;
   children: ReactNode;
+  className?: string;
 }
 
-const Section = ({ title, end, children }: SectionProps) => (
-  <section>
+const Section = ({ title, end, children, className }: SectionProps) => (
+  <section className={className}>
     <div className="mb-1 flex items-baseline justify-between">
       <h2 className="text-14 font-strong">{title}</h2>
       {end}
@@ -134,14 +145,14 @@ function GoingOutNext() {
     >
       <ul>
         <AnimatePresence initial={false}>
-          {scheduled.slice(0, 3).map((item) => (
+          {scheduled.slice(0, ROOM.length).map((item, index) => (
             <m.li
               key={item.id}
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: "auto", opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
               transition={settle}
-              className="overflow-y-clip"
+              className={cn("overflow-y-clip", ROOM[index])}
             >
               <NextPost item={item} />
             </m.li>
@@ -173,41 +184,41 @@ function NextPost({ item: { what, post, dueAt } }: { item: ScheduledItem }) {
 }
 
 /** Who wrote it, whom it quotes and who is in the photos. */
-function InThisPost({ id }: { id: string }) {
-  const { data } = useSuspenseQuery(postQuery(id));
-  const { person: me } = useMe();
-  if (isGone(data.post)) return null;
-  const { author, quote, tagged } = data.post;
-  const people = [author, ...(quote && !isGone(quote) ? [quote.author] : []), ...tagged];
-  const handles = [...new Set(people.map(({ handle }) => handle))]
-    .filter((handle) => handle !== me?.handle)
-    .slice(0, 3);
-  if (handles.length === 0) return null;
+function InThisPost({ people }: { people: Person[] }) {
   return (
     <Section title={people.length === 1 ? "Written by" : "In this post"}>
-      <Profiles handles={handles} />
+      {/* What is below glides when a bio turns out longer or shorter than what stood in for it. */}
+      <AutoHeight>
+        <ul>
+          {people.map((person) => (
+            <li key={person.id} className="py-2">
+              <WithBio person={person} />
+            </li>
+          ))}
+        </ul>
+      </AutoHeight>
     </Section>
   );
 }
 
-function Profiles({ handles }: { handles: string[] }) {
-  const profiles = useSuspenseQueries({ queries: handles.map((handle) => profileQuery(handle)) });
+/** Their name came with the post. The rest usually did too, or else it follows. */
+function WithBio({ person }: { person: Person }) {
+  const { data: profile, isPending } = useQuery(profileQuery(person.handle));
   return (
-    <ul>
-      {profiles.map(({ data: person }) => (
-        <li key={person.id} className="py-2">
-          <Person person={person} />
-          {person.bio && (
-            <p
-              dir="auto"
-              className="mt-1.5 line-clamp-3 text-14 text-pretty wrap-anywhere text-ink-2"
-            >
-              {person.bio}
-            </p>
-          )}
-        </li>
-      ))}
-    </ul>
+    <>
+      <PersonLine person={person} action={profile && <FollowButton person={profile} />} />
+      {isPending && (
+        <span className="mt-3 mb-1.5 flex flex-col gap-2.5">
+          <span className="skeleton h-2.5 rounded-full" />
+          <span className="skeleton h-2.5 w-3/5 rounded-full" />
+        </span>
+      )}
+      {profile?.bio && (
+        <p dir="auto" className="mt-1.5 line-clamp-3 text-14 text-pretty wrap-anywhere text-ink-2">
+          {profile.bio}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -237,16 +248,18 @@ function Photos({ handle }: { handle: string }) {
   );
 }
 
-function WhoToFollow({ except }: { except: string | null }) {
+/** Without those who are beside the page already. */
+function WhoToFollow({ except }: { except: (string | undefined)[] }) {
   const { data: suggested } = useSuspenseQuery(suggestedQuery);
-  const people = suggested.filter(({ handle }) => handle !== except);
+  const people = suggested.filter(({ handle }) => !except.includes(handle)).slice(0, FEW);
   if (people.length === 0) return null;
   return (
-    <Section title="Who to follow">
+    // The page can have a longer list of them.
+    <Section title="Who to follow" className="group-has-data-suggestions/page:hidden">
       <ul>
-        {people.slice(0, ROOM.length).map((person, index) => (
-          <li key={person.id} className={`py-2 ${ROOM[index]}`}>
-            <Person person={person} />
+        {people.map((person) => (
+          <li key={person.id} className="py-2">
+            <PersonLine person={person} action={<FollowButton person={person} />} />
           </li>
         ))}
       </ul>
@@ -254,14 +267,14 @@ function WhoToFollow({ except }: { except: string | null }) {
   );
 }
 
-const Person = ({ person }: { person: PersonCard }) => (
-  <div className="flex items-center gap-3">
+const PersonLine = ({ person, action }: { person: Person; action: ReactNode }) => (
+  <div className="flex h-9 items-center gap-3">
     <PersonAvatar person={person} size={32} />
     <span className="min-w-0 grow">
       <PersonName person={person} className="block text-14/4.5! font-medium!" />
       <span className="block truncate text-13/4 text-ink-3">@{person.handle}</span>
     </span>
-    <FollowButton person={person} />
+    {action}
   </div>
 );
 
@@ -271,8 +284,8 @@ function Trends() {
   return (
     <Section title="Popular this week">
       <ul>
-        {trends.slice(0, ROOM.length).map(({ tag, posts }, index) => (
-          <li key={tag} className={ROOM[index]}>
+        {trends.slice(0, FEW).map(({ tag, posts }) => (
+          <li key={tag}>
             <Link
               to="/search"
               search={{ q: `#${tag}` }}

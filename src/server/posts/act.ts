@@ -3,9 +3,11 @@ import { sql } from "kysely";
 
 import type { Counts, Poll, Post, ReplyPolicy } from "#/shared/contract.ts";
 
+import { announce } from "../bus.ts";
 import { type Database, transact } from "../db.ts";
 import { forbidden, invalid, notFound } from "../errors.ts";
 import { notify } from "../notify.ts";
+import { checkPace, DAY } from "../pace.ts";
 import { addCounts } from "./counts.ts";
 import { countsOf, findPost, lockPost, requirePost } from "./read.ts";
 
@@ -19,9 +21,17 @@ export async function setLike(
 ): Promise<Counts> {
   return transact(db, async (tx) => {
     const post = await lockPost(tx, viewer, id);
+    if (on)
+      await checkPace(
+        tx,
+        "likes",
+        sql`SELECT created_at AS at FROM likes WHERE user_id = ${viewer}`,
+        { most: 1000, ...DAY },
+      );
     if (!(await setRow(tx, "likes", viewer, id, on))) return countsOf(post);
     const [counts] = await addCounts(tx, [{ id, likes: on ? 1 : -1 }]);
     if (on) await notify(tx, [{ to: post.authorId, kind: "like", actorId: viewer, postId: id }]);
+    await announce(tx, { kind: "mine", to: viewer, id, mine: { liked: on } });
     return countsOf(counts!);
   });
 }
@@ -37,6 +47,7 @@ export async function setSaved(
     if (!(await setRow(tx, "saves", viewer, id, on))) return countsOf(post);
     const saves = post.saves + (on ? 1 : -1);
     await tx.updateTable("posts").set({ saves }).where("id", "=", id).execute();
+    await announce(tx, { kind: "mine", to: viewer, id, mine: { saved: on } });
     return countsOf({ ...post, saves });
   });
 }

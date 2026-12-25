@@ -4,6 +4,9 @@ import net from "node:net";
 
 import { expect, vi } from "vite-plus/test";
 
+import { createApi } from "#/shared/client.ts";
+import type { LiveEvent } from "#/shared/contract.ts";
+
 const children: ChildProcess[] = [];
 
 async function freePort() {
@@ -38,6 +41,20 @@ export async function startServer(env: Record<string, string>) {
     interval: 50,
   });
   return { url, child };
+}
+
+/** A page that stays open. Collects what the server says and how the stream ended. */
+export async function listen(url: string) {
+  const events: LiveEvent[] = [];
+  const stream = await createApi({ origin: url }).live();
+  const ended = (async () => {
+    for await (const event of stream) events.push(event);
+  })().then(
+    () => "clean" as const,
+    () => "broken" as const,
+  );
+  await expect.poll(() => events[0]).toEqual({ kind: "resync" });
+  return { events, ended };
 }
 
 export function stopServers() {

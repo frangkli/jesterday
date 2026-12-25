@@ -1,5 +1,6 @@
 import { sql } from "kysely";
 
+import { spaceOut } from "#/shared/search.ts";
 import { parseEntities } from "#/shared/text.ts";
 
 import { announce } from "../bus.ts";
@@ -178,6 +179,17 @@ async function noticesFor(tx: Database, out: Due[], targets: Targets) {
     .orderBy("how")
     .execute();
   const byPost = Map.groupBy(people, (person) => person.postId);
+  const listeners = await tx
+    .selectFrom("follows")
+    .select(["followerId", "followedId"])
+    .where("notified", "=", true)
+    .where(
+      "followedId",
+      "in",
+      out.map((post) => post.authorId),
+    )
+    .execute();
+  const byAuthor = Map.groupBy(listeners, (follow) => follow.followedId);
 
   return out.flatMap(({ id, authorId, quoteId, repostOfId }): Notice[] => {
     if (repostOfId)
@@ -199,6 +211,12 @@ async function noticesFor(tx: Database, out: Due[], targets: Targets) {
       ...(byPost.get(id) ?? []).map(({ userId, how }): Notice => ({
         to: userId,
         kind: how === "tag" ? "tag" : "mention",
+        actorId: authorId,
+        postId: id,
+      })),
+      ...(byAuthor.get(authorId) ?? []).map(({ followerId }): Notice => ({
+        to: followerId,
+        kind: "post",
         actorId: authorId,
         postId: id,
       })),
@@ -228,7 +246,7 @@ async function markPublished(tx: Database, due: Due[], out: Set<string>) {
     return {
       id,
       authorId,
-      text,
+      text: text && spaceOut(text),
       minutes: text === null ? null : (parts.find((part) => part.poll)?.poll?.minutes ?? null),
       tags: Array.from(tags, ([tag, shownAs]) => ({ tag, shownAs })),
     };
@@ -243,7 +261,7 @@ async function markPublished(tx: Database, due: Due[], out: Set<string>) {
       UPDATE posts SET
         published_at = moment.at,
         poll_closes_at = moment.at + make_interval(mins => due.minutes),
-        search = to_tsvector('simple', nullif(left(due.text, ${MAX_SEARCHED}), ''))
+        search = to_tsvector('plain', nullif(left(due.text, ${MAX_SEARCHED}), ''))
       FROM due, moment WHERE posts.id = due.id
     )
     INSERT INTO hashtags (tag, post_id, author_id, shown_as, published_at)

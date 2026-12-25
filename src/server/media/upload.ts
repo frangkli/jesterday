@@ -1,4 +1,3 @@
-import { ORPCError } from "@orpc/server";
 import { sql } from "kysely";
 
 import type { Media } from "#/shared/contract.ts";
@@ -7,6 +6,7 @@ import { LIMITS } from "#/shared/limits.ts";
 
 import { type Database, transact } from "../db.ts";
 import { invalid } from "../errors.ts";
+import { checkPace } from "../pace.ts";
 import { toMedia } from "../posts/read.ts";
 import { type FileType, isFileType, newKey } from "./file.ts";
 import { removeFiles, storage } from "./storage.ts";
@@ -35,18 +35,12 @@ interface NewUpload {
 }
 
 /** Fails for someone who adds one file after the other. */
-export async function checkPace(db: Database, viewer: string) {
-  const { recent } = await db
-    .selectFrom("media")
-    .select(sql<number>`count(*)::int`.as("recent"))
-    .where("ownerId", "=", viewer)
-    .where("createdAt", ">", sql<Date>`now() - interval '1 hour'`)
-    .executeTakeFirstOrThrow();
-  if (recent >= UPLOADS_PER_HOUR)
-    throw new ORPCError("TOO_MANY_REQUESTS", {
-      message: "That’s a lot of uploads. Try again in an hour.",
-    });
-}
+export const checkUploads = (db: Database, viewer: string) =>
+  checkPace(db, "uploads", sql`SELECT created_at AS at FROM media WHERE owner_id = ${viewer}`, {
+    most: UPLOADS_PER_HOUR,
+    minutes: 60,
+    again: "in an hour",
+  });
 
 /** Writes down what is about to be uploaded and says where to send it. */
 export async function startUpload(db: Database, viewer: string, upload: NewUpload) {
@@ -60,7 +54,7 @@ export async function startUpload(db: Database, viewer: string, upload: NewUploa
   if (kind === "video" && (seconds === null || seconds <= 0 || seconds > LIMITS.videoSeconds + 1))
     throw invalid(`A video can be up to ${LIMITS.videoSeconds} seconds long.`);
 
-  await checkPace(db, viewer);
+  await checkUploads(db, viewer);
   const file = {
     id: newId(),
     kind,
@@ -122,14 +116,4 @@ export async function removeUnusedUploads(db: Database) {
       return unused.length;
     });
   } while (found === BATCH);
-}
-
-const HOUR = 3_600_000;
-let nextCleanUp = 0;
-
-/** For the publisher's loop, which must not wait for it. */
-export function cleanUpHourly(db: Database) {
-  if (Date.now() < nextCleanUp) return;
-  nextCleanUp = Date.now() + HOUR;
-  removeUnusedUploads(db).catch((error: unknown) => console.error("[media]", error));
 }

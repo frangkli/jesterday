@@ -1,8 +1,9 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
+import { peopleIn } from "#/features/post/people-in.ts";
 import { findPost } from "#/lib/cache.ts";
-import { orNotFound, title } from "#/lib/load.ts";
-import { postQuery } from "#/lib/queries.ts";
+import { load, orNotFound, title } from "#/lib/load.ts";
+import { postQuery, profileQuery } from "#/lib/queries.ts";
 import { canonical, sharedPost, shareTags } from "#/lib/share.ts";
 import type { Post } from "#/shared/contract.ts";
 
@@ -15,7 +16,7 @@ function titleOf({ author, parts }: Post) {
 
 /** One post, and the lists of what people did with it. */
 export const Route = createFileRoute("/_app/$handle/post/$postId")({
-  loader: async ({ context: { queryClient }, params: { handle, postId }, location }) => {
+  loader: async ({ context: { queryClient, me }, params: { handle, postId }, location }) => {
     const query = postQuery(postId);
     const known = import.meta.env.SSR ? undefined : findPost(queryClient, postId);
     // The list you came from had it, so it is on screen at once. What it leads to follows. A reply
@@ -28,6 +29,12 @@ export const Route = createFileRoute("/_app/$handle/post/$postId")({
     const { post } = await orNotFound(queryClient.ensureQueryData(query));
     if (post.author.handle !== handle)
       throw redirect({ href: location.href.replace(handle, post.author.handle), replace: true });
+    // For the side column, where they stand from the start. The replies take as long.
+    await load(
+      ...peopleIn(post, me.person).map((person) =>
+        queryClient.ensureQueryData(profileQuery(person.handle)),
+      ),
+    );
     return { title: titleOf(post), shared: sharedPost(post) };
   },
   head: ({ loaderData, params: { handle, postId } }) =>

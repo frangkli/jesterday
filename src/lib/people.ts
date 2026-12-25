@@ -10,16 +10,21 @@ import { feedQuery, mutedWordsQuery, selectiveKeys } from "./queries.ts";
 
 type Change = { on: boolean } & (
   | { kind: "follow"; followers: number }
-  | { kind: "mute" | "block" }
+  | { kind: "notify" | "mute" | "block" }
 );
 
 const keyOf = (personId: string) => ["person", personId] as const;
 
 function relationAfter(relation: Relation, { kind, on }: Change): Relation {
-  if (kind === "follow") return { ...relation, following: on };
+  if (kind === "follow") return { ...relation, following: on, notified: false };
+  if (kind === "notify") return { ...relation, notified: on };
   if (kind === "mute") return { ...relation, muting: on };
   // Blocking also ends following, both ways.
-  return { ...relation, blocking: on, ...(on && { following: false, followsYou: false }) };
+  return {
+    ...relation,
+    blocking: on,
+    ...(on && { following: false, notified: false, followsYou: false }),
+  };
 }
 
 const withChange = <Shown extends PersonCard>(person: Shown, change: Change): Shown => ({
@@ -70,6 +75,26 @@ export function useFollow() {
             client.removeQueries({ queryKey: feedQuery("following").queryKey, type: "inactive" });
           },
           meta: { failed: `You ${on ? "aren’t" : "still"} following ${person.name}.` },
+        },
+      );
+    });
+}
+
+/** Asks to be told on the day something of theirs goes out, or no longer. */
+export function useNotify() {
+  const send = useSend();
+  return (person: PersonCard) =>
+    send((change, client) => {
+      const on = !person.relation?.notified;
+      change(
+        { kind: "notify", on },
+        {
+          mutationKey: keyOf(person.id),
+          scope: { id: `follow ${person.id}` },
+          mutationFn: () => api.people.notify({ id: person.id, on }),
+          onSuccess: (relation) =>
+            changePerson(client, person.id, (cached) => ({ ...cached, relation })),
+          meta: { failed: "That didn’t get saved." },
         },
       );
     });

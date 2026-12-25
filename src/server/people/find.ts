@@ -36,6 +36,13 @@ export async function suggestPeople(db: Database, viewer: Viewer): Promise<Perso
   );
 }
 
+interface Wanted {
+  limit: number;
+  offset?: number;
+  /** `close` also finds those written a little differently. */
+  match?: "close" | "exact" | undefined;
+}
+
 /**
  * Ids of people by handle or name. First those where a word starts like that, then those written
  * a little differently. People you follow come first in both.
@@ -44,21 +51,22 @@ async function matchPeople(
   db: Database,
   viewer: Viewer,
   typed: string,
-  { limit, offset = 0 }: { limit: number; offset?: number },
+  { limit, offset = 0, match = "close" }: Wanted,
 ) {
   const text = oneLine(typed).replace(/^@/, "").toLowerCase();
   if (!text) return [];
   const start = text.replaceAll(/[\\%_]/g, "\\$&");
   const starts = sql<boolean>`(lower(handle) LIKE ${`${start}%`}
-    OR lower(name) LIKE ${`${start}%`} OR lower(name) LIKE ${`% ${start}%`})`;
+    OR plain(name) LIKE plain(${`${start}%`}) OR plain(name) LIKE plain(${`% ${start}%`}))`;
+  const isAlike = sql<boolean>`(lower(handle) % ${text} OR plain(${text}) <% plain(name))`;
   const { rows } = await sql<{ id: string }>`
     SELECT id FROM users
-    WHERE (${starts} OR lower(handle) % ${text} OR ${text} <% lower(name))
+    WHERE ${match === "close" ? sql`(${starts} OR ${isAlike})` : starts}
       AND ${notBlocked(viewer, "users.id")}
     ORDER BY ${starts} DESC, lower(handle) = ${text} DESC,
       EXISTS (SELECT FROM follows WHERE follower_id = ${viewer} AND followed_id = users.id) DESC,
       CASE WHEN ${starts} THEN 0
-        ELSE greatest(similarity(${text}, lower(handle)), word_similarity(${text}, lower(name)))
+        ELSE greatest(similarity(${text}, lower(handle)), word_similarity(plain(${text}), plain(name)))
       END DESC,
       followers DESC, id
     LIMIT ${limit} OFFSET ${offset}
@@ -85,9 +93,13 @@ export async function findPeople(db: Database, viewer: string, typed: string): P
 }
 
 /** The order has too many parts for a cursor of its own, so this one is a number of people. */
-export async function searchPeople(db: Database, viewer: Viewer, typed: string, cursor?: string) {
+export async function searchPeople(
+  db: Database,
+  viewer: Viewer,
+  { q, match, cursor }: { q: string; match?: Wanted["match"]; cursor?: string | undefined },
+) {
   const offset = /^\d{1,6}$/.test(cursor ?? "") ? Number(cursor) : 0;
-  const ids = await matchPeople(db, viewer, typed, { limit: PAGE + 1, offset });
+  const ids = await matchPeople(db, viewer, q, { limit: PAGE + 1, offset, match });
   return {
     items: await loadCards(db, viewer, ids.slice(0, PAGE)),
     next: ids.length > PAGE ? String(offset + PAGE) : null,

@@ -1,5 +1,7 @@
 import { sql } from "kysely";
 
+import { isUnspaced } from "#/shared/search.ts";
+
 import type { Database } from "../db.ts";
 import { notBlocked, type Viewer } from "../people/read.ts";
 
@@ -21,10 +23,7 @@ export async function loadReader(db: Database, viewer: Viewer, timeZone = "UTC")
   return { viewer, mutedWords: patternFor(rows.map((row) => row.word)), timeZone };
 }
 
-/** Languages that put no space between words. */
-const UNSPACED =
-  /[\p{scx=Han}\p{scx=Hira}\p{scx=Kana}\p{scx=Thai}\p{scx=Laoo}\p{scx=Khmr}\p{scx=Mymr}]/u;
-const isInWord = (letter: string) => /[\p{L}\p{M}\p{N}_]/u.test(letter) && !UNSPACED.test(letter);
+const isInWord = (letter: string) => /[\p{L}\p{M}\p{N}_]/u.test(letter) && !isUnspaced(letter);
 const escape = (word: string) =>
   word.replaceAll(/[\\^$.*+?()[\]{}|]/g, "\\$&").replaceAll(/\s+/g, "\\s+");
 

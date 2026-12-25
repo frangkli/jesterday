@@ -1,7 +1,13 @@
 import { db } from "../db.ts";
 import { env } from "../env.ts";
-import { cleanUpHourly } from "../media/upload.ts";
+import { cleanUpHourly } from "../media/clean-up.ts";
 import { BATCH, publishDue } from "./publish.ts";
+
+/** Longer than one round may take, however much the database makes us wait. */
+const TOO_LATE_MS = 60_000;
+let lastRound = Date.now();
+/** False when posts have not gone out for a while, whatever the reason. */
+export const isPublishing = () => Date.now() - lastRound < TOO_LATE_MS;
 
 /** Returns a function that stops the loop and resolves once the batch in progress has committed. */
 export function startPublisher() {
@@ -11,7 +17,11 @@ export function startPublisher() {
 
   async function tick() {
     try {
-      while (!stopped && (await publishDue(db())) === BATCH);
+      let count: number;
+      do {
+        count = await publishDue(db());
+        lastRound = Date.now();
+      } while (count === BATCH && !stopped);
     } catch (error) {
       console.error("[publisher]", error);
     }

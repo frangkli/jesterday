@@ -6,6 +6,7 @@ import type { Skipped } from "#/lib/local.ts";
 import { viewerOf } from "#/server/auth/viewer.ts";
 import { db } from "#/server/db.ts";
 import { env } from "#/server/env.ts";
+import { fromElsewhere } from "#/server/http.ts";
 import { signInAs, signInAsNewcomer, signOut } from "#/server/local/session.ts";
 import { skipDays } from "#/server/local/skip.ts";
 import { mediaUrl } from "#/server/media/url.ts";
@@ -29,15 +30,6 @@ const samplePeople = () =>
     .orderBy("id");
 
 const refuse = (status: number, message: string) => Response.json({ message }, { status });
-
-/** Browsers leave out Sec-Fetch-Site on plain http, and then Origin has to do. */
-function fromElsewhere({ headers }: Request) {
-  const site = headers.get("sec-fetch-site");
-  const origin = headers.get("origin");
-  return site
-    ? site !== "same-origin"
-    : origin !== null && (!URL.canParse(origin) || new URL(origin).host !== headers.get("host"));
-}
 
 const answer = (cookies: string[]) =>
   Response.json({ ok: true }, { headers: cookies.map((cookie) => ["set-cookie", cookie]) });

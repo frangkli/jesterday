@@ -4,6 +4,7 @@ import { BodyLimitPlugin } from "@orpc/server/fetch";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { router } from "#/server/api/router.ts";
+import { fromElsewhere } from "#/server/http.ts";
 
 /** A long thread as a draft is about half of this. Files don't come this way. */
 const MAX_BODY = 2_000_000;
@@ -28,6 +29,10 @@ export const Route = createFileRoute("/api/v1/$")({
   server: {
     handlers: {
       ANY: async ({ request }) => {
+        // A browser sends the cookie along whoever asks. A phone shows who it is by itself.
+        const isRead = request.method === "GET" || request.method === "HEAD";
+        if (!isRead && !request.headers.has("authorization") && fromElsewhere(request))
+          return Response.json({ message: "Only this site can do that." }, { status: 403 });
         const { response } = await handler.handle(plain(request), {
           prefix: "/api/v1",
           context: { headers: request.headers },

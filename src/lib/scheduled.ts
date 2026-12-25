@@ -8,7 +8,7 @@ import { type Draft, isEmptyPart, lastLink, toBody } from "#/state/draft.ts";
 import { api } from "./api.ts";
 import { usePendingChanges, useSend } from "./changes.ts";
 import { readMe, useMe } from "./me.ts";
-import { refreshScheduled } from "./posts.ts";
+import { refreshOwn } from "./posts.ts";
 import { linkQuery, scheduledQuery } from "./queries.ts";
 
 const KEY = ["schedule"] as const;
@@ -113,7 +113,7 @@ export function useSchedule() {
         },
         onSuccess: (saved) => {
           client.setQueryData(scheduledQuery.queryKey, (items) => items && include(items, [saved]));
-          void refreshScheduled(client);
+          void refreshOwn(client);
           onDone();
         },
         onError,

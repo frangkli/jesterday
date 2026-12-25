@@ -6,6 +6,7 @@ import type { Me, Profile } from "#/shared/contract.ts";
 import { newId } from "#/shared/id.ts";
 import { type HandleProblem, handleProblem, LIMITS } from "#/shared/limits.ts";
 
+import { announce } from "../bus.ts";
 import { type Database, transact } from "../db.ts";
 import { env } from "../env.ts";
 import { invalid } from "../errors.ts";
@@ -23,11 +24,10 @@ import { accountOf } from "./viewer.ts";
 
 interface Asker {
   viewer: Viewer;
-  timeZone: string;
   headers: Headers;
 }
 
-export async function loadMe(db: Database, { viewer, timeZone, headers }: Asker): Promise<Me> {
+export async function loadMe(db: Database, { viewer, headers }: Asker): Promise<Me> {
   const features = {
     signIn: publicKey() !== null,
     clerkKey: publicKey(),
@@ -40,7 +40,7 @@ export async function loadMe(db: Database, { viewer, timeZone, headers }: Asker)
   }
   const [cards, unread, waiting] = await Promise.all([
     loadCards(db, viewer, [viewer]),
-    countUnread(db, viewer, timeZone),
+    countUnread(db, viewer),
     loadWaiting(db, viewer),
   ]);
   return { person: cards[0] ?? null, setup: null, unread, scheduled: waiting.count, features };
@@ -176,6 +176,7 @@ export async function updateProfile(
       };
       if (Object.keys(changes).length === 0) return;
       await tx.updateTable("users").set(changes).where("id", "=", viewer).execute();
+      await announce(tx, { kind: "profile", to: viewer });
       if (avatarId !== undefined) unused.push(before.avatar);
       if (bannerId !== undefined) unused.push(before.banner);
     });

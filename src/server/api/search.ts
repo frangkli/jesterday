@@ -8,7 +8,7 @@ export const search = {
     searchPosts(db(), context.viewer, { ...input, timeZone: context.timeZone }),
   ),
   people: open.search.people.handler(({ context, input }) =>
-    searchPeople(db(), context.viewer, input.q, input.cursor),
+    searchPeople(db(), context.viewer, input),
   ),
   tags: open.search.tags.handler(({ context, input }) => findTags(db(), context.viewer, input.q)),
   trends: open.search.trends.handler(({ context }) => listTrends(db(), context.viewer)),

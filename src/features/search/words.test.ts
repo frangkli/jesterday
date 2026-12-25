@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 
-import { isTag, wordsIn } from "./words.ts";
+import { isTag, nameIn, wordsIn } from "./words.ts";
 
 test.each([
   ["bread", ["bread"]],
@@ -18,4 +18,10 @@ test("a tag by itself has a page of its own", () => {
   expect(["#birdcount", "#birdcount robins", "birdcount", "#"].filter(isTag)).toEqual([
     "#birdcount",
   ]);
+});
+
+test("only plain words can be a name", () => {
+  expect(
+    ["marta ruiz", '"Marta Ruiz"', "@marta", "marta -ruiz", "marta from:ann", "#marta"].map(nameIn),
+  ).toEqual(["marta ruiz", "Marta Ruiz", "@marta", "", "", ""]);
 });

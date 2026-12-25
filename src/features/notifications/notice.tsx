@@ -26,7 +26,7 @@ import { Age, Day } from "#/ui/time.tsx";
 
 const small = { className: "size-4.5", strokeWidth: 1.65 };
 const DONE: Record<
-  Exclude<Notification["kind"], "reply" | "mention" | "quote" | "published">,
+  Exclude<Notification["kind"], keyof typeof SAID | "published">,
   { icon: ReactElement; words: string }
 > = {
   like: { icon: <HeartIcon filled className="text-liked" />, words: "liked your post" },
@@ -44,6 +44,7 @@ export function NoticeRow({ item: notice }: { item: Notification }) {
     case "reply":
     case "mention":
     case "quote":
+    case "post":
       return <Answer notice={notice} kind={notice.kind} />;
     case "like":
     case "repost":
@@ -200,6 +201,7 @@ const SAID = {
   reply: "replied",
   mention: "mentioned you",
   quote: "quoted you",
+  post: "posted",
 } as const;
 
 /** Their own words are what you came for, and answering them is what comes next. */

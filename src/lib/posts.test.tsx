@@ -4,7 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
-import type { Counts } from "#/shared/contract.ts";
+import type { Counts, Post } from "#/shared/contract.ts";
 
 import { post } from "../../test/posts.ts";
 import { api } from "./api.ts";
@@ -29,12 +29,10 @@ afterEach(() => {
 
 const counts = (likes: number): Counts => ({ ...post("one").counts, likes });
 
+const page = vi.fn<() => Promise<{ post: Post }>>();
+
 function LikeButton() {
-  const { data } = useQuery({
-    queryKey: ["page"],
-    queryFn: () => ({ post: post("one") }),
-    staleTime: Infinity,
-  });
+  const { data } = useQuery({ queryKey: ["page"], queryFn: page, staleTime: Infinity });
   const shown = usePending(data?.post ?? post("one"));
   const toggle = useLike();
   return (
@@ -59,6 +57,7 @@ function show() {
       <LikeButton />
     </QueryClientProvider>,
   );
+  return client;
 }
 const button = (name: string, pressed: boolean) => screen.findByRole("button", { name, pressed });
 
@@ -84,4 +83,23 @@ test("quick taps reach the server one at a time, in order", async () => {
   await vi.waitFor(() => expect(like).toHaveBeenCalledTimes(2));
   expect(like.mock.calls.map(([{ on }]) => on)).toEqual([true, false]);
   await button("Like 4", false);
+});
+
+test("an answer from before the like doesn’t take it back", async () => {
+  const [older, newer] = [
+    Promise.withResolvers<{ post: Post }>(),
+    Promise.withResolvers<{ post: Post }>(),
+  ];
+  page.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
+  like.mockResolvedValueOnce(counts(5));
+  const client = show();
+  void client.refetchQueries({ queryKey: ["page"] });
+  await userEvent.click(await button("Like 4", false));
+  await vi.waitFor(() => expect(page).toHaveBeenCalledTimes(2));
+  older.resolve({ post: post("one") });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await button("Like 5", true);
+  const liked = { ...post("one"), counts: counts(6), mine: { ...post("one").mine, liked: true } };
+  newer.resolve({ post: liked });
+  await button("Like 6", true);
 });

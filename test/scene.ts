@@ -2,6 +2,7 @@ import { sql } from "kysely";
 import { afterAll, beforeAll, beforeEach } from "vite-plus/test";
 
 import { connect, type Database } from "../src/server/db.ts";
+import { searchable } from "../src/server/feeds/search.ts";
 import type { StoredPart } from "../src/server/posts/parts.ts";
 import { createDatabase } from "./database.ts";
 
@@ -86,8 +87,7 @@ export async function addPosts(db: Database, ...posts: NewPost[]) {
               : new Date(due.getTime() + (post.deleted === "live" ? HOUR / 60 : -HOUR)),
           likes,
           hasMedia: post.media ?? false,
-          search:
-            out && !reposts && !post.deleted ? sql<string>`to_tsvector('simple', ${text})` : null,
+          search: out && !reposts && !post.deleted ? searchable(text) : null,
         };
       }),
     )

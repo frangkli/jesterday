@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 
-import { createWorld, type World } from "../../../test/world.ts";
+import { newId } from "#/shared/id.ts";
+
+import { createWorld, inDays, type World } from "../../../test/world.ts";
 
 let world: World;
 let ann: string;
@@ -42,6 +44,7 @@ test("following counts once, tells them once, and can be undone", async () => {
   await follow(ann, bob);
   expect(await follow(ann, bob)).toEqual({
     following: true,
+    notified: false,
     followsYou: false,
     muting: false,
     blocking: false,
@@ -59,6 +62,31 @@ test("following counts once, tells them once, and can be undone", async () => {
   await follow(ann, bob);
   expect(await counts()).toEqual(["ann 1 1", "bob 1 1", "cat 0 0"]);
   expect(await world.told()).toHaveLength(2);
+});
+
+test("whoever asked is told when someone posts, on the day and not before", async () => {
+  const notify = (id: string, on = true) => world.as(id).people.notify({ id: ann, on });
+  await expect(notify(bob)).rejects.toThrow("Follow this person first.");
+  await follow(bob, ann);
+  await follow(cat, ann);
+  expect(await notify(bob)).toMatchObject({ following: true, notified: true });
+  await world.heard();
+
+  const post = await world.post(ann, { waiting: true });
+  const theirs = await world.post(cat);
+  await world.as(ann).posts.repost({ postId: theirs, id: newId(), dueAt: inDays(30) });
+  expect(await world.heard()).not.toContainEqual({ kind: "inbox", to: bob });
+  expect(await world.told()).not.toContain("bob: post by ann");
+  await world.publish();
+  expect((await world.told()).filter((line) => line.startsWith("bob"))).toEqual([
+    "bob: post by ann",
+  ]);
+  const { items } = await world.as(bob).notifications.list({});
+  expect(items).toMatchObject([{ kind: "post", post: { id: post }, people: [{ handle: "ann" }] }]);
+
+  // It ends with following, and doesn't come back by itself.
+  await follow(bob, ann, false);
+  expect(await follow(bob, ann)).toMatchObject({ following: true, notified: false });
 });
 
 test("many at once keep the numbers right", async () => {

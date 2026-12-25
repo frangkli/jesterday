@@ -118,6 +118,36 @@ test("a request that is too big or makes no sense is refused", async () => {
   expect((await fetch(`${url}/api/v1/nothing`)).status).toBe(404);
 });
 
+test("nothing changes because the page of another site asks", async () => {
+  const cookie = await signIn("samwhitlock");
+  const setWord = (headers: Record<string, string>) =>
+    fetch(`${url}/api/v1/me/muted-words`, {
+      method: "PUT",
+      headers: { "content-type": "application/json", cookie, ...headers },
+      body: JSON.stringify({ word: "spoiler", on: true }),
+    });
+  for (const [name, value] of [
+    ["sec-fetch-site", "cross-site"],
+    ["sec-fetch-site", "same-site"],
+    ["origin", "https://example.org"],
+  ] as const)
+    expect((await setWord({ [name]: value })).status).toBe(403);
+  expect((await setWord({ "sec-fetch-site": "same-origin" })).status).toBe(200);
+  expect((await setWord({ origin: url })).status).toBe(200);
+});
+
+test("a page is small on the way, and kept by nobody once someone is signed in", async () => {
+  const cookie = await signIn("samwhitlock");
+  const page = await fetch(url, { headers: { cookie, "accept-encoding": "gzip" } });
+  expect(page.headers.get("content-encoding")).toBe("gzip");
+  expect(await page.text()).toContain("New post");
+  expect(page.headers.get("cache-control")).toBe("private, no-store");
+  expect(page.headers.get("x-content-type-options")).toBe("nosniff");
+  expect(page.headers.get("content-security-policy")).toMatch(
+    /^script-src 'nonce-[-\w]{36}' 'strict-dynamic';.* frame-ancestors 'none'$/,
+  );
+});
+
 test("no address leads to a file that is not an upload", async () => {
   const key = `${"0".repeat(40)}.webp`;
   for (const name of [

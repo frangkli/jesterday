@@ -40,10 +40,12 @@ export function goToTop() {
 }
 
 async function refresh(client: QueryClient, name: string) {
+  const query = feedQuery(name);
+  const since = client.getQueryData(query.queryKey)?.pages[0]?.asOf;
   try {
-    const first = await api.feeds.list({ name });
+    const first = await api.feeds.list({ name, since });
     goToTop();
-    await startAgain(client, feedQuery(name), first);
+    await startAgain(client, query, first);
   } catch {
     toast("The feed didn’t load. Check your connection.", undefined, "note");
   }

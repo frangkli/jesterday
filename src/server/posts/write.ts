@@ -9,9 +9,11 @@ import { isBlank, isValidText, MAX_WEIGHT, parseEntities } from "#/shared/text.t
 import { announce } from "../bus.ts";
 import { type Database, transact } from "../db.ts";
 import { forbidden, invalid } from "../errors.ts";
+import { searchable } from "../feeds/search.ts";
 import { typeOf } from "../media/file.ts";
 import { storage } from "../media/storage.ts";
 import { type Notice, notify } from "../notify.ts";
+import { checkPace, DAY } from "../pace.ts";
 import { notBlocked } from "../people/read.ts";
 import type { DB } from "../schema.gen.ts";
 import { oneLine } from "../text.ts";
@@ -107,11 +109,19 @@ export async function scheduleRepost(
       .insertInto("posts")
       .values({ id, authorId: viewer, kind: "repost", repostOfId: postId, dueAt: due })
       .execute();
-    await announce(tx, { kind: "scheduled", to: viewer });
+    const repost = { id, dueAt: due.toISOString(), live: false };
+    await announce(
+      tx,
+      { kind: "scheduled", to: viewer },
+      { kind: "mine", to: viewer, id: postId, mine: { repost } },
+    );
     return id;
   });
   return loadScheduledItem(db, viewer, saved);
 }
+
+/** Nobody talks to more people than this in one reply, but someone could name them. */
+const MOST_TOLD = 10;
 
 /** Replies are out at once. They never get a row of their own in a home feed. */
 export async function replyTo(
@@ -121,6 +131,13 @@ export async function replyTo(
 ): Promise<Post> {
   const { canReply } = await requirePost(db, viewer, postId);
   if (!canReply) throw forbidden("You can’t reply to this post.");
+  await checkPace(
+    db,
+    "replies",
+    sql`SELECT published_at AS at FROM posts WHERE author_id = ${viewer} AND kind = 'reply'`,
+    { most: 30, minutes: 5, again: "in a few minutes" },
+    { most: 300, ...DAY },
+  );
   await checkFiles(db, viewer, [part]);
   await transact(db, async (tx) => {
     const parent = await lockPost(tx, viewer, postId);
@@ -140,7 +157,9 @@ export async function replyTo(
     await addCounts(tx, [{ id: postId, replies: 1 }]);
     await notify(tx, [
       { to: parent.authorId, kind: "reply", actorId: viewer, postId: id },
-      ...mentioned.map((to): Notice => ({ to, kind: "mention", actorId: viewer, postId: id })),
+      ...mentioned
+        .slice(0, MOST_TOLD)
+        .map((to): Notice => ({ to, kind: "mention", actorId: viewer, postId: id })),
     ]);
     await announce(tx, { kind: "reply", id, parentId: postId, rootId });
   });
@@ -276,7 +295,15 @@ async function insertWritten(
 
   await tx
     .insertInto("posts")
-    .values({ ...post, parts: toJson(parts), hasMedia: mediaIds.length > 0 })
+    .values({
+      ...post,
+      parts: toJson(parts),
+      hasMedia: mediaIds.length > 0,
+      // A reply is out from the start. For everything else the publisher does this on the day.
+      ...(post.kind === "reply" && {
+        search: searchable(parts.map(({ text }) => text).join("\n")),
+      }),
+    })
     .execute();
   if (mediaIds.length > 0)
     await tx.updateTable("media").set({ postId: post.id }).where("id", "in", mediaIds).execute();

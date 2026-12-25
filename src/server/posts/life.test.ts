@@ -119,7 +119,7 @@ describe("the life of a scheduled post", () => {
       const rows = await world.db
         .selectFrom("posts")
         .select("id")
-        .where(sql<boolean>`search @@ websearch_to_tsquery('simple', 'walrus sings')`)
+        .where(sql<boolean>`search @@ websearch_to_tsquery('plain', 'walrus sings')`)
         .execute();
       return rows.length;
     };

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import { addPeople, addPosts, follow, hoursAgo, useDatabase } from "../../../test/scene.ts";
-import { findTags, listTrends, parseQuery, searchPosts } from "./search.ts";
+import { findTags, listTrends, searchPosts } from "./search.ts";
 
 const world = useDatabase();
 
@@ -80,18 +80,41 @@ test("finds what went out between two days, as the reader counts them", async ()
     expect(await between(`fox since:${day}`)).toEqual([]);
 });
 
-test("reads a query in parts", () => {
-  expect(parseQuery('from:Ann -from:@bob "a #b" -"c d" #Cats! -#dogs x#1')).toMatchObject({
-    from: [
-      { value: "ann", without: false },
-      { value: "bob", without: true },
-    ],
-    tags: [
-      { value: "cats", without: false },
-      { value: "dogs", without: true },
-    ],
-    words: '"a #b" -"c d" x#1',
-  });
+test("accents make no difference, and languages without spaces are found by any part", async () => {
+  await addPeople(world.db, "me", "ann");
+  await addPosts(
+    world.db,
+    { id: "coffee", by: "ann", ago: 3, text: "Un café, s’il vous plaît" },
+    { id: "cat", by: "ann", ago: 2, text: "帰り道で猫に会った" },
+    { id: "both", by: "ann", ago: 1, text: "Ein Cafe mit einer 猫" },
+  );
+  expect(await find("cafe")).toEqual(["both", "coffee"]);
+  expect(await find("CAFÉ -plait")).toEqual(["both"]);
+  expect(await find("猫")).toEqual(["both", "cat"]);
+  expect(await find("帰り道")).toEqual(["cat"]);
+  expect(await find("猫 -帰り道")).toEqual(["both"]);
+  expect(await find("道帰")).toEqual([]);
+});
+
+test("replies are only found by whoever asks for them", async () => {
+  const { db } = world;
+  await addPeople(db, "me", "ann", "bob");
+  await addPosts(
+    db,
+    { id: "a1", by: "ann", ago: 5, text: "fox", likes: 3 },
+    { id: "a2", by: "ann", ago: 4, text: "fox", media: true },
+    { id: "b1", by: "bob", ago: 3, text: "nice fox", answers: "a1" },
+    { id: "a3", by: "ann", ago: 2, text: "thanks", answers: "b1" },
+  );
+  expect(await find("fox")).toEqual(["a2", "a1"]);
+  expect(await find("fox filter:replies")).toEqual(["b1"]);
+  expect(await find("to:ann")).toEqual(["b1"]);
+  expect(await find("filter:replies -to:ann")).toEqual(["a3"]);
+  const { rows } = await searchPosts(db, "me", { q: "to:bob", sort: "top" });
+  expect(rows).toMatchObject([{ key: "a3", parent: { id: "b1" } }]);
+  expect(await find("fox filter:media")).toEqual(["a2"]);
+  expect(await find("fox -filter:media")).toEqual(["a1"]);
+  expect(await find("fox min_faves:3")).toEqual(["a1"]);
 });
 
 test("answers any text", async () => {
@@ -147,8 +170,11 @@ test("a block hides posts both ways, a mute does not", async () => {
   await addPosts(
     db,
     { id: "a1", by: "ann", text: "fox" },
+    { id: "a2", by: "ann" },
     { id: "b1", by: "bob", text: "fox" },
+    { id: "b2", by: "bob" },
     { id: "c1", by: "cat", text: "fox" },
+    { id: "c2", by: "cat" },
   );
   await db
     .insertInto("blocks")
@@ -160,11 +186,14 @@ test("a block hides posts both ways, a mute does not", async () => {
   await db.insertInto("mutes").values({ muterId: "me", mutedId: "cat" }).execute();
   await addTags(
     { tag: "a", postId: "a1", by: "ann" },
+    { tag: "a", postId: "a2", by: "ann" },
     { tag: "b", postId: "b1", by: "bob" },
+    { tag: "b", postId: "b2", by: "bob" },
     { tag: "c", postId: "c1", by: "cat" },
+    { tag: "c", postId: "c2", by: "cat" },
   );
   for (const sort of ["top", "latest"] as const) expect(await find("fox", sort)).toEqual(["c1"]);
-  expect(await listTrends(db, "me")).toEqual([{ tag: "c", posts: 1 }]);
+  expect(await listTrends(db, "me")).toEqual([{ tag: "c", posts: 2 }]);
   expect(await listTrends(db, null)).toHaveLength(3);
 });
 
@@ -213,6 +242,7 @@ test("trends are the tags that the most different people used this week", async 
     { tag: "past", postId: "1", by: "ann", ago: 24 * 8 },
     { tag: "past", postId: "2", by: "bob", ago: 24 * 8 },
     { tag: "past", postId: "3", by: "cat", ago: 24 * 8 },
+    { tag: "alone", postId: "1", by: "ann" },
   );
   expect(await listTrends(db, null)).toEqual([
     { tag: "fox", posts: 3 },

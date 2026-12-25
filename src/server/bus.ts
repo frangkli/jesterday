@@ -2,7 +2,7 @@ import { sql } from "kysely";
 import pg from "pg";
 import { z } from "zod";
 
-import type { Database } from "./db.ts";
+import { type Database, openSocket } from "./db.ts";
 import { env } from "./env.ts";
 
 /**
@@ -40,6 +40,19 @@ export const BusEvent = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("inbox"), to: z.string() }),
   /** Someone's own list of waiting posts changed, perhaps in another tab. */
   z.object({ kind: z.literal("scheduled"), to: z.string() }),
+  /** What someone did to a post, for their other tabs and devices. */
+  z.object({
+    kind: z.literal("mine"),
+    to: z.string(),
+    id: z.string(),
+    mine: z.object({
+      liked: z.boolean().optional(),
+      saved: z.boolean().optional(),
+      repost: z.object({ id: z.string(), dueAt: z.string(), live: z.boolean() }).nullish(),
+    }),
+  }),
+  /** Someone has another name, handle or photo. Also for their other tabs. */
+  z.object({ kind: z.literal("profile"), to: z.string() }),
 ]);
 export type BusEvent = z.infer<typeof BusEvent>;
 
@@ -65,16 +78,21 @@ export function subscribe(listener: (message: BusMessage) => void) {
   return () => void listeners.delete(listener);
 }
 
+/** Nothing may happen for hours. Asking this often tells a quiet connection from a dead one. */
+const HEARTBEAT_MS = 5_000;
+
 /** Holds one LISTEN connection and reconnects when it drops. Returns a function that stops it. */
 export function startBus() {
   let client: pg.Client;
+  let heartbeat: NodeJS.Timeout | undefined;
   let retry: NodeJS.Timeout | undefined;
   let stopped = false;
 
   async function connect() {
-    client = new pg.Client({ connectionString: env().DATABASE_URL, keepAlive: true });
+    client = new pg.Client({ connectionString: env().DATABASE_URL, stream: openSocket });
     client.on("error", (error) => console.error("[bus]", error.message));
     client.on("end", () => {
+      clearTimeout(heartbeat);
       if (!stopped) retry = setTimeout(() => void connect(), 1000);
     });
     client.on("notification", ({ payload }) => {
@@ -84,10 +102,18 @@ export function startBus() {
     try {
       await client.connect();
       await client.query("LISTEN events");
+      beat();
       broadcast({ kind: "resync" });
     } catch (error) {
       console.error("[bus] connect failed:", error);
     }
+  }
+
+  function beat() {
+    heartbeat = setTimeout(() => {
+      // Without an answer the connection ends, which is dealt with above.
+      client.query("SELECT 1").then(beat, () => {});
+    }, HEARTBEAT_MS);
   }
 
   void connect();

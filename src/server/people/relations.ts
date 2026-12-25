@@ -1,8 +1,11 @@
+import { sql } from "kysely";
+
 import type { Relation } from "#/shared/contract.ts";
 
 import { type Database, transact } from "../db.ts";
 import { forbidden, invalid, notFound } from "../errors.ts";
 import { notify } from "../notify.ts";
+import { checkPace, DAY } from "../pace.ts";
 import { loadCards } from "./read.ts";
 
 // Everything here sets a state, so doing it twice changes nothing. Counters move with the row.
@@ -13,6 +16,12 @@ export function setFollow(db: Database, viewer: string, id: string, on: boolean)
     const { blocking, blockedBy } = await relationTo(tx, viewer, id);
     if (blocking) throw forbidden("Unblock this person to follow them.");
     if (blockedBy) throw forbidden("You can’t follow this person.");
+    await checkPace(
+      tx,
+      "follows",
+      sql`SELECT created_at AS at FROM follows WHERE follower_id = ${viewer}`,
+      { most: 400, ...DAY },
+    );
     const { numInsertedOrUpdatedRows } = await tx
       .insertInto("follows")
       .values({ followerId: viewer, followedId: id })
@@ -21,6 +30,19 @@ export function setFollow(db: Database, viewer: string, id: string, on: boolean)
     if (numInsertedOrUpdatedRows === 0n) return;
     await countFollow(tx, viewer, id, 1);
     await notify(tx, [{ to: id, kind: "follow", actorId: viewer, postId: null }]);
+  });
+}
+
+/** Being told when someone posts is part of following them, and ends with it. */
+export function setNotified(db: Database, viewer: string, id: string, on: boolean) {
+  return change(db, viewer, id, async (tx) => {
+    const { numUpdatedRows } = await tx
+      .updateTable("follows")
+      .set({ notified: on })
+      .where("followerId", "=", viewer)
+      .where("followedId", "=", id)
+      .executeTakeFirstOrThrow();
+    if (numUpdatedRows === 0n && on) throw invalid("Follow this person first.");
   });
 }
 

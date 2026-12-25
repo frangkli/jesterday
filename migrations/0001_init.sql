@@ -3,6 +3,14 @@
 -- `published_at` is when it really went out. Nobody else may learn of a post before that.
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS unaccent;
+
+-- "cafe" finds "café". Nothing else is taken off a word, because people write in every language.
+CREATE TEXT SEARCH CONFIGURATION plain (COPY = simple);
+ALTER TEXT SEARCH CONFIGURATION plain ALTER MAPPING FOR word, hword, hword_part WITH unaccent, simple;
+-- The same for names. Postgres only builds an index on what never changes, which `unaccent` can't promise.
+CREATE FUNCTION plain(text) RETURNS text LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+  RETURN lower(unaccent('unaccent', $1));
 
 CREATE TABLE users (
   id text COLLATE "C" PRIMARY KEY,
@@ -22,7 +30,7 @@ CREATE TABLE users (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX users_handle ON users (lower(handle));
-CREATE INDEX users_find ON users USING gin (lower(handle) gin_trgm_ops, lower(name) gin_trgm_ops);
+CREATE INDEX users_find ON users USING gin (lower(handle) gin_trgm_ops, plain(name) gin_trgm_ops);
 
 -- Our ids are our own. A login only points at them, so another provider is one more row.
 CREATE TABLE logins (
@@ -86,6 +94,8 @@ CREATE INDEX posts_repost ON posts (repost_of_id, published_at DESC, id DESC) WH
 CREATE UNIQUE INDEX posts_one_repost ON posts (author_id, repost_of_id) WHERE repost_of_id IS NOT NULL AND deleted_at IS NULL;
 CREATE INDEX posts_poll ON posts (poll_closes_at) WHERE poll_closes_at IS NOT NULL AND NOT poll_announced;
 CREATE INDEX posts_search ON posts USING gin (search);
+-- For finding the previews of links that no post shows any more.
+CREATE INDEX posts_link ON posts USING gin (jsonb_path_query_array(parts, '$[*].link')) WHERE jsonb_path_exists(parts, '$[*].link ? (@ != null)');
 
 -- Found when it is written, told when it goes out.
 CREATE TABLE post_people (
@@ -159,11 +169,14 @@ CREATE INDEX saves_post ON saves (post_id);
 CREATE TABLE follows (
   follower_id text COLLATE "C" NOT NULL REFERENCES users ON DELETE CASCADE,
   followed_id text COLLATE "C" NOT NULL REFERENCES users ON DELETE CASCADE,
+  -- They want to be told when this person posts.
+  notified boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (follower_id, followed_id),
   CHECK (follower_id <> followed_id)
 );
 CREATE INDEX follows_followed ON follows (followed_id, created_at DESC);
+CREATE INDEX follows_notified ON follows (followed_id) WHERE notified;
 
 CREATE TABLE blocks (
   blocker_id text COLLATE "C" NOT NULL REFERENCES users ON DELETE CASCADE,
@@ -235,7 +248,7 @@ CREATE INDEX list_follows_list ON list_follows (list_id);
 CREATE TABLE notifications (
   id text COLLATE "C" PRIMARY KEY,
   user_id text COLLATE "C" NOT NULL REFERENCES users ON DELETE CASCADE,
-  kind text NOT NULL CHECK (kind IN ('like', 'repost', 'follow', 'reply', 'mention', 'quote', 'tag', 'published', 'poll')),
+  kind text NOT NULL CHECK (kind IN ('like', 'repost', 'follow', 'reply', 'mention', 'quote', 'tag', 'post', 'published', 'poll')),
   actor_id text COLLATE "C" REFERENCES users ON DELETE CASCADE,
   post_id text COLLATE "C" REFERENCES posts ON DELETE CASCADE,
   created_at timestamptz NOT NULL DEFAULT now(),

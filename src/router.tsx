@@ -31,6 +31,8 @@ export function getRouter() {
     scrollRestoration: true,
     getScrollRestorationKey: pageKey,
     defaultViewTransition: { types: transitionTypes },
+    // Marks our own scripts, see src/server.ts. The browser reads it from the page.
+    ssr: isBrowser ? undefined : { nonce: crypto.randomUUID() },
   });
   if (isBrowser) {
     watchLayers(router);

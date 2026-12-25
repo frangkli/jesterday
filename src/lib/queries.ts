@@ -116,6 +116,13 @@ export const searchPeopleQuery = (q: string) =>
     input: (cursor: string | undefined) => ({ q, cursor }),
   });
 
+/** People who are really called that, for above the posts. */
+export const calledQuery = (name: string) =>
+  orpc.search.people.infiniteOptions({
+    ...pages,
+    input: (cursor: string | undefined) => ({ q: name, match: "exact" as const, cursor }),
+  });
+
 /**
  * Lists that leave out what the reader hid and whom they muted, as the server does. What they put
  * away while reading one of these goes from it at once.
