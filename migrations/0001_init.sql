@@ -169,11 +169,14 @@ CREATE INDEX saves_post ON saves (post_id);
 CREATE TABLE follows (
   follower_id text COLLATE "C" NOT NULL REFERENCES users ON DELETE CASCADE,
   followed_id text COLLATE "C" NOT NULL REFERENCES users ON DELETE CASCADE,
+  -- They want to be told when this person posts.
+  notified boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (follower_id, followed_id),
   CHECK (follower_id <> followed_id)
 );
 CREATE INDEX follows_followed ON follows (followed_id, created_at DESC);
+CREATE INDEX follows_notified ON follows (followed_id) WHERE notified;
 
 CREATE TABLE blocks (
   blocker_id text COLLATE "C" NOT NULL REFERENCES users ON DELETE CASCADE,
@@ -245,7 +248,7 @@ CREATE INDEX list_follows_list ON list_follows (list_id);
 CREATE TABLE notifications (
   id text COLLATE "C" PRIMARY KEY,
   user_id text COLLATE "C" NOT NULL REFERENCES users ON DELETE CASCADE,
-  kind text NOT NULL CHECK (kind IN ('like', 'repost', 'follow', 'reply', 'mention', 'quote', 'tag', 'published', 'poll')),
+  kind text NOT NULL CHECK (kind IN ('like', 'repost', 'follow', 'reply', 'mention', 'quote', 'tag', 'post', 'published', 'poll')),
   actor_id text COLLATE "C" REFERENCES users ON DELETE CASCADE,
   post_id text COLLATE "C" REFERENCES posts ON DELETE CASCADE,
   created_at timestamptz NOT NULL DEFAULT now(),

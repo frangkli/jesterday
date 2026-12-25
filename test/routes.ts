@@ -130,6 +130,7 @@ export function goodInputs({ person, post, poll, me, uploads }: About): Record<s
     "people.get": { handle },
     "people.feed": { handle, tab: "posts", cursor },
     "people.follow": { id, on: true },
+    "people.notify": { id, on: true },
     "people.mute": { id, on: false },
     "people.block": { id, on: false },
     "people.connections": { handle, what: "followers", cursor },

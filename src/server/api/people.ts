@@ -2,7 +2,7 @@ import { db } from "../db.ts";
 import { loadProfileFeed } from "../feeds/profile.ts";
 import { findPeople, suggestPeople } from "../people/find.ts";
 import { findByHandle, listConnections, loadProfile } from "../people/profile.ts";
-import { setBlock, setFollow, setMute } from "../people/relations.ts";
+import { setBlock, setFollow, setMute, setNotified } from "../people/relations.ts";
 import { reportPerson } from "../reports.ts";
 import { done, open, signedIn } from "./base.ts";
 
@@ -18,6 +18,9 @@ export const people = {
   ),
   follow: signedIn.people.follow.handler(({ context, input }) =>
     setFollow(db(), context.viewer, input.id, input.on),
+  ),
+  notify: signedIn.people.notify.handler(({ context, input }) =>
+    setNotified(db(), context.viewer, input.id, input.on),
   ),
   mute: signedIn.people.mute.handler(({ context, input }) =>
     setMute(db(), context.viewer, input.id, input.on),

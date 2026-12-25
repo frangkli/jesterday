@@ -33,6 +33,19 @@ export function setFollow(db: Database, viewer: string, id: string, on: boolean)
   });
 }
 
+/** Being told when someone posts is part of following them, and ends with it. */
+export function setNotified(db: Database, viewer: string, id: string, on: boolean) {
+  return change(db, viewer, id, async (tx) => {
+    const { numUpdatedRows } = await tx
+      .updateTable("follows")
+      .set({ notified: on })
+      .where("followerId", "=", viewer)
+      .where("followedId", "=", id)
+      .executeTakeFirstOrThrow();
+    if (numUpdatedRows === 0n && on) throw invalid("Follow this person first.");
+  });
+}
+
 /** They stop following each other, and stay apart when the block ends. */
 export function setBlock(db: Database, viewer: string, id: string, on: boolean) {
   return change(db, viewer, id, async (tx) => {

@@ -179,6 +179,17 @@ async function noticesFor(tx: Database, out: Due[], targets: Targets) {
     .orderBy("how")
     .execute();
   const byPost = Map.groupBy(people, (person) => person.postId);
+  const listeners = await tx
+    .selectFrom("follows")
+    .select(["followerId", "followedId"])
+    .where("notified", "=", true)
+    .where(
+      "followedId",
+      "in",
+      out.map((post) => post.authorId),
+    )
+    .execute();
+  const byAuthor = Map.groupBy(listeners, (follow) => follow.followedId);
 
   return out.flatMap(({ id, authorId, quoteId, repostOfId }): Notice[] => {
     if (repostOfId)
@@ -200,6 +211,12 @@ async function noticesFor(tx: Database, out: Due[], targets: Targets) {
       ...(byPost.get(id) ?? []).map(({ userId, how }): Notice => ({
         to: userId,
         kind: how === "tag" ? "tag" : "mention",
+        actorId: authorId,
+        postId: id,
+      })),
+      ...(byAuthor.get(authorId) ?? []).map(({ followerId }): Notice => ({
+        to: followerId,
+        kind: "post",
         actorId: authorId,
         postId: id,
       })),

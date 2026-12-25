@@ -36,6 +36,8 @@ export type Person = z.infer<typeof Person>;
 /** How the viewer and this person stand. Null when signed out, and for yourself. */
 const Relation = z.object({
   following: z.boolean(),
+  /** You are told when they post, which only someone who follows them can be. */
+  notified: z.boolean(),
   followsYou: z.boolean(),
   muting: z.boolean(),
   blocking: z.boolean(),
@@ -323,6 +325,8 @@ const Notification = z.object({
     "mention",
     "quote",
     "tag",
+    /** Someone whose posts you asked to be told of. */
+    "post",
     "published",
     "poll",
   ]),
@@ -631,6 +635,10 @@ export const contract = {
       )
       .output(FeedPage),
     follow: put("/people/{id}/follow")
+      .input(z.extend(Switch, { id: Id }))
+      .output(Relation),
+    /** Whether you are told when they post. */
+    notify: put("/people/{id}/notified")
       .input(z.extend(Switch, { id: Id }))
       .output(Relation),
     mute: put("/people/{id}/mute")

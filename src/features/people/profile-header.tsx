@@ -21,6 +21,7 @@ import { SettingsIcon } from "#/ui/icons.tsx";
 import { Tabs } from "#/ui/tabs.tsx";
 import { Day } from "#/ui/time.tsx";
 
+import { BellButton } from "./bell-button.tsx";
 import { EditProfileButton } from "./edit-profile-button.tsx";
 import { FollowButton } from "./follow-button.tsx";
 import { FollowsYou } from "./follows-you.tsx";
@@ -100,7 +101,15 @@ export function ProfileHeader({ handle }: { handle: string }) {
             </p>
           </div>
           <div className="-mr-2 flex items-center gap-1">
-            {isMine ? <EditProfileButton /> : <FollowButton person={profile} />}
+            {isMine ? (
+              <EditProfileButton />
+            ) : (
+              <>
+                {/* Before the button that brings it, so that one stays where it is. */}
+                <BellButton person={profile} />
+                <FollowButton person={profile} />
+              </>
+            )}
             <PersonMenuButton person={profile} />
           </div>
         </div>
