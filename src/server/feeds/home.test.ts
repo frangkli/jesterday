@@ -238,6 +238,58 @@ test("for-you puts likes and people you follow first, then time", async () => {
   expect(await read(null, "for-you")).toEqual(["loved", "new", "liked", "friend", "old"]);
 });
 
+test("your own post is on top of for-you on the day it goes out", async () => {
+  const { db } = world;
+  await addPeople(db, "me", "ann");
+  await addPosts(
+    db,
+    { id: "yesterday", by: "me", ago: 30 },
+    { id: "mine", by: "me", ago: 9 },
+    { id: "loved", by: "ann", ago: 1, likes: 255 },
+    { id: "again", by: "me", reposts: "new", ago: 5 },
+    { id: "new", by: "ann", ago: 6 },
+    { id: "note", by: "me", ago: 0, deleted: "live" },
+  );
+  expect(await read("me", "for-you")).toEqual([
+    "mine",
+    "loved",
+    "- me post 1 live",
+    "me: new",
+    "yesterday",
+  ]);
+});
+
+test("what was counted as new comes first, and the rest keeps its order", async () => {
+  const { db } = world;
+  await addPeople(db, "me", "ann", "bob");
+  await follow(db, "me", "bob");
+  await addPosts(
+    db,
+    { id: "loved", by: "ann", ago: 9, likes: 255 },
+    { id: "liked", by: "ann", ago: 8, likes: 15 },
+    { id: "plain", by: "ann", ago: 7 },
+  );
+  const { asOf } = await loadHomeFeed(db, "me", "for-you");
+  await addPosts(
+    db,
+    { id: "note", by: "bob", deleted: "waiting", ago: 3 },
+    { id: "first", by: "bob", ago: 2 },
+    { id: "second", by: "ann", ago: 1 },
+  );
+  const since = new Date(asOf);
+  expect(await countFresh(db, "me", "for-you", since)).toMatchObject({ count: 2 });
+  const { rows } = await loadHomeFeed(db, "me", "for-you", { since });
+  expect(draw(rows)).toEqual(["second", "first", "loved", "- bob post 1", "liked", "plain"]);
+  expect(await read("me", "for-you")).toEqual([
+    "loved",
+    "first",
+    "- bob post 1",
+    "second",
+    "liked",
+    "plain",
+  ]);
+});
+
 describe("a reply under a post", () => {
   test("comes from its author or someone you follow, and others liked it", async () => {
     const { db } = world;
@@ -452,9 +504,12 @@ test("pages agree with the rules spelled out, for many posts, reposts and notes"
       (event) => event.at,
     ),
   );
+  const push = ({ by, of, deleted }: Event) => {
+    if (by === "me" && !of && !deleted) return 24;
+    return close.has(by) ? 4 : 0;
+  };
   const heat = (event: Event) =>
-    event.at +
-    3_600_000 * (1.5 * Math.floor(Math.log2(1 + event.likes)) + (close.has(event.by) ? 4 : 0));
+    event.at + 3_600_000 * (1.5 * Math.floor(Math.log2(1 + event.likes)) + push(event));
   const forYou = await readOn("for-you");
   expect(forYou).toEqual(expected(() => true, heat));
   expect(forYou.length).toBeGreaterThan(100);

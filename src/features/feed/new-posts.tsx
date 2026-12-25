@@ -38,10 +38,12 @@ export function goToTop() {
 }
 
 async function refresh(client: QueryClient, name: string) {
+  const { queryKey } = feedQuery(name);
+  const since = client.getQueryData(queryKey)?.pages[0]?.asOf;
   try {
-    const first = await api.feeds.list({ name });
+    const first = await api.feeds.list({ name, since });
     goToTop();
-    client.setQueryData<InfiniteData<FeedPage, string | undefined>>(feedQuery(name).queryKey, {
+    client.setQueryData<InfiniteData<FeedPage, string | undefined>>(queryKey, {
       pages: [first],
       pageParams: [undefined],
     });

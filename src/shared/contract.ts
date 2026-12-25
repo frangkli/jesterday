@@ -464,7 +464,14 @@ export const contract = {
 
   feeds: {
     list: get("/feeds/{name}")
-      .input(z.object({ name: FeedName, cursor: Cursor }))
+      .input(
+        z.object({
+          name: FeedName,
+          cursor: Cursor,
+          /** The `asOf` of the feed you have. What `fresh` counted since then comes first. */
+          since: z.optional(When),
+        }),
+      )
       .output(FeedPage),
     /** How many rows are waiting above the feed you have, and whose. Deletions do not count. */
     fresh: get("/feeds/{name}/fresh")

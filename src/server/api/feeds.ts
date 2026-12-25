@@ -6,6 +6,7 @@ export const feeds = {
   list: open.feeds.list.handler(({ context, input }) =>
     loadHomeFeed(db(), context.viewer, input.name, {
       cursor: input.cursor,
+      since: input.since === undefined ? undefined : new Date(input.since),
       timeZone: context.timeZone,
     }),
   ),
