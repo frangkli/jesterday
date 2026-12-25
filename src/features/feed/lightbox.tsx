@@ -125,7 +125,7 @@ export function LightboxProvider({ children }: { children: ReactNode }) {
           returnTo={returnTo}
           onStep={step}
           onClose={showing?.route ? showing.route.onClose : close}
-          onGone={() => setAway(null)}
+          onLanded={() => setAway(null)}
           // To the photo you were looking at, with a ring only if you got here by keyboard.
           onReturnFocus={() => {
             const thumbnail = thumbnailOf(away);

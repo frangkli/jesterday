@@ -7,6 +7,7 @@ import {
   domMax,
   LazyMotion,
   useIsPresent,
+  usePresenceData,
   useReducedMotion,
   useTransform,
 } from "motion/react";
@@ -34,6 +35,8 @@ import { useCamera } from "./use-camera.ts";
 const PANEL = 376;
 /** How far apart photos are while you go from one to the next. */
 const GAP = 32;
+/** When a photo that flies home is there, in seconds. */
+const LANDED = 0.4;
 
 interface Room {
   width: number;
@@ -72,12 +75,10 @@ function fit({ width, height }: Media, room: Room): Box {
 
 export interface ViewerProps extends Omit<StageProps, "showing"> {
   showing: Showing | null;
-  /** Once the photo is back in its place. */
-  onGone: () => void;
 }
 
 /** The page is back in use as soon as closing starts. The photo flies home over it. */
-export function Viewer({ showing, onGone, ...stage }: ViewerProps) {
+export function Viewer({ showing, ...stage }: ViewerProps) {
   return (
     <LazyMotion features={domMax} strict>
       <Dialog.Root
@@ -88,7 +89,7 @@ export function Viewer({ showing, onGone, ...stage }: ViewerProps) {
           if (reason !== "escape-key" || !isInBox) stage.onClose();
         }}
       >
-        <AnimatePresence custom={stage.returnTo} onExitComplete={onGone}>
+        <AnimatePresence custom={stage.returnTo}>
           {showing && (
             <Dialog.Portal keepMounted key="viewer">
               <Stage showing={showing} {...stage} />
@@ -105,10 +106,12 @@ interface StageProps {
   returnTo: Box | null;
   onStep: (by: number) => void;
   onClose: () => void;
+  /** The photo is back in its place, so the page can show its own again. */
+  onLanded: () => void;
   onReturnFocus: () => false;
 }
 
-function Stage({ showing, returnTo, onStep, onClose, onReturnFocus }: StageProps) {
+function Stage({ showing, returnTo, onStep, onClose, onLanded, onReturnFocus }: StageProps) {
   const { photos, index, post: opened, from } = showing;
   const photo = photos[index];
   // The page brought enough to start with. The rest follows, and so does what changes meanwhile.
@@ -149,10 +152,18 @@ function Stage({ showing, returnTo, onStep, onClose, onReturnFocus }: StageProps
     else void animate(row, rest, settle);
     lastWidth.current = width;
   }, [row, rest, width, isStill]);
-  const onLeave = useEffectEvent(() => camera.goHome(isStill ? { duration: 0 } : spring));
-  useEffect(() => {
+  // On the way out the props stay as they were. Only this one says where it goes.
+  const home: Box | null | undefined = usePresenceData();
+  const landing = isStill || !home ? 0 : LANDED;
+  const onLeave = useEffectEvent(() => {
     // The photo flies back from wherever it was pulled to.
-    if (!isPresent) onLeave();
+    camera.goHome(isStill ? { duration: 0 } : spring);
+    return window.setTimeout(onLanded, landing * 1000);
+  });
+  useEffect(() => {
+    if (isPresent) return;
+    const timer = onLeave();
+    return () => clearTimeout(timer);
   }, [isPresent]);
 
   if (!photo) return null;
@@ -191,9 +202,11 @@ function Stage({ showing, returnTo, onStep, onClose, onReturnFocus }: StageProps
         />
       </m.div>
 
-      <div
+      <m.div
         ref={stage}
         {...handlers}
+        // Its place can be half under the bars of the page, and those shouldn't jump over it.
+        exit={{ opacity: 0, transition: { delay: landing, duration: 0.14 } }}
         // The next photo never shows through the post beside this one.
         className="absolute inset-y-0 left-0 cursor-zoom-out touch-none overflow-x-clip select-none"
         style={{ width: room.width }}
@@ -218,7 +231,7 @@ function Stage({ showing, returnTo, onStep, onClose, onReturnFocus }: StageProps
             )}
           </m.div>
         </m.div>
-      </div>
+      </m.div>
 
       <m.div style={{ opacity: surroundings }}>
         <m.div
