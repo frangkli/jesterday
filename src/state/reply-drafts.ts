@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 
+import { tabStorage } from "#/lib/storage.ts";
+
 import type { Attachment } from "./draft.ts";
 
 export interface ReplyDraft {
@@ -20,7 +22,7 @@ const listeners = new Set<() => void>();
 export function readReply(postId: string) {
   const known = drafts.get(postId);
   if (known) return known;
-  const text = sessionStorage.getItem(nameOf(postId));
+  const text = tabStorage.read(nameOf(postId));
   const draft = text ? { ...EMPTY_REPLY, text } : EMPTY_REPLY;
   drafts.set(postId, draft);
   return draft;
@@ -30,8 +32,8 @@ export function updateReply(postId: string, change: (draft: ReplyDraft) => Parti
   const draft = readReply(postId);
   const next = { ...draft, ...change(draft) };
   drafts.set(postId, next);
-  if (next.text) sessionStorage.setItem(nameOf(postId), next.text);
-  else sessionStorage.removeItem(nameOf(postId));
+  if (next.text) tabStorage.write(nameOf(postId), next.text);
+  else tabStorage.remove(nameOf(postId));
   for (const listener of listeners) listener();
 }
 

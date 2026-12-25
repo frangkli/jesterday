@@ -2,7 +2,7 @@ import { ClerkProvider, useAuth } from "@clerk/tanstack-react-start";
 import { type ReactNode, useEffect, useRef } from "react";
 
 import { useMe } from "#/lib/me.ts";
-import { catchUp } from "#/lib/session.ts";
+import { reloadForSession } from "#/lib/session.ts";
 
 /**
  * What needs Clerk stands inside this. It fetches Clerk's own code, so it is only on the sign-in
@@ -38,7 +38,7 @@ function EndWithSession() {
   const wasSignedIn = useRef(false);
   useEffect(() => {
     if (isSignedIn) wasSignedIn.current = true;
-    else if (wasSignedIn.current && isSignedIn === false) catchUp();
+    else if (wasSignedIn.current && isSignedIn === false) reloadForSession();
   }, [isSignedIn]);
   return null;
 }

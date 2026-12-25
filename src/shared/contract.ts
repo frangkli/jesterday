@@ -30,6 +30,8 @@ const Person = z.object({
   handle: z.string(),
   name: z.string(),
   avatar: z.nullable(z.string()),
+  /** So that a profile can be drawn in its real shape before it is here. */
+  hasBanner: z.optional(z.boolean()),
 });
 export type Person = z.infer<typeof Person>;
 
@@ -54,6 +56,8 @@ const PersonCard = z.extend(Person, {
 export type PersonCard = z.infer<typeof PersonCard>;
 
 const Profile = z.extend(PersonCard, {
+  /** In its full size. `avatar` may be a small copy. */
+  photo: z.nullable(z.string()),
   banner: z.nullable(z.string()),
   location: z.string(),
   website: z.string(),

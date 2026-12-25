@@ -35,12 +35,13 @@ export function AccountMenu() {
   const navigate = useNavigate();
   const isPhone = useIsPhone();
   const theme = useTheme();
-  const { person, features } = useMe();
+  const me = useMe();
+  const { person, features } = me;
   const { setShortcutsOpen } = useCompose();
   if (!person) return null;
   const { handle } = person;
   const leave = () => {
-    signOut(features).catch(() =>
+    signOut(me).catch(() =>
       toast("You’re still signed in. Check your connection.", undefined, "note"),
     );
   };

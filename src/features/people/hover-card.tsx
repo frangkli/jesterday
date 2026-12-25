@@ -71,12 +71,13 @@ function Card({ person }: { person: Person }) {
 }
 
 function Contents({ profile }: { profile: Profile }) {
-  const { name, handle, bio, followers, following, known, relation } = usePendingPerson(profile);
+  const { name, handle, photo, bio, followers, following, known, relation } =
+    usePendingPerson(profile);
   return (
     <>
       <div className="flex items-start justify-between">
         <Link to="/$handle" params={{ handle }} tabIndex={-1} aria-hidden>
-          <Avatar person={profile} size={56} />
+          <Avatar person={{ name, avatar: photo }} size={56} />
         </Link>
         <FollowButton person={profile} />
       </div>

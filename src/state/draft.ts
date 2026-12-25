@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 
 import { type Clock, monthFromNow } from "#/lib/dates.ts";
 import { clampDue, dueRange, withTime } from "#/lib/days.ts";
+import { deviceStorage, tabStorage } from "#/lib/storage.ts";
 import type {
   Draft as AccountDraft,
   DraftBody,
@@ -175,7 +176,7 @@ const locks = new Map<string, () => void>();
 /** False when another tab has it, and still does after `patience`. */
 function lock(name: string, patience?: number) {
   // Only secure pages have locks. Without them every tab is on its own.
-  if (locks.has(name) || !isSecureContext) return Promise.resolve(true);
+  if (locks.has(name) || !window.isSecureContext) return Promise.resolve(true);
   const options = patience ? { signal: AbortSignal.timeout(patience) } : { ifAvailable: true };
   return new Promise<boolean>((resolve) => {
     navigator.locks
@@ -199,37 +200,35 @@ interface Kept {
 
 function keep(draft: Draft) {
   const name = nameOf(draft.id);
-  try {
-    if (!hasChanges(draft)) localStorage.removeItem(name);
-    else {
-      // An upload that isn't done can't go on after a reload, because the file is gone by then.
-      const parts = draft.parts.map((part) => ({
-        ...part,
-        media: part.media.flatMap((one) =>
-          one.saved ? [{ ...one, shown: { ...one.saved, alt: one.alt } }] : [],
-        ),
-      }));
-      const kept: Kept = { at: Date.now(), draft: { ...draft, parts } };
-      localStorage.setItem(name, JSON.stringify(kept));
-      sessionStorage.setItem(VERSION, draft.id);
-      void lock(name);
-    }
-  } catch {
-    // Storage can be full or turned off. The draft still lasts until the page is closed.
+  if (!hasChanges(draft)) {
+    deviceStorage.remove(name);
+    return;
   }
+  // An upload that isn't done can't go on after a reload, because the file is gone by then.
+  const parts = draft.parts.map((part) => ({
+    ...part,
+    media: part.media.flatMap((one) =>
+      one.saved ? [{ ...one, shown: { ...one.saved, alt: one.alt } }] : [],
+    ),
+  }));
+  const kept: Kept = { at: Date.now(), draft: { ...draft, parts } };
+  deviceStorage.write(name, JSON.stringify(kept));
+  tabStorage.write(VERSION, draft.id);
+  void lock(name);
 }
 
-/** Everything that is kept on this device for this person, the latest first. */
-function readKept(): Kept[] {
-  try {
-    return Object.keys(localStorage)
-      .filter((name) => name.startsWith(place))
-      .map((name): Kept => JSON.parse(localStorage.getItem(name) ?? "null"))
-      .toSorted((a, b) => b.at - a.at);
-  } catch {
-    return [];
-  }
-}
+const placeOf = (personId: string) => `${VERSION} ${personId} `;
+
+/** Everything that is kept on this device in someone's place, the latest first. */
+const readKept = (from = place): Kept[] =>
+  deviceStorage
+    .names()
+    .filter((name) => name.startsWith(from))
+    .flatMap((name): Kept | [] => JSON.parse(deviceStorage.read(name) ?? "[]"))
+    .toSorted((a, b) => b.at - a.at);
+
+/** Also those that are open in another tab, as far as they got. */
+export const keptBy = (personId: string) => readKept(placeOf(personId)).map(({ draft }) => draft);
 
 /* The ones in this tab. The last one is the one being written. */
 
@@ -323,20 +322,20 @@ export function bringBack(draft: Draft) {
 
 export function forgetDraft(id: string) {
   leaving = leaving.filter((draft) => draft.id !== id);
-  localStorage.removeItem(nameOf(id));
+  deviceStorage.remove(nameOf(id));
   unlock(nameOf(id));
 }
 
 /** Goes on with what was being written before a reload, or was left behind when a tab closed. */
 export async function restoreDrafts(personId: string) {
-  const mine = `${VERSION} ${personId} `;
+  const mine = placeOf(personId);
   if (place === mine) return;
   place = mine;
   // Someone may have been faster, and then theirs comes first.
   const goOn = (draft: Draft) => set([draft, ...drafts.filter((other) => !isEmpty(other))]);
   const kept = readKept().map(({ draft }) => draft);
   // Its own first. Right after a reload, the page from before may not have let go of it yet.
-  const last = kept.find(({ id }) => id === sessionStorage.getItem(VERSION));
+  const last = kept.find(({ id }) => id === tabStorage.read(VERSION));
   if (last && (await lock(nameOf(last.id), RELOAD_MS))) {
     goOn(last);
     return;

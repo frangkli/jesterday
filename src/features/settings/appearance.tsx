@@ -25,10 +25,12 @@ export function Appearance() {
             onChange={() => setTheme(value)}
             className="peer sr-only"
           />
-          <span className="relative block aspect-[4/3] overflow-hidden rounded-xl shadow-[0_0_0_1px_var(--ring-strong)] forced-color-adjust-none peer-checked:shadow-[0_0_0_2px_var(--ink)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-focus forced-colors:peer-checked:outline-2 forced-colors:peer-checked:outline-[Highlight]">
+          {/* The line lies over the drawing. Around it, white would shine through between the two. */}
+          <span className="relative block h-26 overflow-hidden rounded-xl forced-color-adjust-none peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-focus after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_1px_var(--ring-strong)] peer-checked:after:shadow-[inset_0_0_0_2px_var(--ink)] max-tablet:h-21 forced-colors:peer-checked:outline-2 forced-colors:peer-checked:outline-[Highlight]">
             {value === "system" ? (
               <>
-                <Drawing theme="light" />
+                {/* Each only draws its half, or one would shine through along the edge of the other. */}
+                <Drawing theme="light" className="[clip-path:inset(0_50%_0_0)]" />
                 <Drawing theme="dark" className="[clip-path:inset(0_0_0_50%)]" />
               </>
             ) : (

@@ -70,3 +70,108 @@ test("another tab shows what you did in this one, and follows you to a new handl
   expect((await rename("tomhale")).ok()).toBe(true);
   await expect(other).toHaveURL(/\/tomhale\/followers$/);
 });
+
+test("a draft goes along with who wrote it, and the next one finds nothing", async ({
+  context,
+  page,
+}) => {
+  await signIn(context, "samwhitlock");
+  const words = unique("Only on this device");
+  await open(page, "/search");
+  await page.getByRole("main").getByRole("searchbox").fill("a secret");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/a\+secret$/);
+  await page.getByRole("button", { name: "New post" }).first().click();
+  await page.getByRole("dialog").getByRole("textbox").first().fill(words);
+  await open(page, "/about");
+  await page.getByRole("button", { name: "Your account" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible();
+  const left = await page.evaluate(() =>
+    [localStorage, sessionStorage].map((kept) => JSON.stringify(kept)).join(),
+  );
+  expect(left).not.toContain(words);
+  expect(left).not.toContain("a secret");
+
+  await signIn(context, "samwhitlock");
+  const answer = await context.request.get("/api/v1/drafts");
+  expect(await answer.text()).toContain(words);
+});
+
+test("with storage blocked the page still comes alive", async ({ context, page }) => {
+  await signIn(context, "frangkli");
+  await page.addInitScript(() => {
+    for (const name of ["localStorage", "sessionStorage"])
+      Object.defineProperty(window, name, {
+        get() {
+          throw new DOMException("Not allowed", "SecurityError");
+        },
+      });
+  });
+  await open(page, "/martaruiz");
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+});
+
+test("each home feed keeps its place, and Home leads back to it", async ({ context, page }) => {
+  await signIn(context, "frangkli");
+  await open(page, "/");
+  const top = () => page.evaluate(() => Math.round(scrollY));
+  const scrollTo = async (y: number) => {
+    // In steps, so that the rows on the way are there.
+    for (let at = 0; at < y; at += 100) {
+      await page.evaluate((to) => window.scrollTo(0, to), at);
+      await page.waitForTimeout(5);
+    }
+    await page.evaluate((to) => window.scrollTo(0, to), y);
+    await expect.poll(top).toBe(y);
+  };
+  await scrollTo(3100);
+  await page.getByRole("tab", { name: "Following" }).click();
+  await expect.poll(top).toBe(0);
+  await scrollTo(2300);
+  await page.getByRole("tab", { name: "For you" }).click();
+  await expect.poll(top).toBe(3100);
+  await page.getByRole("tab", { name: "Following" }).click();
+  await expect.poll(top).toBe(2300);
+
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("link", { name: "Saved" }).click();
+  await expect.poll(top).toBe(0);
+  await nav.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(page).toHaveURL(/feed=following$/);
+  await expect.poll(top).toBe(2300);
+  // Once more, and it goes to the top.
+  await nav.getByRole("link", { name: "Home", exact: true }).click();
+  await expect.poll(top).toBe(0);
+  await expect(page).toHaveURL(/feed=following$/);
+});
+
+for (const hasPages of [true, false])
+  test(`offline the site ${hasPages ? "goes on, page by page" : "stays, also without its other pages"}`, async ({
+    context,
+    page,
+  }) => {
+    await signIn(context, "frangkli");
+    const asked: string[] = [];
+    page.on("response", (answer) => asked.push(answer.url()));
+    await open(page, "/");
+    // The last one that is fetched ahead of time.
+    if (hasPages)
+      await expect.poll(() => asked.some((url) => /photo\._number/.test(url))).toBe(true);
+    await context.setOffline(true);
+    const nav = page.getByRole("navigation", { name: "Main" });
+    const words = page.getByRole("heading", { name: "You’re offline" });
+    for (const name of ["Saved", "Profile", "Notifications"]) {
+      await nav.getByRole("link", { name }).click();
+      await expect(words).toBeVisible();
+      await expect(nav.getByRole("link", { name })).toHaveAttribute("aria-current", "page");
+      await page.goBack();
+      await expect(postsOf(page).first()).toBeVisible();
+    }
+    await nav.getByRole("link", { name: "Saved" }).click();
+    await expect(words).toBeVisible();
+    await context.setOffline(false);
+    await expect(postsOf(page).first()).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Saved" })).toBeVisible();
+  });

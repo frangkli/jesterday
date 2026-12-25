@@ -1,4 +1,4 @@
-import { cutOut, uploadPhoto } from "#/lib/media/crop.ts";
+import { cutOut, uploadFace } from "#/lib/media/crop.ts";
 
 /** Twice the largest size a profile shows, for sharp screens. */
 const SIZE = 400;
@@ -14,6 +14,6 @@ export async function uploadAvatar(file: Blob): Promise<string> {
     height: side,
   };
   const size = { width: Math.min(SIZE, side), height: Math.min(SIZE, side) };
-  const { id } = await uploadPhoto(await cutOut(photo, middle, size), size);
+  const { id } = await uploadFace(await cutOut(photo, middle, size), size);
   return id;
 }

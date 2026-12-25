@@ -19,7 +19,9 @@ CREATE TABLE users (
   bio text NOT NULL DEFAULT '',
   location text NOT NULL DEFAULT '',
   website text NOT NULL DEFAULT '',
+  -- For lists, which show it small. `photo` is the whole one, unless this is all there is.
   avatar text,
+  photo text,
   banner text,
   pinned_post_id text COLLATE "C",
   followers int NOT NULL DEFAULT 0,

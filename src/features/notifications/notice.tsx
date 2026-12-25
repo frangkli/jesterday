@@ -18,9 +18,9 @@ import { PersonAvatar, PersonName } from "#/features/people/person-link.tsx";
 import { useMe } from "#/lib/me.ts";
 import { settle } from "#/lib/motion.ts";
 import { usePending } from "#/lib/posts.ts";
-import type { Notification, Post } from "#/shared/contract.ts";
+import type { Notification, Person, Post } from "#/shared/contract.ts";
 import { useClock } from "#/state/clock.ts";
-import { bite } from "#/ui/avatar.tsx";
+import { Avatar, bite } from "#/ui/avatar.tsx";
 import { CalendarIcon, HeartIcon, PersonIcon, PollIcon, RepostIcon } from "#/ui/icons.tsx";
 import { Age, Day } from "#/ui/time.tsx";
 
@@ -249,6 +249,31 @@ interface DoneProps {
   words: string;
 }
 
+/** Stands for somebody without a photo. */
+const NO_FACE = { name: "", avatar: null };
+
+/**
+ * One of them, or two when there are photos to show. The circle behind goes without its letter: half
+ * covered, it would look like a mistake.
+ */
+function Faces({ people }: { people: Person[] }) {
+  const [front, behind] = people.toSorted((a, b) => Number(!a.avatar) - Number(!b.avatar));
+  if (!front) return null;
+  if (!behind || !front.avatar)
+    return <PersonAvatar person={front} size={40} className="self-start" />;
+  const place = { size: 28, className: "absolute! top-0 left-0", style: bite(26, 26, 16) } as const;
+  return (
+    <span className="relative flex size-10 shrink-0 self-start">
+      {behind.avatar ? (
+        <PersonAvatar person={behind} {...place} />
+      ) : (
+        <Avatar person={NO_FACE} {...place} />
+      )}
+      <PersonAvatar person={front} size={28} className="absolute right-0 bottom-0" />
+    </span>
+  );
+}
+
 /** Someone did something, or several people did the same thing on one day. */
 function Done({ notice, icon, words }: DoneProps) {
   const { people, total, post, at, key } = notice;
@@ -262,21 +287,7 @@ function Done({ notice, icon, words }: DoneProps) {
       label={`${first.name}${total > 1 ? ` and ${total - 1} more` : ""} ${words}`}
       className="pt-3.5 pb-3.5"
     >
-      <span className="relative flex size-10 shrink-0 self-start">
-        {second ? (
-          <>
-            <PersonAvatar
-              person={first}
-              size={28}
-              className="absolute top-0 left-0"
-              style={bite(26, 26, 16)}
-            />
-            <PersonAvatar person={second} size={28} className="absolute right-0 bottom-0" />
-          </>
-        ) : (
-          <PersonAvatar person={first} size={40} />
-        )}
-      </span>
+      <Faces people={people} />
       <div className={post ? "min-w-0 grow" : "min-w-0 grow pt-2.5"}>
         <div className="flex items-baseline justify-between gap-4">
           <p className="min-w-0 text-15 text-pretty">

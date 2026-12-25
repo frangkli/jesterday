@@ -1,7 +1,6 @@
 import { latestDue, soonestDue } from "#/shared/schedule.ts";
 
 /** Days as this device counts them, for choosing one. What people read comes from dates.ts. */
-const DAY = 86_400_000;
 
 export const MONTHS = [
   "January",
@@ -34,10 +33,6 @@ export function daysInMonth(date: Date) {
 
 export function isSameDay(a: Date, b: Date) {
   return startOfDay(a).getTime() === startOfDay(b).getTime();
-}
-
-export function daysBetween(from: Date, to: Date) {
-  return Math.round((startOfDay(to).getTime() - startOfDay(from).getTime()) / DAY);
 }
 
 export function withTime(day: Date, time: Date) {

@@ -49,9 +49,18 @@ function onTheWall(date: Date, timeZone: string) {
   return new Date(Date.UTC(year, month - 1, day, hour, minute));
 }
 
-/** The other way. What a clock there says at that moment in UTC tells how far apart the two are. */
-const fromTheWall = (wall: Date, timeZone: string) =>
-  new Date(2 * wall.getTime() - onTheWall(wall, timeZone).getTime());
+/** How far a clock there is ahead of one in UTC at a moment, in milliseconds. */
+const offsetAt = (date: Date, timeZone: string) =>
+  onTheWall(date, timeZone).getTime() - Math.floor(date.getTime() / MINUTE) * MINUTE;
+
+/**
+ * The other way. The clocks may change between the moment in question and the same time in UTC, so
+ * that one is only a first guess.
+ */
+function fromTheWall(wall: Date, timeZone: string) {
+  const guess = wall.getTime() - offsetAt(wall, timeZone);
+  return new Date(wall.getTime() - offsetAt(new Date(guess), timeZone));
+}
 
 /**
  * Months from now where the reader is. `defaultDue` only knows the zone of the machine it runs on,
@@ -207,3 +216,7 @@ export function formatLeft(end: Date, { now }: Clock) {
         : [Math.floor(minutes / 1440), "day"];
   return `${count} ${unit}${count === 1 ? "" : "s"} left`;
 }
+
+/** How long a video takes: "0:07" */
+export const formatSeconds = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;

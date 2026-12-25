@@ -42,3 +42,12 @@ export function handleProblem(handle: string): HandleProblem | null {
   if (handle.length > LIMITS.handleMax) return "long";
   return RESERVED_HANDLES.has(handle.toLowerCase()) ? "reserved" : null;
 }
+
+/** What to say about one that someone can't have. The forms and the server say the same. */
+export const HANDLE_WORDS: Record<HandleProblem | "taken", string> = {
+  short: `A handle has at least ${LIMITS.handleMin} characters.`,
+  long: `A handle has at most ${LIMITS.handleMax} characters.`,
+  characters: "A handle can only have letters, numbers and _.",
+  reserved: "That handle isn’t available.",
+  taken: "Someone else has that handle.",
+};

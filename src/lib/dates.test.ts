@@ -64,4 +64,7 @@ test("a month from now is counted where the reader is", () => {
   expect(in30("2027-01-31T05:00:00Z", "America/Los_Angeles")).toBe("2027-03-01T05:00:00.000Z");
   // The clocks change in between, and the time on the wall stays.
   expect(in30("2027-02-20T20:00:00Z", "America/Los_Angeles")).toBe("2027-03-20T19:00:00.000Z");
+  // They changed on the same day, some hours before or after the moment itself.
+  expect(in30("2027-02-14T11:00:00Z", "America/Los_Angeles")).toBe("2027-03-14T10:00:00.000Z");
+  expect(in30("2027-03-03T12:00:00Z", "Australia/Sydney")).toBe("2027-04-03T12:00:00.000Z");
 });

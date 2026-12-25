@@ -1,12 +1,14 @@
 import { createRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 
+import { fetchPages } from "./lib/fetch-pages.ts";
 import { createQueryClient } from "./lib/query-client.ts";
 import { rememberPlace, returnToPlace } from "./lib/session.ts";
 import { transitionTypes, watchTransitions } from "./lib/transitions.ts";
 import { routeTree } from "./routeTree.gen";
 import { ErrorPage, NotFoundPage, PendingPage } from "./shell/page-error.tsx";
 import { watchFocus } from "./state/focus.ts";
+import { watchHomes } from "./state/homes.ts";
 import { forgetLayers, pageKey, watchLayers } from "./state/layers.ts";
 import { watchStart } from "./state/start.ts";
 
@@ -36,6 +38,8 @@ export function getRouter() {
   });
   if (isBrowser) {
     watchLayers(router);
+    watchHomes(router);
+    fetchPages(router, queryClient);
     watchStart(router);
     watchFocus(router);
     watchTransitions(router);

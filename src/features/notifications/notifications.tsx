@@ -7,10 +7,12 @@ import {
 import { Link } from "@tanstack/react-router";
 import { useEffect, useEffectEvent } from "react";
 
-import { FeedSkeleton, More, Pages } from "#/features/feed/feed.tsx";
+import { More, Pages, TextLine } from "#/features/feed/feed.tsx";
 import { goToTop, NewButton } from "#/features/feed/new-posts.tsx";
+import { rowFrame } from "#/features/feed/row.tsx";
 import { Rows } from "#/features/feed/rows.tsx";
 import { api, orpc } from "#/lib/api.ts";
+import { cn } from "#/lib/cn.ts";
 import { refreshMe, useMe } from "#/lib/me.ts";
 import { notificationsQuery, startAgain } from "#/lib/queries.ts";
 import { useIsAtTop } from "#/lib/use-is-at-top.ts";
@@ -50,7 +52,7 @@ export function Notifications({ tab }: { tab: Tab }) {
         key={tab}
         name={tab}
         failed="Your notifications didn’t load"
-        skeleton={<FeedSkeleton />}
+        skeleton={<NoticesSkeleton />}
       >
         <Notices tab={tab} />
       </Pages>
@@ -133,7 +135,27 @@ function Notices({ tab }: { tab: Tab }) {
         keyOf={({ key }) => key}
         row={NoticeRow}
       />
-      <More query={list} skeleton={<FeedSkeleton count={2} />} />
+      <More query={list} skeleton={<NoticesSkeleton count={2} />} />
     </>
   );
 }
+
+/** Who and what, in two lines, which most of them are. */
+const NoticesSkeleton = ({ count = 8 }: { count?: number }) => (
+  <div role="status" aria-label="Loading notifications">
+    {Array.from({ length: count }, (_, index) => (
+      <div
+        // oxlint-disable-next-line react/no-array-index-key -- identical placeholders
+        key={index}
+        className={cn(rowFrame, "pt-3.5 pb-3.5")}
+        style={{ opacity: 1 - index * 0.11 }}
+      >
+        <span className="skeleton size-10 rounded-full" />
+        <span className="grow">
+          <TextLine width="44%" />
+          <TextLine width={index % 2 === 0 ? "68%" : "56%"} />
+        </span>
+      </div>
+    ))}
+  </div>
+);

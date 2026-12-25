@@ -40,7 +40,7 @@ test("a new photo, name and handle show everywhere at once", async ({ page, cont
   await dialog.getByRole("button", { name: "Use it" }).click();
 
   await dialog.getByLabel("Handle").fill("martaruiz");
-  await expect(dialog.getByText("Someone else has this one.")).toBeVisible();
+  await expect(dialog.getByText("Someone else has that handle.")).toBeVisible();
   await dialog.getByLabel("Handle").fill("oskar_n");
   await dialog.getByLabel("Name").fill("Oskar N.");
   await dialog.getByRole("button", { name: "Save" }).click();

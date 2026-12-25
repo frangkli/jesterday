@@ -22,6 +22,8 @@ export const notBlocked = (viewer: Viewer, column: string) =>
         AND NOT EXISTS (SELECT FROM blocks WHERE blocked_id = ${viewer} AND blocker_id = ${sql.ref(column)})
       )`;
 
+const hasBanner = sql<boolean>`banner IS NOT NULL`.as("hasBanner");
+
 /** Names and photos by id. Always the current ones, not those from the day a post was written. */
 export async function loadPeople(
   db: Database,
@@ -31,7 +33,7 @@ export async function loadPeople(
   if (wanted.length === 0) return new Map();
   const rows = await db
     .selectFrom("users")
-    .select(["id", "handle", "name", "avatar"])
+    .select(["id", "handle", "name", "avatar", hasBanner])
     .where("id", "in", wanted)
     .execute();
   return new Map(rows.map((row) => [row.id, { ...row, avatar: mediaUrl(row.avatar) }]));
@@ -47,7 +49,7 @@ export async function loadCards(
   const me = viewer ?? "";
   const rows = await db
     .selectFrom("users")
-    .select(["id", "handle", "name", "avatar", "bio", "followers", "following"])
+    .select(["id", "handle", "name", "avatar", hasBanner, "bio", "followers", "following"])
     .select([
       sql<boolean>`EXISTS (SELECT FROM follows WHERE follower_id = ${me} AND followed_id = users.id)`.as(
         "isFollowing",

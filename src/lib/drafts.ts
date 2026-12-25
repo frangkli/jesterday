@@ -7,6 +7,7 @@ import {
   type Draft,
   forgetDraft,
   fromAccount,
+  keptBy,
   leftBehind,
   openDraft,
   readSentOff,
@@ -19,7 +20,7 @@ import { api } from "./api.ts";
 import { isGone } from "./cache.ts";
 import { settled } from "./media/uploads.ts";
 import { draftsQuery, postQuery } from "./queries.ts";
-import { explain } from "./query-client.ts";
+import { explain, isFinal } from "./query-client.ts";
 
 const unsavedIn = ({ parts }: Draft) =>
   parts.flatMap(({ media }) => media.filter(({ saved }) => !saved).map(({ key }) => key));
@@ -28,16 +29,34 @@ const unsavedIn = ({ parts }: Draft) =>
 export const uploadsOf = (draft: Draft) => settled(unsavedIn(draft));
 export const hasAllFiles = (draft: Draft) => unsavedIn(draft).length === 0;
 
+/** Returns whether it is still the same draft: another window or a phone may have gone on with it. */
+async function toAccount(draft: Draft) {
+  const { id, account } = draft;
+  const theirs = account && (await api.drafts.list()).find((one) => one.id === id);
+  const isSame = !account || theirs?.updatedAt === account.updatedAt;
+  // If they did, both are worth keeping.
+  await api.drafts.save({ id: isSame ? id : newId(), body: toBody(draft) });
+  return isSame;
+}
+
+/** For someone who is about to sign out, when nothing of theirs may stay on the device. */
+export async function saveAllDrafts(personId: string) {
+  for (const draft of keptBy(personId))
+    try {
+      await toAccount(draft);
+    } catch (error) {
+      // What the server refuses can't be kept. Without a connection nobody signs out either.
+      if (!isFinal(error)) throw error;
+    }
+}
+
 async function save(client: QueryClient, onView: () => void) {
   const draft = sendOff();
-  const { id, account } = draft;
+  const { id } = draft;
   const latest = () => readSentOff(id) ?? draft;
   try {
     await uploadsOf(draft);
-    // Another window or a phone may have gone on with the same one. Then both are worth keeping.
-    const theirs = account && (await api.drafts.list()).find((one) => one.id === id);
-    const isSame = !account || theirs?.updatedAt === account.updatedAt;
-    await api.drafts.save({ id: isSame ? id : newId(), body: toBody(latest()) });
+    const isSame = await toAccount(latest());
     let words = "Saved to your drafts";
     if (!isSame) words = "That draft changed somewhere else, so this one is saved next to it";
     else if (!hasAllFiles(latest())) words = "Saved, without what didn’t upload";

@@ -12,7 +12,7 @@ import { calledQuery, searchPeopleQuery, searchPostsQuery } from "#/lib/queries.
 import { parseQuery } from "#/shared/search.ts";
 import { PageHeader, useGoBack } from "#/shell/page-header.tsx";
 import { useCompose } from "#/state/compose.tsx";
-import { rememberSearch } from "#/state/recent-searches.ts";
+import { useRecentSearches } from "#/state/recent-searches.ts";
 import { Button } from "#/ui/button.tsx";
 import { Empty } from "#/ui/empty.tsx";
 import { SearchInput } from "#/ui/search-input.tsx";
@@ -40,6 +40,7 @@ interface SearchPageProps {
 /** An empty field shows what is going on. Typing suggests, and Enter searches. */
 export function SearchPage({ q, tab }: SearchPageProps) {
   const navigate = useNavigate();
+  const { remember } = useRecentSearches();
   const goBack = useGoBack();
   const field = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState(q);
@@ -52,7 +53,7 @@ export function SearchPage({ q, tab }: SearchPageProps) {
   const words = typed.trim();
 
   const search = (wanted: string) => {
-    rememberSearch(wanted);
+    remember(wanted);
     setTyped(wanted);
     // On a phone this puts the keyboard away, which would lie over what was found.
     field.current?.blur();
@@ -171,7 +172,7 @@ function Top({ q }: { q: string }) {
               to="/search"
               search={{ q, tab: "people" }}
               replace
-              className="hit rounded-[3px] text-13 text-ink-3 transition-colors duration-140 hover:text-ink"
+              className="hit rounded-[3px] text-13 text-ink-3 hover-fade hover:text-ink"
             >
               See all
             </Link>
