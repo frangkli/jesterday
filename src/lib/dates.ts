@@ -168,12 +168,26 @@ export function formatAge(date: Date, clock: Clock) {
   return formatDay(date, clock);
 }
 
+/** About how many months that is. */
+const inMonths = (days: number) => Math.round(days / 30.44);
+
+/** A post that took longer than this to go out waited longer than most. */
+const LONG_WAIT_DAYS = 60;
+
+/** "6 months ago", for something that has just gone out after a long wait. Nothing for the others. */
+export function formatLongWait(writtenAt: Date, publishedAt: Date, clock: Clock) {
+  const waited = (publishedAt.getTime() - writtenAt.getTime()) / DAY;
+  if (waited <= LONG_WAIT_DAYS || daysAway(publishedAt, clock) < -7) return null;
+  const months = inMonths(-daysAway(writtenAt, clock));
+  return months === 12 ? `1${NBSP}year ago` : `${months}${NBSP}months ago`;
+}
+
 /** "in 7 days", "in 6 weeks", "in 5 months". Weeks are used until months are close enough. */
 export function formatDistance(date: Date, clock: Clock) {
   const days = daysAway(date, clock);
   if (days < 1) return "today";
   if (days < 14) return days === 1 ? "tomorrow" : `in ${days} days`;
-  const months = Math.round(days / 30.44);
+  const months = inMonths(days);
   const isWholeMonth =
     onTheWall(date, clock.timeZone).getUTCDate() ===
     onTheWall(clock.now, clock.timeZone).getUTCDate();

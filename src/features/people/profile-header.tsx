@@ -219,7 +219,7 @@ function About({ profile }: { profile: Profile }) {
             )}
           </span>
         )}
-        <span>
+        <span className="ml-auto">
           Joined <Day at={joinedAt} format={formatMonth} />
         </span>
       </p>

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { PersonAvatar, PersonName } from "#/features/people/person-link.tsx";
 import type { ShownRow } from "#/lib/cache.ts";
 import { cn } from "#/lib/cn.ts";
-import { formatFull } from "#/lib/dates.ts";
+import { formatFull, formatLongWait } from "#/lib/dates.ts";
 import { useMe } from "#/lib/me.ts";
 import { usePending, usePendingRow } from "#/lib/posts.ts";
 import type { Gone, LinkCard as Card, Part, PlainPost, Post } from "#/shared/contract.ts";
@@ -50,12 +50,28 @@ export function PostHeader({ post }: { post: PlainPost }) {
             </>
           }
         >
-          <span className="ml-auto shrink-0 pl-2 text-13 text-ink-3">
-            Written <Day at={writtenAt} />
+          {/* Without room for the wait it goes to a second line, which is cut off. That comes before the name gets shorter. */}
+          <span className="ml-auto flex h-4.5 min-w-min shrink-[99999] flex-wrap justify-end overflow-hidden pl-2 text-13 text-ink-3">
+            <span className="whitespace-nowrap">
+              Written <Day at={writtenAt} />
+            </span>
+            {publishedAt && <LongWait writtenAt={writtenAt} publishedAt={publishedAt} />}
           </span>
         </Tooltip>
       )}
     </header>
+  );
+}
+
+/** Few posts wait this long, and it is what this site is about. */
+function LongWait({ writtenAt, publishedAt }: { writtenAt: string; publishedAt: string }) {
+  const wait = formatLongWait(new Date(writtenAt), new Date(publishedAt), useClock());
+  return (
+    wait && (
+      <span className="whitespace-nowrap">
+        ,&nbsp;<span className="font-medium text-ink">{wait}</span>
+      </span>
+    )
   );
 }
 

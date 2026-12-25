@@ -59,20 +59,22 @@ export function MainPost({ post, hasMedia = true }: MainPostProps) {
 function Stamp({ post: { kind, publishedAt, dueAt, writtenAt, counts } }: { post: Post }) {
   const at = publishedAt ?? dueAt;
   return (
-    <p className="mt-3 flex flex-wrap justify-between gap-x-4 text-13 text-ink-3">
-      <span>
-        {kind === "post" && (publishedAt ? "Went out " : "Goes out ")}
-        <Day at={at} /> at <Day at={at} format={formatTime} />
+    <p className="mt-3 flex justify-between gap-4 text-13 text-ink-3">
+      {/* The dot is cut off when the views don’t fit beside the day and start a line. */}
+      <span className="-ml-3 flex flex-wrap [clip-path:inset(0_0_0_12px)] *:pl-3">
+        <span>
+          {kind === "post" && (publishedAt ? "Went out " : "Goes out ")}
+          <Day at={at} /> at <Day at={at} format={formatTime} />
+        </span>
         {counts.views > 0 && (
-          <>
-            {" · "}
+          <span className="relative before:absolute before:left-1 before:content-['·']">
             <Count value={counts.views} /> {counts.views === 1 ? "view" : "views"}
-          </>
+          </span>
         )}
       </span>
       {kind === "post" && (
         <Tooltip side="top" label={<Day at={writtenAt} format={formatFull} />}>
-          <span>
+          <span className="shrink-0">
             Written <Day at={writtenAt} />
           </span>
         </Tooltip>

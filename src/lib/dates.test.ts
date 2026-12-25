@@ -6,6 +6,7 @@ import {
   formatDistance,
   formatLeft,
   formatLong,
+  formatLongWait,
   formatTime,
   formatWeekday,
   monthFromNow,
@@ -45,6 +46,14 @@ test("distances and what is left", () => {
   ]);
   const left = (minutes: number) => formatLeft(new Date(+now + minutes * 60_000), la);
   expect([1, 90, 60 * 49].map(left)).toEqual(["1 minute left", "1 hour left", "2 days left"]);
+});
+
+test("a long wait is said while it has only just ended", () => {
+  const ago = (days: number) => new Date(+now - days * 86_400_000);
+  expect(plain(formatLongWait(ago(185), ago(0), la)!)).toBe("6 months ago");
+  expect(plain(formatLongWait(ago(366), ago(1), la)!)).toBe("1 year ago");
+  expect(formatLongWait(ago(31), ago(0), la)).toBeNull();
+  expect(formatLongWait(ago(185), ago(30), la)).toBeNull();
 });
 
 test("a month from now is counted where the reader is", () => {
