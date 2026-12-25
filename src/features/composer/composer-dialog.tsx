@@ -16,7 +16,7 @@ import {
 } from "#/state/draft.ts";
 import { useLayer } from "#/state/layers.ts";
 import { Button } from "#/ui/button.tsx";
-import { backdropClass, dialogClass } from "#/ui/dialog.tsx";
+import { dialogClass } from "#/ui/dialog.tsx";
 
 import { Composer } from "./composer.tsx";
 import { DraftsDialog } from "./drafts-dialog.tsx";
@@ -91,7 +91,6 @@ function KeepOrDiscard({ open, onOpenChange, onLeave }: KeepOrDiscardProps) {
   return (
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialog.Portal>
-        <AlertDialog.Backdrop forceRender className={backdropClass} />
         <AlertDialog.Viewport className="fixed inset-0 z-30 grid place-items-center p-4">
           <AlertDialog.Popup initialFocus={save} className={cn(dialogClass, "w-full max-w-92 p-5")}>
             <AlertDialog.Title className="text-16 font-strong">

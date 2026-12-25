@@ -70,8 +70,7 @@ export function SharedDialog<Payload>({
     >
       {({ payload }) => (
         <Dialog.Portal>
-          {/* Also over another dialog that it was opened from. */}
-          <Dialog.Backdrop forceRender className={backdropClass} />
+          <Dialog.Backdrop className={backdropClass} />
           <Dialog.Viewport
             style={isPhone ? visible : undefined}
             className="fixed inset-x-0 z-30 flex items-end pt-[max(12px,env(safe-area-inset-top))] tablet:inset-0 tablet:items-center tablet:justify-center tablet:p-4"
@@ -86,7 +85,7 @@ export function SharedDialog<Payload>({
               }
               className={cn(
                 isPhone
-                  ? "sheet w-full rounded-t-[22px] bg-floating pb-[env(safe-area-inset-bottom)] shadow-dialog outline-none"
+                  ? "dialog sheet w-full rounded-t-[22px] bg-floating pb-[env(safe-area-inset-bottom)] shadow-dialog outline-none"
                   : dialogClass,
                 "flex max-h-full flex-col tablet:w-full tablet:max-w-110",
                 className,

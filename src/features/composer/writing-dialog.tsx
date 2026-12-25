@@ -48,7 +48,7 @@ export function WritingDialog({
             style={visible}
             // A whole page, so it is never see-through. It goes on below the screen, where the
             // keyboard was, so nothing shows through there on the way out.
-            className="sheet fixed inset-x-0 z-30 flex flex-col bg-page shadow-[0_-1px_0_var(--line)] outline-none [--sheet-away:100lvh] after:absolute after:inset-x-0 after:top-full after:h-dvh after:bg-page"
+            className="dialog sheet fixed inset-x-0 z-30 flex flex-col bg-page shadow-[0_-1px_0_var(--line)] outline-none [--sheet-away:100lvh] after:absolute after:inset-x-0 after:top-full after:h-dvh after:bg-page"
           >
             <div className="shrink-0 pt-[env(safe-area-inset-top)]">
               <div className="relative flex h-13 items-center justify-center">
