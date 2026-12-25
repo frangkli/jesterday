@@ -689,3 +689,29 @@
     opacity: 0;
   }
 }
+
+/* High contrast colours take away every shadow and fill, and with them most edges and what is chosen. */
+@media (forced-colors: active) {
+  .field,
+  .shadow-control,
+  .shadow-solid,
+  .shadow-raised,
+  .shadow-floating,
+  .shadow-dialog,
+  [role="switch"] {
+    border: 1px solid;
+  }
+  .bg-solid:not([data-disabled]),
+  [role="switch"][data-checked],
+  [role="tablist"] > [role="presentation"] {
+    /* Otherwise the words would get a plate of the page's colour behind them. */
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .row:focus-visible,
+  [data-highlighted] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

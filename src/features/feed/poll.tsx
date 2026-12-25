@@ -73,14 +73,14 @@ export function PollView({ post, poll, className }: PollViewProps) {
                 // Something to press has an edge. A result is a filled bar.
                 hasResults
                   ? "bg-track"
-                  : "font-medium shadow-[inset_0_0_0_1px_var(--ring-strong)] enabled:hover:bg-fill",
+                  : "font-medium shadow-[inset_0_0_0_1px_var(--ring-strong)] enabled:hover:bg-fill forced-colors:border",
                 isMine && "font-strong",
               )}
             >
               {hasResults && (
                 <m.span
                   className={cn(
-                    "absolute inset-y-0 left-0 rounded-r-[3px]",
+                    "absolute inset-y-0 left-0 rounded-r-[3px] forced-colors:border",
                     isMine ? "bg-share-mine" : "bg-share",
                   )}
                   initial={!hadResults && { width: "0%" }}

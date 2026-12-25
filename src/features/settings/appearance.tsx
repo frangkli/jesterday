@@ -25,7 +25,7 @@ export function Appearance() {
             onChange={() => setTheme(value)}
             className="peer sr-only"
           />
-          <span className="relative block aspect-[4/3] overflow-hidden rounded-xl shadow-[0_0_0_1px_var(--ring-strong)] peer-checked:shadow-[0_0_0_2px_var(--ink)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-focus">
+          <span className="relative block aspect-[4/3] overflow-hidden rounded-xl shadow-[0_0_0_1px_var(--ring-strong)] forced-color-adjust-none peer-checked:shadow-[0_0_0_2px_var(--ink)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-focus forced-colors:peer-checked:outline-2 forced-colors:peer-checked:outline-[Highlight]">
             {value === "system" ? (
               <>
                 <Drawing theme="light" />
