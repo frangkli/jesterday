@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate, useRouter } from "@tanstack/react-router";
-import { lazy, Suspense, useState } from "react";
+import { lazyRouteComponent, useNavigate, useRouter } from "@tanstack/react-router";
+import { Suspense, useState } from "react";
 
 import { REPLY_POLICIES } from "#/features/composer/reply-policy.tsx";
 import { listPicker } from "#/features/lists/open-dialogs.ts";
@@ -62,8 +62,8 @@ import {
 import { postLink } from "./row.tsx";
 import { useRepostOn } from "./use-repost-on.ts";
 
-// It has the calendar in it, which readers never see.
-const RepostDay = lazy(() => import("./repost-day.tsx"));
+/** It has the calendar in it, which readers never see. Fetched early in member-overlays.tsx. */
+export const RepostDay = lazyRouteComponent(() => import("./repost-day.tsx"));
 
 /** The menus under every post, once for the whole page. */
 export function PostMenus() {

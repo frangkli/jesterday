@@ -46,6 +46,9 @@ export interface Skipped {
   others: number;
 }
 
+/** Names the skipping, so that others can tell when it is going on. */
+export const SKIPPING = ["local", "skip"];
+
 export async function skip(days: number): Promise<Skipped> {
   return (await ask({ action: "skip", days })).json();
 }

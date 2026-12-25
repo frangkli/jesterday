@@ -6,7 +6,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { PartWords } from "#/features/feed/post.tsx";
 import { isGone } from "#/lib/cache.ts";
 import { cn } from "#/lib/cn.ts";
-import { skip, type Skipped } from "#/lib/local.ts";
+import { SKIPPING, skip, type Skipped } from "#/lib/local.ts";
 import { plural } from "#/lib/plural.ts";
 import { useLayer } from "#/state/layers.ts";
 import { AutoHeight } from "#/ui/auto-height.tsx";
@@ -54,6 +54,7 @@ function Skipping({ days }: { days: number }) {
   const client = useQueryClient();
   const [{ from, to }, setSpan] = useState({ from: 0, to: days });
   const { data, isPending, isError, mutate } = useMutation({
+    mutationKey: SKIPPING,
     mutationFn: async () => {
       const [skipped] = await Promise.all([
         skip(days),

@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { ComposerDialog } from "#/features/composer/composer-dialog.tsx";
 import { DraftsDialog } from "#/features/composer/drafts-dialog.tsx";
 import { draftsAlone } from "#/features/composer/open-drafts.ts";
+import { RepostDay } from "#/features/feed/post-menus.tsx";
 import { ListDialogs } from "#/features/lists/list-dialogs.tsx";
 import { ProfileEditor } from "#/features/people/profile-editor.tsx";
 import { ReplyBox } from "#/features/post/reply-box-later.ts";
@@ -16,8 +17,11 @@ import { SkipDialog } from "./skip-time.tsx";
 
 /** What opens over a page for someone who is signed in. Readers do without, and it is a lot. */
 export default function MemberOverlays() {
-  // Most of it is here now, and a post or a photo that opens has no time to wait for the rest.
-  useEffect(() => void ReplyBox.preload?.(), []);
+  // Most of what these need is here now, and whoever opens them shouldn't have to wait for the rest.
+  useEffect(() => {
+    void ReplyBox.preload?.();
+    void RepostDay.preload?.();
+  }, []);
   return (
     <>
       <ProfileEditor />
