@@ -19,13 +19,13 @@ The menu at the bottom left has **Local tools**: be someone else, or skip a week
 
 ### On a phone
 
-`vp run dev` also prints an address for the same network. Some things only work over https, such as adding the site to the home screen. With [Tailscale](https://tailscale.com):
+The site only listens to your own machine, because the local tools let anyone be anyone. To open it on your other devices, and only there, use [Tailscale](https://tailscale.com):
 
 ```sh
 tailscale serve --bg --https=8443 3000
 ```
 
-It prints an `https://` address that opens on your other devices. `tailscale serve --https=8443 off` ends it.
+It prints an `https://` address, which is also what adding the site to the home screen needs. `tailscale serve --https=8443 off` ends it.
 
 ## Scripts
 
