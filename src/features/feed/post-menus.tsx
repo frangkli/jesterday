@@ -1,8 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 
-import { DateMenu } from "#/features/composer/date-menu.tsx";
 import { REPLY_POLICIES } from "#/features/composer/reply-policy.tsx";
 import { listPicker } from "#/features/lists/open-dialogs.ts";
 import { askToBlock } from "#/features/people/ask-to-block.ts";
@@ -18,7 +17,6 @@ import {
   usePin,
   useReplyPolicy,
   useReportPost,
-  useRepost,
   useUntag,
 } from "#/lib/posts.ts";
 import { profileQuery } from "#/lib/queries.ts";
@@ -59,6 +57,10 @@ import {
   useToggleSaved,
 } from "./post-actions.tsx";
 import { postLink } from "./row.tsx";
+import { useRepostOn } from "./use-repost-on.ts";
+
+// It has the calendar in it, which readers never see.
+const RepostDay = lazy(() => import("./repost-day.tsx"));
 
 /** The menus under every post, once for the whole page. */
 export function PostMenus() {
@@ -84,12 +86,14 @@ export function PostMenus() {
         {(options) => options && <MoreItems key={options.post.id} {...options} />}
       </SharedMenu>
       {choosing && (
-        <RepostDay
-          key={choosing.post.id}
-          {...choosing}
-          open={isChoosing}
-          onOpenChange={setIsChoosing}
-        />
+        <Suspense>
+          <RepostDay
+            key={choosing.post.id}
+            {...choosing}
+            open={isChoosing}
+            onOpenChange={setIsChoosing}
+          />
+        </Suspense>
       )}
     </>
   );
@@ -104,20 +108,6 @@ function useFirst<Value>(value: Value) {
   if (first !== undefined || value === undefined) return first;
   setFirst(value);
   return value;
-}
-
-/** Schedules a repost and says when it goes out. */
-function useRepostOn() {
-  const clock = useClock();
-  const navigate = useNavigate();
-  const repost = useRepost();
-  return (post: PlainPost, due: Date) =>
-    repost(post, due, () =>
-      toast(`Repost goes out ${formatWeekday(due, clock)}`, {
-        label: "View",
-        onClick: () => void navigate({ to: "/scheduled" }),
-      }),
-    );
 }
 
 interface RepostItemsProps {
@@ -171,33 +161,6 @@ function RepostItems({ post: opened, onChooseDay }: RepostItemsProps) {
         </>
       )}
     </>
-  );
-}
-
-interface RepostDayProps extends RepostOptions {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}
-
-/** Another day for a repost, chosen as it is for a post. */
-function RepostDay({ post, button, ...menu }: RepostDayProps) {
-  const [day, setDay] = useState(() => defaultDue(new Date()));
-  const repostOn = useRepostOn();
-  return (
-    <DateMenu
-      {...menu}
-      value={day}
-      onChange={setDay}
-      onDone={(due) => repostOn(post, due)}
-      doneLabel="Repost"
-      anchor={button}
-      align="start"
-      below={{ side: 4, align: -8 }}
-      above={{ side: 4, align: -8 }}
-      // The post it belongs to is still above it, so it may lie over the button.
-      mayCover
-      returnTo={() => button.current}
-    />
   );
 }
 

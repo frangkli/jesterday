@@ -23,11 +23,12 @@ import { useBackOnline, useIsOffline } from "#/lib/use-online.ts";
 import type { FeedPage } from "#/shared/contract.ts";
 import { Button } from "#/ui/button.tsx";
 import { Empty } from "#/ui/empty.tsx";
+import { Offline } from "#/ui/offline.tsx";
 
 import { Selective } from "./fold.tsx";
 import { FeedEntry } from "./post.tsx";
-import { rowFrame } from "./row.tsx";
 import { Rows } from "./rows.tsx";
+import { FeedSkeleton } from "./skeleton.tsx";
 
 /** What a list that comes in pages is asked for. Any of them in queries.ts fits. */
 type FeedQuery = UseSuspenseInfiniteQueryOptions<
@@ -98,12 +99,6 @@ export const Pages = ({ name, failed, skeleton, children }: PagesProps) => (
 );
 
 const FailedWords = createContext("");
-
-export const Offline = () => (
-  <Empty title="You’re offline">
-    This loads by itself once you’re back. Anything you’ve scheduled is safe and will still go out.
-  </Empty>
-);
 
 function Failed({ reset }: ErrorComponentProps) {
   const queries = useQueryErrorResetBoundary();
@@ -176,46 +171,4 @@ function Marker({ onReach }: { onReach: () => void }) {
     return () => observer.disconnect();
   }, []);
   return <div ref={marker} />;
-}
-
-const WIDTHS = ["84%", "62%", "91%", "48%", "73%"];
-
-/** A line of text that is still to come, in the room of a real one. */
-export const TextLine = ({ width }: { width: string }) => (
-  <span className="flex h-5.5 items-center">
-    <span className="skeleton h-2.5 rounded-full" style={{ width }} />
-  </span>
-);
-
-interface FeedSkeletonProps {
-  count?: number;
-  /** Not for replies, which are mostly words. */
-  hasPhotos?: boolean;
-}
-
-/** Stands in for posts while they load, at the size of short ones, so nothing jumps when they come. */
-export function FeedSkeleton({ count = 5, hasPhotos = true }: FeedSkeletonProps) {
-  return (
-    <div role="status" aria-label="Loading posts">
-      {Array.from({ length: count }, (_, index) => (
-        <div
-          // oxlint-disable-next-line react/no-array-index-key -- identical placeholders
-          key={index}
-          className={rowFrame}
-          style={{ opacity: 1 - index * 0.16 }}
-        >
-          <span className="skeleton size-10 rounded-full" />
-          <span className="grow">
-            <TextLine width="136px" />
-            <TextLine width={WIDTHS[index % WIDTHS.length] ?? ""} />
-            {hasPhotos && index % WIDTHS.length === 1 && (
-              <span className="skeleton mt-2.5 mb-1.5 block h-60 rounded-xl" />
-            )}
-            {/* The buttons are the same under every post, so they only need their room. */}
-            <span className="mt-0.5 block h-8 max-tablet:h-9" />
-          </span>
-        </div>
-      ))}
-    </div>
-  );
 }

@@ -1,11 +1,10 @@
-import { type QueryClient, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "@tanstack/react-router";
 import { createContext, use, useDeferredValue, useEffect, useState } from "react";
 
 import { PeopleList } from "#/features/people/people-list.tsx";
 import { PersonRow } from "#/features/people/person-row.tsx";
 import { useList, useListChanges } from "#/lib/lists.ts";
-import { load } from "#/lib/load.ts";
 import { useMe } from "#/lib/me.ts";
 import { listPeopleQuery, searchPeopleQuery } from "#/lib/queries.ts";
 import type { List, PersonCard } from "#/shared/contract.ts";
@@ -45,35 +44,26 @@ export function ListPeopleHeader({ id }: { id: string }) {
   );
 }
 
-interface LoaderArgs {
-  context: { queryClient: QueryClient };
-  params: { listId: string };
+/** Who is in a list, or who follows it. */
+export function ListPeople({ what }: { what: What }) {
+  const { listId } = useParams({ from: "/_app/lists/$listId/_people" });
+  const list = useList(listId);
+  const { person: me } = useMe();
+  if (what === "members" && list.owner.id === me?.id) return <OwnMembers list={list} />;
+  return (
+    <PeopleList
+      name={`list ${listId} ${what}`}
+      query={listPeopleQuery(listId, what)}
+      empty={
+        <Empty title="Nobody yet">
+          {what === "members"
+            ? "When someone is added to this list, they show up here."
+            : "When someone follows this list, they show up here."}
+        </Empty>
+      }
+    />
+  );
 }
-
-/** Who is in a list, and who follows it. */
-export const listPeople = (what: What) => ({
-  loader: ({ context: { queryClient }, params: { listId } }: LoaderArgs) =>
-    load(queryClient.ensureInfiniteQueryData(listPeopleQuery(listId, what))),
-  component: function ListPeople() {
-    const { listId } = useParams({ from: "/_app/lists/$listId/_people" });
-    const list = useList(listId);
-    const { person: me } = useMe();
-    if (what === "members" && list.owner.id === me?.id) return <OwnMembers list={list} />;
-    return (
-      <PeopleList
-        name={`list ${listId} ${what}`}
-        query={listPeopleQuery(listId, what)}
-        empty={
-          <Empty title="Nobody yet">
-            {what === "members"
-              ? "When someone is added to this list, they show up here."
-              : "When someone follows this list, they show up here."}
-          </Empty>
-        }
-      />
-    );
-  },
-});
 
 interface Members {
   list: List;

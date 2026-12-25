@@ -1,11 +1,12 @@
 import type { ErrorComponentProps, NotFoundRouteProps } from "@tanstack/react-router";
 import { useNavigate, useParams, useRouter } from "@tanstack/react-router";
 
-import { FeedSkeleton, Offline } from "#/features/feed/feed.tsx";
+import { FeedSkeleton } from "#/features/feed/skeleton.tsx";
 import { lacksPage } from "#/lib/fetch-pages.ts";
 import type { Missing } from "#/lib/load.ts";
 import { useBackOnline, useIsOffline } from "#/lib/use-online.ts";
 import { Empty } from "#/ui/empty.tsx";
+import { Offline } from "#/ui/offline.tsx";
 
 import { TitleHeader } from "./page-header.tsx";
 

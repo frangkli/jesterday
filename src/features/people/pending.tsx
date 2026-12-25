@@ -2,15 +2,15 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { FeedSkeleton } from "#/features/feed/feed.tsx";
+import { FeedSkeleton } from "#/features/feed/skeleton.tsx";
 import { findPerson } from "#/lib/cache.ts";
 import { cn } from "#/lib/cn.ts";
 import { useMe } from "#/lib/me.ts";
 import { BackButton, PageHeader } from "#/shell/page-header.tsx";
 import { Avatar } from "#/ui/avatar.tsx";
 
-import { PeopleSkeleton } from "./people-list.tsx";
-import { Name, placeOf } from "./profile-header.tsx";
+import { PeopleSkeleton } from "./people-skeleton.tsx";
+import { Name, placeOf } from "./places.tsx";
 
 const Bar = ({ className }: { className: string }) => (
   <span className={cn("skeleton block h-2.5 rounded-full", className)} />
