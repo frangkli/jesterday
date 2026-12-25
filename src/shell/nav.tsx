@@ -6,6 +6,7 @@ import { cn } from "#/lib/cn.ts";
 import { useMe } from "#/lib/me.ts";
 import { useWaitingCount } from "#/lib/scheduled.ts";
 import { useCompose } from "#/state/compose.tsx";
+import { useLastFeed } from "#/state/homes.ts";
 import { Avatar } from "#/ui/avatar.tsx";
 import { Count } from "#/ui/count.tsx";
 import {
@@ -37,7 +38,10 @@ const place = <Where,>(label: string, link: Where, icon: Icon, count = 0) => ({
 export function useDestinations() {
   const { person, unread } = useMe();
   const scheduled = useWaitingCount();
-  const home = place("Home", linkOptions({ to: "/" }), HomeIcon);
+  const { pathname, search: here } = useLocation();
+  const last = useLastFeed();
+  const feed = pathname === "/" ? here.feed : last;
+  const home = place("Home", linkOptions({ to: "/", search: { feed } }), HomeIcon);
   const search = place("Search", linkOptions({ to: "/search" }), SearchIcon);
   if (!person) return [home, search];
   const { handle } = person;
