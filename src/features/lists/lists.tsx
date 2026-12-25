@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useRef } from "react";
 
 import { Pages } from "#/features/feed/feed.tsx";
+import { cn } from "#/lib/cn.ts";
 import { useJoinedLists, useListChanges, useLists } from "#/lib/lists.ts";
 import { useMe } from "#/lib/me.ts";
 import { plural } from "#/lib/plural.ts";
@@ -35,7 +36,7 @@ export function Lists() {
         back
         end={
           lists.length > 0 && (
-            <Button size={32} onClick={create} className="-mr-0.5">
+            <Button size={32} onClick={create}>
               <SmallPlusIcon className="-ml-1" />
               New list
             </Button>
@@ -58,8 +59,7 @@ export function Lists() {
             >
               <ListRow
                 list={list}
-                hasGrips={pinned.length > 1}
-                grip={list.mine.pinned && gripFor(list.id)}
+                grip={pinned.length > 1 && list.mine.pinned && gripFor(list.id)}
               />
             </li>
           ))}
@@ -129,12 +129,11 @@ function Joined() {
 
 interface ListRowProps {
   list: List;
-  /** Whether pinned ones can change places. The others leave room for the grip. */
-  hasGrips: boolean;
+  /** Pinned ones can change places, once there are two. */
   grip: ReturnType<ReturnType<typeof useSorting>["gripFor"]> | false;
 }
 
-function ListRow({ list, hasGrips, grip }: ListRowProps) {
+function ListRow({ list, grip }: ListRowProps) {
   const { person: me } = useMe();
   const { pin } = useListChanges();
   const { id, name, description, members, mine, owner } = list;
@@ -142,7 +141,7 @@ function ListRow({ list, hasGrips, grip }: ListRowProps) {
     .filter(Boolean)
     .join(" · ");
   return (
-    <div className="group/list relative -mx-2 flex items-center gap-1 rounded-lg bg-page pr-1 transition-shadow duration-160 hover:bg-[color-mix(in_srgb,var(--page),var(--ink)_4%)] in-data-held:shadow-floating max-tablet:mx-0">
+    <div className="group/list relative -mx-2 flex items-center gap-1 rounded-lg bg-page pr-0.5 transition-shadow duration-160 hover:bg-[color-mix(in_srgb,var(--page),var(--ink)_4%)] in-data-held:shadow-floating max-tablet:mx-0">
       <Link
         to="/lists/$listId"
         params={{ listId: id }}
@@ -163,25 +162,24 @@ function ListRow({ list, hasGrips, grip }: ListRowProps) {
           {plural(members, "person", "people")}
         </span>
       </Link>
+      {/* Its room is always there, so nothing moves aside when it comes. */}
+      <IconButton
+        label={`Move ${name}. Use the arrow keys`}
+        inert={!grip}
+        className="w-7! cursor-grab touch-none text-ink-3 transition-opacity duration-200 inert:opacity-0 in-data-held:cursor-grabbing"
+        {...grip}
+      >
+        <GripIcon />
+      </IconButton>
       <Tooltip label={mine.pinned ? "Unpin" : "Pin beside your home feed"}>
         <IconButton
           label={`${mine.pinned ? "Unpin" : "Pin"} ${name}`}
           onClick={() => pin(list, !mine.pinned)}
-          className={mine.pinned ? "text-ink!" : "text-ink-3"}
+          className={cn("w-6!", mine.pinned ? "text-ink!" : "text-ink-3")}
         >
           <PinIcon filled={mine.pinned} />
         </IconButton>
       </Tooltip>
-      {hasGrips && !grip && <span className="w-6" />}
-      {hasGrips && grip && (
-        <IconButton
-          label={`Move ${name}. Use the arrow keys`}
-          className="-ml-1 w-7! cursor-grab touch-none text-ink-3 in-data-held:cursor-grabbing"
-          {...grip}
-        >
-          <GripIcon />
-        </IconButton>
-      )}
     </div>
   );
 }

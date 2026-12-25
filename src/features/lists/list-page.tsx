@@ -56,7 +56,7 @@ function ListTools({ list, isMine }: { list: List; isMine: boolean }) {
   const { pin, follow } = useListChanges();
   const { name, mine } = list;
   return (
-    <div className="-mr-0.5 flex items-center gap-1">
+    <div className="flex items-center gap-1">
       <Tooltip label={mine.pinned ? "Unpin" : "Pin beside your home feed"}>
         <IconButton
           label={`${mine.pinned ? "Unpin" : "Pin"} ${name}`}
