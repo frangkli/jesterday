@@ -7,7 +7,7 @@ import { REPLY_POLICIES } from "#/features/composer/reply-policy.tsx";
 import { listPicker } from "#/features/lists/open-dialogs.ts";
 import { askToBlock } from "#/features/people/ask-to-block.ts";
 import { askReason } from "#/features/report/ask-reason.ts";
-import { copyLink } from "#/lib/copy-link.ts";
+import { copyLink } from "#/lib/copy.ts";
 import { formatWeekday } from "#/lib/dates.ts";
 import { useMe } from "#/lib/me.ts";
 import { useBlock, useFollow, useMute, usePendingPerson } from "#/lib/people.ts";

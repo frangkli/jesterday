@@ -26,7 +26,7 @@ import { Picture } from "#/ui/picture.tsx";
 
 import type { Box, Showing } from "./lightbox.tsx";
 import { LikeAction } from "./post-actions.tsx";
-import { GonePost, PartWords } from "./post.tsx";
+import { PartWords } from "./post.tsx";
 import { postLink } from "./row.tsx";
 import { useCamera } from "./use-camera.ts";
 
@@ -287,7 +287,7 @@ function Stage({ showing, returnTo, onStep, onClose, onReturnFocus }: StageProps
             className="absolute inset-y-0 right-0 overflow-y-auto overscroll-contain border-l border-line bg-page px-5 pb-8"
             style={{ width: PANEL }}
           >
-            {isGone(post) ? <GonePost {...post} /> : <PostBesidePhoto post={post} />}
+            <PostBesidePhoto post={post} />
           </m.aside>
         )}
       </m.div>

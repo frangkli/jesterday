@@ -3,7 +3,7 @@ import { ScriptOnce, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { PostActions } from "#/features/feed/post-actions.tsx";
-import { PostBody, PostHeader } from "#/features/feed/post.tsx";
+import { GonePost, PostBody, PostHeader } from "#/features/feed/post.tsx";
 import { Row } from "#/features/feed/row.tsx";
 import { PersonAvatar } from "#/features/people/person-link.tsx";
 import { isGone } from "#/lib/cache.ts";
@@ -12,18 +12,32 @@ import { postQuery, type ReplySort } from "#/lib/queries.ts";
 import type { Gone, Post } from "#/shared/contract.ts";
 import { MissingPage } from "#/shell/page-error.tsx";
 import { TitleHeader } from "#/shell/page-header.tsx";
+import { useReplyDraft } from "#/state/reply-drafts.ts";
 import { START_HERE, STARTS_HERE } from "#/state/start.ts";
 
 import { Answers } from "./answers.tsx";
 import { MainPost } from "./main-post.tsx";
 import { ConversationLine, GoneRow } from "./reply.tsx";
+import { UnsentReply } from "./unsent-reply.tsx";
 
 export function PostPage({ id, sort }: { id: string; sort: ReplySort }) {
   const { data } = useSuspenseQuery(postQuery(id));
-  // It can be deleted while someone is reading it.
-  if (isGone(data.post)) return <MissingPage why={data.post.gone} />;
+  const isWriting = useReplyDraft(id).text !== "";
+  // It can be deleted while someone is reading it, or answering it.
+  if (isGone(data.post))
+    return isWriting ? <GoneWithReply post={data.post} /> : <MissingPage why={data.post.gone} />;
   return <Conversation post={data.post} above={data.above} sort={sort} />;
 }
+
+const GoneWithReply = ({ post }: { post: Gone }) => (
+  <>
+    <TitleHeader title="Post" back />
+    <div className="mt-1.5 max-tablet:px-4">
+      <GonePost {...post} />
+    </div>
+    <UnsentReply postId={post.id} />
+  </>
+);
 
 interface ConversationProps {
   post: Post;
@@ -90,7 +104,17 @@ function EarlierPost({ post: cached }: { post: Post }) {
 }
 
 /** The post and its replies, for beside an open photo. */
-export function PostBesidePhoto({ post: cached }: { post: Post }) {
+export const PostBesidePhoto = ({ post }: { post: Post | Gone }) =>
+  isGone(post) ? (
+    <>
+      <GonePost {...post} />
+      <UnsentReply postId={post.id} />
+    </>
+  ) : (
+    <BesidePhoto post={post} />
+  );
+
+function BesidePhoto({ post: cached }: { post: Post }) {
   const post = usePending(cached);
   const [sort, setSort] = useState<ReplySort>("relevant");
   return (

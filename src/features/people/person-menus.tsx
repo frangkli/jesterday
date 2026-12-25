@@ -2,7 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 
 import { listPicker } from "#/features/lists/open-dialogs.ts";
 import { askReason } from "#/features/report/ask-reason.ts";
-import { copyLink } from "#/lib/copy-link.ts";
+import { copyLink } from "#/lib/copy.ts";
 import { useMe } from "#/lib/me.ts";
 import { useBlock, useMute, usePendingPerson, useReportPerson } from "#/lib/people.ts";
 import type { PersonCard } from "#/shared/contract.ts";
