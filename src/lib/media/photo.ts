@@ -1,7 +1,6 @@
 /** The larger copy fills a big screen. The smaller one is for feeds. */
 const LARGE = 2048;
 const SMALL = 680;
-const STILL = 1280;
 
 interface Pictures {
   large: Blob;
@@ -32,48 +31,7 @@ export async function preparePhoto(file: Blob): Promise<Pictures> {
   }
 }
 
-/** A picture from a video, to show until it plays. The very start of one is often black. */
-export async function readVideo(file: Blob) {
-  const url = URL.createObjectURL(file);
-  const video = document.createElement("video");
-  try {
-    video.muted = true;
-    video.playsInline = true;
-    video.preload = "auto";
-    const loaded = next(video, "loadeddata");
-    video.src = url;
-    await loaded;
-    const { videoWidth: width, videoHeight: height, duration } = video;
-    // A recording from a browser doesn't say how long it is.
-    const seconds = Number.isFinite(duration) ? duration : null;
-    const found = next(video, "seeked");
-    video.currentTime = Math.min(1, duration / 2);
-    await found;
-    const still = draw(video, { width, height }, STILL);
-    return {
-      still: await toBlob(still, "image/jpeg", 0.82),
-      color: averageColor(still),
-      width,
-      height,
-      seconds,
-    };
-  } finally {
-    video.removeAttribute("src");
-    video.load();
-    URL.revokeObjectURL(url);
-  }
-}
-
-const PATIENCE_MS = 15_000;
-
-const next = (video: HTMLVideoElement, event: string) =>
-  new Promise<void>((resolve, reject) => {
-    video.addEventListener(event, () => resolve(), { once: true });
-    video.addEventListener("error", () => reject(new Error("Can’t play it")), { once: true });
-    setTimeout(() => reject(new Error("Reading it took too long")), PATIENCE_MS);
-  });
-
-function draw(
+export function draw(
   source: CanvasImageSource,
   { width, height }: { width: number; height: number },
   longest: number,
@@ -95,7 +53,7 @@ async function encode(canvas: HTMLCanvasElement, from: string) {
   return toBlob(canvas, "image/jpeg", 0.85);
 }
 
-const toBlob = (canvas: HTMLCanvasElement, type: string, quality: number) =>
+export const toBlob = (canvas: HTMLCanvasElement, type: string, quality: number) =>
   new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error("Can’t write the picture"))),
@@ -118,7 +76,7 @@ function sample(canvas: HTMLCanvasElement, size: number) {
 const isSeeThrough = (canvas: HTMLCanvasElement) =>
   sample(canvas, 64).some((value, index) => index % 4 === 3 && value < 255);
 
-function averageColor(canvas: HTMLCanvasElement) {
+export function averageColor(canvas: HTMLCanvasElement) {
   const pixels = sample(canvas, 16);
   const average = (channel: number) => {
     const values = pixels.filter((_, index) => index % 4 === channel);

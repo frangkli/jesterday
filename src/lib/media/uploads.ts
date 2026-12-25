@@ -5,7 +5,10 @@ import { explain } from "#/lib/query-client.ts";
 import type { Media } from "#/shared/contract.ts";
 import { toast } from "#/ui/toast.ts";
 
-import { preparePhoto, readVideo } from "./photo.ts";
+import { preparePhoto } from "./photo.ts";
+
+/** Large, and most posts have no video. */
+const loadVideo = () => import("./video.ts");
 
 /** Photos are decoded whole, which takes a lot of memory, and phones have little of it. */
 const AT_ONCE = 2;
@@ -106,7 +109,7 @@ async function getReady(
     const { large, small, ...about } = await preparePhoto(file);
     return { file: large, small, about: { ...about, kind, seconds: null } };
   }
-  const { convertVideo } = await import("./video.ts");
+  const { convertVideo, readVideo } = await loadVideo();
   const onProgress = (share: number) => report(share * CONVERTING);
   const video = await convertVideo(file, { signal, onProgress }).catch((cause: unknown) => {
     throw new UnusableFile("This browser can’t convert that video.", { cause });
@@ -130,13 +133,25 @@ const put = (address: string, file: Blob, signal: AbortSignal, onSent: (bytes: n
     request.send(file);
   });
 
+/**
+ * The browser keeps a file for as long as it has an address. A photo can be in a draft, in a part that
+ * someone may still bring back and in a row that is closing, so it is let go once nothing has it any more.
+ */
+const unused = new FinalizationRegistry<string>((address) => URL.revokeObjectURL(address));
+
+function letGoLater(shown: Media) {
+  for (const address of new Set([shown.url, shown.small, shown.poster]))
+    if (address) unused.register(shown, address);
+  return shown;
+}
+
 /** The photo as it will be posted takes the place of the file, which can be ten times the size. */
 async function shrink(shown: Media, { file, small }: Ready): Promise<Media> {
   const image = new Image();
   image.src = URL.createObjectURL(small ?? file);
   // Decoded before it is shown, so nobody sees the change.
   await image.decode();
-  return { ...shown, url: URL.createObjectURL(file), small: image.src };
+  return letGoLater({ ...shown, url: URL.createObjectURL(file), small: image.src });
 }
 
 /** Told what is new about a photo: what to show, and then what it is on the server. */
@@ -224,15 +239,17 @@ async function look(file: File): Promise<Media> {
   const rest = { id: "", url, small: url, alt: "", color: null, poster: null, seconds: null };
   try {
     if (file.type.startsWith("video/")) {
+      const { readVideo } = await loadVideo();
       const { still, ...about } = await readVideo(file);
       const poster = URL.createObjectURL(still);
-      return { ...rest, ...about, kind: "video", poster };
+      return letGoLater({ ...rest, ...about, kind: "video", poster });
     }
     const image = new Image();
     image.src = url;
     await image.decode();
     const { naturalWidth: width, naturalHeight: height } = image;
-    return { ...rest, width, height, kind: file.type === "image/gif" ? "gif" : "image" };
+    const kind = file.type === "image/gif" ? "gif" : "image";
+    return letGoLater({ ...rest, width, height, kind });
   } catch (error) {
     URL.revokeObjectURL(url);
     throw error;
