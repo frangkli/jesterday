@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { FeedSkeleton, More, Pages } from "#/features/feed/feed.tsx";
 import { Selective } from "#/features/feed/fold.tsx";
 import { Rows } from "#/features/feed/rows.tsx";
+import { isGone } from "#/lib/cache.ts";
 import { useSignInFirst } from "#/lib/changes.ts";
 import { useMe } from "#/lib/me.ts";
 import { useSentReplies } from "#/lib/posts.ts";
@@ -15,7 +16,7 @@ import { ChevronDownIcon } from "#/ui/icons.tsx";
 import { Menu, MenuChoice } from "#/ui/menu.tsx";
 
 import { ReplyBox } from "./reply-box.tsx";
-import { Reply, type ReplyItem } from "./reply.tsx";
+import { HiddenReplies, Reply, type ReplyItem } from "./reply.tsx";
 
 interface AnswersProps {
   post: Post;
@@ -136,6 +137,9 @@ function Replies({ post, sort }: { post: Post; sort: ReplySort }) {
   );
   const isSent = new Set(sent.map((item) => item.post.id));
   const items = [...sent, ...fetched.filter((item) => !isSent.has(item.post.id))];
+  // The last page counts them. The ones hidden since then are still in the list.
+  const hidden = items.filter(({ post: reply }) => !isGone(reply) && reply.mine.hidReply).length;
+  const hiddenCount = (list.data.pages.at(-1)?.hidden ?? 0) + hidden;
   return (
     <>
       <Rows
@@ -144,8 +148,10 @@ function Replies({ post, sort }: { post: Post; sort: ReplySort }) {
         keyOf={(item) => item.post.id}
         row={Reply}
       />
-      {items.length === 0 && <NoReplies />}
-      <More query={list} skeleton={<FeedSkeleton count={2} hasPhotos={false} />} />
+      {items.length === 0 && hiddenCount === 0 && <NoReplies />}
+      <More query={list} skeleton={<FeedSkeleton count={2} hasPhotos={false} />}>
+        <HiddenReplies id={post.id} count={hiddenCount} />
+      </More>
     </>
   );
 }

@@ -13,6 +13,7 @@ import { useMe } from "#/lib/me.ts";
 import { useBlock, useFollow, useMute, usePendingPerson } from "#/lib/people.ts";
 import {
   useHidePost,
+  useHideReply,
   useMuteConversation,
   usePending,
   usePin,
@@ -29,6 +30,7 @@ import { useCompose } from "#/state/compose.tsx";
 import {
   BellOffIcon,
   BlockIcon,
+  EyeIcon,
   EyeOffIcon,
   FlagIcon,
   FollowIcon,
@@ -316,14 +318,44 @@ function OthersItems({ post, folds }: { post: PlainPost; folds: boolean }) {
   const report = useReportPost();
   const { person: me } = useMe();
   const isMuted = useFirst(profile?.relation?.muting);
+  const hideReply = useHideReply();
+  const { hidReply } = post.mine;
+  // A feed leaves out what someone hides. Other lists show it all the same.
+  const canHide = folds && post.kind === "post";
 
   /** Says what happened where the post was, or in a toast when it is still there. */
   const say = (fold: Fold) =>
     folds ? foldPost(post.id, fold) : toast(fold.words, { label: "Undo", onClick: fold.undo });
 
+  const muteAuthor = () => {
+    mute(author, true);
+    say({ words: `Muted ${author.name}`, undo: () => mute(author, false) });
+  };
+  const blockAuthor = () =>
+    askToBlock(author, () => {
+      block(author, true);
+      say({ words: `Blocked ${author.name}`, undo: () => block(author, false) });
+    });
+  const thank = () => {
+    if (!canHide) {
+      const mutes = { label: `Mute @${author.handle}`, onClick: muteAuthor };
+      toast("Thanks for telling us", isMuted ? undefined : mutes);
+      return;
+    }
+    hide(post, true);
+    say({
+      words: "Thanks for telling us. You won’t see this post again",
+      undo: () => hide(post, false),
+      more: [
+        { label: `Mute @${author.handle}`, onClick: muteAuthor },
+        { label: "Block", onClick: blockAuthor },
+      ],
+    });
+  };
+
   return (
     <>
-      {folds && post.kind === "post" && (
+      {canHide && (
         <MenuItem
           icon={<EyeOffIcon />}
           onClick={() => {
@@ -334,13 +366,25 @@ function OthersItems({ post, folds }: { post: PlainPost; folds: boolean }) {
           Not interested
         </MenuItem>
       )}
+      {hidReply !== undefined && (
+        <MenuItem
+          icon={hidReply ? <EyeIcon /> : <EyeOffIcon />}
+          onClick={() => {
+            hideReply(post, !hidReply);
+            if (hidReply) toast("This reply is back in the conversation");
+            else say({ words: "You hid this reply", undo: () => hideReply(post, false) });
+          }}
+        >
+          {hidReply ? "Show reply again" : "Hide reply"}
+        </MenuItem>
+      )}
       <FollowItem author={author} profile={profile} />
       <MenuItem
         icon={<MuteIcon />}
         onClick={() => {
-          mute(author, !isMuted);
-          if (isMuted) toast(`Unmuted ${author.name}`);
-          else say({ words: `Muted ${author.name}`, undo: () => mute(author, false) });
+          if (!isMuted) return muteAuthor();
+          mute(author, false);
+          toast(`Unmuted ${author.name}`);
         }}
       >
         {isMuted ? "Unmute" : "Mute"} @{author.handle}
@@ -358,16 +402,7 @@ function OthersItems({ post, folds }: { post: PlainPost; folds: boolean }) {
         </MenuItem>
       )}
       <MenuSeparator />
-      <MenuItem
-        icon={<BlockIcon />}
-        danger
-        onClick={() =>
-          askToBlock(author, () => {
-            block(author, true);
-            say({ words: `Blocked ${author.name}`, undo: () => block(author, false) });
-          })
-        }
-      >
+      <MenuItem icon={<BlockIcon />} danger onClick={blockAuthor}>
         Block @{author.handle}
       </MenuItem>
       <MenuItem
@@ -376,7 +411,7 @@ function OthersItems({ post, folds }: { post: PlainPost; folds: boolean }) {
         onClick={() =>
           askReason({
             about: `this ${post.kind}`,
-            send: (reason) => report(post.id, reason, () => toast("Thanks for telling us")),
+            send: (reason) => report(post.id, reason, thank),
           })
         }
       >

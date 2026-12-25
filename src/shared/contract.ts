@@ -544,7 +544,7 @@ export const contract = {
           id: Id,
           sort: z._default(z.enum(["relevant", "recent", "likes"]), "relevant"),
           /** The ones that whoever started the conversation hid, instead of the others. */
-          hidden: z.optional(z.boolean()),
+          only: z.optional(z.enum(["hidden"])),
           cursor: Cursor,
         }),
       )

@@ -97,7 +97,7 @@ const reads = (api: Api, ids: string[]): Record<string, (() => Promise<unknown>)
       ...(["relevant", "recent", "likes"] as const).map(
         (sort) => () => api.posts.replies({ id, sort }),
       ),
-      () => api.posts.replies({ id, hidden: true }),
+      () => api.posts.replies({ id, only: "hidden" }),
     ]),
     "posts.people": about.flatMap((id) =>
       (["likes", "reposts"] as const).map((what) => () => api.posts.people({ id, what })),

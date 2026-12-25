@@ -43,7 +43,7 @@ interface RepliesInput {
   id: string;
   sort: "relevant" | "recent" | "likes";
   /** Only the ones that whoever started the conversation hid. */
-  hidden?: boolean | undefined;
+  only?: "hidden" | undefined;
   cursor?: string | undefined;
 }
 
@@ -98,7 +98,7 @@ interface ReplyLine {
 async function pageOfReplies(
   db: Database,
   viewer: Viewer,
-  { id, authorId, sort, hidden = false, cursor }: RepliesInput & { authorId: string },
+  { id, authorId, sort, only, cursor }: RepliesInput & { authorId: string },
 ) {
   const reader = await loadReader(db, viewer);
   const from = readCursor(cursor);
@@ -143,7 +143,7 @@ async function pageOfReplies(
       FROM (SELECT ${from?.at ?? sql`now()`}::timestamptz AS as_of) AS clock CROSS JOIN posts
         LEFT JOIN LATERAL ${underDeleted} answer ON true
       WHERE posts.parent_id = ${id} AND posts.published_at <= clock.as_of
-        AND posts.hidden_reply = ${hidden}
+        AND posts.hidden_reply = ${only === "hidden"}
         AND (${isWanted(reader, "posts")} OR answer.id IS NOT NULL)
     ) AS reply
     WHERE ${rankBefore ? sql`(rank, id) < (${rankBefore}::numeric, ${idBefore})` : sql`true`}

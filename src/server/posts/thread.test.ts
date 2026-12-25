@@ -237,8 +237,8 @@ describe("quotes, reposts and likes of a post", () => {
 test("a reply that was hidden is only there for those who ask", async () => {
   const [kept, rude] = [await reply(bob, root, "kept"), await reply(cat, root, "rude")];
   const nested = await reply(bob, kept, "nested");
-  const ask = async (viewer: string | null, id: string, hidden?: boolean) => {
-    const page = await world.as(viewer).posts.replies({ id, hidden });
+  const ask = async (viewer: string | null, id: string, only?: "hidden") => {
+    const page = await world.as(viewer).posts.replies({ id, only });
     return [page.items.map(({ post }) => post.id), page.hidden];
   };
   const { hideReply } = world.as(ann).posts;
@@ -246,7 +246,7 @@ test("a reply that was hidden is only there for those who ask", async () => {
   await hideReply({ id: nested, on: true });
   for (const viewer of [null, ann, bob, cat]) {
     expect(await ask(viewer, root)).toEqual([[kept], 1]);
-    expect(await ask(viewer, root, true)).toEqual([[rude], 1]);
+    expect(await ask(viewer, root, "hidden")).toEqual([[rude], 1]);
     expect(await ask(viewer, kept)).toEqual([[], 1]);
   }
   const mine = async (viewer: string) =>

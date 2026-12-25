@@ -1,18 +1,20 @@
 import { useQueryClient, useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useLayoutEffect, useRef, useState } from "react";
+import { createContext, type ReactNode, use, useLayoutEffect, useRef, useState } from "react";
 
+import { FeedSkeleton, More } from "#/features/feed/feed.tsx";
 import { FoldLine, useFold } from "#/features/feed/fold.tsx";
 import { ReplyActions } from "#/features/feed/post-actions.tsx";
 import { GONE, People, PostAge, PostBody } from "#/features/feed/post.tsx";
 import { postLink, Row } from "#/features/feed/row.tsx";
+import { Rows } from "#/features/feed/rows.tsx";
 import { PersonAvatar, PersonName } from "#/features/people/person-link.tsx";
 import { isGone } from "#/lib/cache.ts";
 import { cn } from "#/lib/cn.ts";
 import { useIsClosing } from "#/lib/people.ts";
 import { plural } from "#/lib/plural.ts";
-import { useIsDeleting, usePending } from "#/lib/posts.ts";
-import { repliesQuery } from "#/lib/queries.ts";
+import { useHidReply, useIsDeleting, usePending } from "#/lib/posts.ts";
+import { hiddenRepliesQuery, repliesQuery } from "#/lib/queries.ts";
 import type { Gone, Post } from "#/shared/contract.ts";
 import { Button } from "#/ui/button.tsx";
 import { Glide, glide } from "#/ui/glide.tsx";
@@ -26,16 +28,38 @@ export interface ReplyItem {
   more: number;
 }
 
+/** Whether this is the list of replies that were hidden. */
+const AreHidden = createContext(false);
+
+/** A reply is among the hidden ones or among the others. This one was here until you changed that. */
+function useHasLeft(post: Post | Gone) {
+  const hid = useHidReply(post);
+  return hid !== undefined && hid !== use(AreHidden);
+}
+
 /** A reply and what follows it, held together by a line between their photos. */
 export function Reply({ item: { post, below, more } }: { item: ReplyItem }) {
   const hasMore = more > 0;
+  const kind = useHasLeft(post) ? "gone along" : "shown";
   return (
     <>
-      <Place post={post} hasAnswers={below.length > 0 || hasMore} />
-      {below.map((answer, index) => (
-        <Place key={answer.id} post={answer} hasAnswers={index < below.length - 1 || hasMore} />
-      ))}
-      {hasMore && <MoreAnswers chain={[post, ...below]} count={more} />}
+      <Place post={post} hasAnswers={kind === "shown" && (below.length > 0 || hasMore)} />
+      <Glide value={{ kind, below, more }}>
+        {(shown) =>
+          shown.kind === "shown" && (
+            <>
+              {shown.below.map((answer, index) => (
+                <Place
+                  key={answer.id}
+                  post={answer}
+                  hasAnswers={index < shown.below.length - 1 || hasMore}
+                />
+              ))}
+              {hasMore && <MoreAnswers chain={[post, ...shown.below]} count={shown.more} />}
+            </>
+          )
+        }
+      </Glide>
     </>
   );
 }
@@ -58,11 +82,12 @@ function Place({ post, hasAnswers, goesOn = false, isApart = false }: PlaceProps
   const isJoined = hasAnswers || goesOn;
   const isDeleting = useIsDeleting(post.id);
   const isClosing = useIsClosing(isGone(post) ? "" : post.author.id, true);
+  const hasLeft = useHasLeft(post);
   const fold = useFold(post.id);
   const isDeleted = isDeleting || (isGone(post) && post.gone === "deleted");
   let kind = "shown";
   if (isDeleted) kind = hasAnswers ? "deleted" : "nothing";
-  else if (isGone(post) || isClosing) kind = fold ? "folded" : "nothing";
+  else if (isGone(post) || isClosing || hasLeft) kind = fold ? "folded" : "nothing";
   return (
     <Glide value={{ kind, post, fold }}>
       {(shown) => (
@@ -135,19 +160,19 @@ export const GoneRow = ({ gone, isJoined }: Pick<Gone, "gone"> & { isJoined: boo
   </div>
 );
 
-/** Whose answers someone asked for. They are still there when they come back to the page. */
+/** What someone asked for. It is still there when they come back to the page. */
 const opened = new Set<string>();
 
-interface MoreAnswersProps {
-  /** The reply and what is shown under it. Any of them can have more answers. */
-  chain: (Post | Gone)[];
-  count: number;
+interface OpensInPlaceProps {
+  name: string;
+  /** Says what there is. */
+  words: string;
+  load: () => Promise<unknown>;
+  children: ReactNode;
 }
 
-/** The answers that aren't shown yet, which open in place. */
-function MoreAnswers({ chain, count }: MoreAnswersProps) {
-  const client = useQueryClient();
-  const name = chain[0]?.id ?? "";
+/** A row that fetches something when it is pressed, and then opens into it. */
+function OpensInPlace({ name, words, load, children }: OpensInPlaceProps) {
   const [isOpen, setOpen] = useState(opened.has(name));
   const [isLoading, setLoading] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -159,17 +184,10 @@ function MoreAnswers({ chain, count }: MoreAnswersProps) {
     from.current = null;
   }, [isOpen]);
 
-  // The last one first, because its answers go on where the line ends.
-  const askable = chain
-    .filter((post, index) => isGone(post) || post.counts.replies > (chain[index + 1] ? 1 : 0))
-    .toReversed();
-
   const open = async () => {
     setLoading(true);
     try {
-      await Promise.all(
-        askable.map(({ id }) => client.fetchInfiniteQuery(repliesQuery(id, "relevant"))),
-      );
+      await load();
       opened.add(name);
       from.current = box.current?.offsetHeight ?? 0;
       setOpen(true);
@@ -182,15 +200,7 @@ function MoreAnswers({ chain, count }: MoreAnswersProps) {
   return (
     <div ref={box}>
       {isOpen ? (
-        askable.map(({ id }, index) => (
-          <AnswersTo
-            key={id}
-            id={id}
-            shown={chain}
-            follows={id === chain.at(-1)?.id}
-            isLast={index === askable.length - 1}
-          />
-        ))
+        children
       ) : (
         <MoreRow>
           <button
@@ -199,7 +209,7 @@ function MoreAnswers({ chain, count }: MoreAnswersProps) {
             onClick={() => void open()}
             className={moreClass}
           >
-            {isLoading ? "Loading…" : plural(count, "more reply", "more replies")}
+            {isLoading ? "Loading…" : words}
           </button>
         </MoreRow>
       )}
@@ -207,11 +217,81 @@ function MoreAnswers({ chain, count }: MoreAnswersProps) {
   );
 }
 
+/** At the end of the replies: the ones that whoever started the conversation hid, for who asks. */
+export function HiddenReplies({ id, count }: { id: string; count: number }) {
+  const client = useQueryClient();
+  if (count === 0) return null;
+  return (
+    <OpensInPlace
+      name={`hidden ${id}`}
+      words={plural(count, "hidden reply", "hidden replies")}
+      load={() => client.fetchInfiniteQuery(hiddenRepliesQuery(id))}
+    >
+      <h2 className="pt-5 pb-1 text-13 text-ink-3 max-tablet:px-4">Hidden replies</h2>
+      <AreHidden value={true}>
+        <HiddenList id={id} />
+      </AreHidden>
+    </OpensInPlace>
+  );
+}
+
+function HiddenList({ id }: { id: string }) {
+  const list = useSuspenseInfiniteQuery(hiddenRepliesQuery(id));
+  return (
+    <>
+      <Rows
+        name={`hidden ${id}`}
+        items={list.data.pages.flatMap(({ items }) => items)}
+        keyOf={({ post }) => post.id}
+        row={Reply}
+      />
+      <More query={list} skeleton={<FeedSkeleton count={2} hasPhotos={false} />} />
+    </>
+  );
+}
+
+interface MoreAnswersProps {
+  /** The reply and what is shown under it. Any of them can have more answers. */
+  chain: (Post | Gone)[];
+  count: number;
+}
+
+/** The answers that aren't shown yet, which open in place. */
+function MoreAnswers({ chain, count }: MoreAnswersProps) {
+  const client = useQueryClient();
+  // The last one first, because its answers go on where the line ends.
+  const askable = chain
+    .filter((post, index) => isGone(post) || post.counts.replies > (chain[index + 1] ? 1 : 0))
+    .toReversed();
+
+  return (
+    <OpensInPlace
+      name={chain[0]?.id ?? ""}
+      words={plural(count, "more reply", "more replies")}
+      load={() =>
+        Promise.all(
+          askable.map(({ id }) => client.fetchInfiniteQuery(repliesQuery(id, "relevant"))),
+        )
+      }
+    >
+      {askable.map(({ id }, index) => (
+        <AnswersTo
+          key={id}
+          id={id}
+          shown={chain}
+          follows={id === chain.at(-1)?.id}
+          isLast={index === askable.length - 1}
+        />
+      ))}
+    </OpensInPlace>
+  );
+}
+
 const moreClass =
   "hover-fade flex h-10 w-full items-center rounded-xl pl-16 text-14 text-ink-2 select-none hover:bg-fill hover:text-ink touch:h-11 max-tablet:rounded-none max-tablet:pl-17";
 
 /** Where the line ends, with a way to go on. */
-const MoreRow = ({ children }: { children: React.ReactNode }) => (
+const MoreRow = ({ children }: { children: ReactNode }) => (
   <div className="relative -mx-3 after:absolute after:right-3 after:bottom-0 after:left-16 after:h-px after:bg-line max-tablet:mx-0 max-tablet:after:right-4 max-tablet:after:left-17">
     {children}
   </div>

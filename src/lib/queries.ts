@@ -62,6 +62,18 @@ export const repliesQuery = (id: string, sort: ReplySort) =>
     input: (cursor: string | undefined) => ({ id, sort, cursor }),
   });
 
+/** The ones that whoever started the conversation hid. */
+export const hiddenRepliesQuery = (id: string) =>
+  orpc.posts.replies.infiniteOptions({
+    ...pages,
+    input: (cursor: string | undefined) => ({
+      id,
+      sort: "recent" as const,
+      only: "hidden" as const,
+      cursor,
+    }),
+  });
+
 export const quotesQuery = (id: string) =>
   orpc.posts.quotes.infiniteOptions({
     ...pages,

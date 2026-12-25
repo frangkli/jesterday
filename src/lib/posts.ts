@@ -24,6 +24,7 @@ import {
   changePost,
   closed,
   closeRows,
+  isGone,
   isPost,
   markDeleted,
   markRepostDeleted,
@@ -43,7 +44,7 @@ type Change =
   | { kind: "save"; on: boolean; saves: number }
   | { kind: "vote"; choice: number }
   | { kind: "repost"; repost: Mine["repost"] }
-  | { kind: "pin" | "mute"; on: boolean }
+  | { kind: "pin" | "mute" | "hideReply"; on: boolean }
   | { kind: "policy"; replyPolicy: ReplyPolicy }
   | { kind: "reply"; reply: PendingReply; replies: number }
   | { kind: "delete" | "hide" | "show" };
@@ -66,6 +67,8 @@ function withChange<Shown extends PlainPost>(post: Shown, change: Change): Shown
       return { ...post, ...mine({ pinned: change.on }) };
     case "mute":
       return { ...post, ...mine({ muted: change.on }) };
+    case "hideReply":
+      return { ...post, ...mine({ hidReply: change.on }) };
     case "policy":
       return { ...post, replyPolicy: change.replyPolicy };
     case "reply":
@@ -286,6 +289,43 @@ export function useHidePost() {
         },
       );
     });
+}
+
+/** Hides a reply in a conversation you started, from everyone, or shows it again. */
+export function useHideReply() {
+  const send = useSend();
+  return (post: PlainPost, on: boolean) =>
+    send((change, client) =>
+      change(
+        { kind: "hideReply", on },
+        {
+          mutationKey: keyOf(post.id),
+          scope: { id: `hide reply ${post.id}` },
+          mutationFn: () => api.posts.hideReply({ id: post.id, on }),
+          onSuccess: () => {
+            changePost(client, post.id, (cached) => ({
+              ...cached,
+              mine: { ...cached.mine, hidReply: on },
+            }));
+            // It closes in the list it was in, and the list it belongs to now is fetched again.
+            const id = post.replyTo?.id;
+            void client.invalidateQueries({
+              queryKey: orpc.posts.replies.key({ input: on ? { id, only: "hidden" } : { id } }),
+            });
+          },
+          meta: { failed: on ? "The reply is still there." : "The reply is still hidden." },
+        },
+      ),
+    );
+}
+
+/** Whether you hid a reply. Undefined when that isn't yours to decide. */
+export function useHidReply(post: Post | Gone) {
+  const change = usePendingChanges<Change>(keyOf(post.id)).findLast(
+    ({ kind }) => kind === "hideReply",
+  );
+  if (change?.kind === "hideReply") return change.on;
+  return isGone(post) ? undefined : post.mine.hidReply;
 }
 
 export function usePin() {
