@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { type BrowserContext, devices, expect, type Page, test } from "@playwright/test";
 
 import { complaintsOf, open, postsOf, signIn } from "./people.ts";
 
@@ -206,6 +206,105 @@ test("a reply is out at once, and comes back when it can’t be sent", async ({ 
   await expect(dialog).toHaveCount(0);
   await page.getByRole("button", { name: "View" }).click();
   await expect(page.getByRole("region", { name: "Replies" }).getByText(words)).toBeVisible();
+});
+
+test("a video is shown at once, and goes out as one", async ({ page }) => {
+  await open(page, "/");
+  const words = unique("Seen from the bridge");
+  await write(page, words);
+  await page
+    .locator("[data-composer=inline] input[type=file]")
+    .setInputFiles(path.join(import.meta.dirname, "../sample/clips/canal.mp4"));
+  await expect(page.getByRole("button", { name: /^Video\./ })).toBeVisible();
+  // How long it is comes with the upload.
+  await expect(page.locator("[data-composer=inline]").getByText("0:09")).toBeVisible();
+  await post(page);
+  await page.getByRole("button", { name: "View" }).click();
+  await expect(
+    waiting(page, words).getByRole("button", { name: /^(Play|Open) video/ }),
+  ).toBeVisible();
+});
+
+test("the link of a post becomes a quote of it, and a link again when it is taken out", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await open(page, "/kofimensah");
+  const link = await postsOf(page)
+    .first()
+    .locator("a[href*='/post/']")
+    .first()
+    .evaluate((element: HTMLAnchorElement) => element.href);
+  await page.keyboard.press("n");
+  const field = page.getByRole("textbox", { name: "Write a post" });
+  await field.pressSequentially("Read this ");
+  await page.evaluate((text) => navigator.clipboard.writeText(text), link);
+  await page.keyboard.press("Control+v");
+  const quote = page.getByRole("dialog", { name: "Quote" });
+  await expect(quote.getByText("Kofi Mensah")).toBeVisible();
+  await expect(field).toHaveValue("Read this ");
+  await quote.getByRole("button", { name: "Remove the quote" }).click();
+  await expect(page.getByRole("dialog", { name: "New post" })).toBeVisible();
+  await expect(field).toHaveValue(`Read this  ${link}`);
+  await expect(field).toBeFocused();
+});
+
+test("closing a reply goes back to the post it was for", async ({ page }) => {
+  await open(page, "/");
+  // The composer had the keyboard before, and must not get it back.
+  for (const key of ["n", "Control+.", "Escape", "Escape", "j", "j", "r"])
+    await page.keyboard.press(key);
+  await expect(page.getByRole("textbox", { name: "Your reply" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(postsOf(page).nth(1)).toBeFocused();
+  await page.keyboard.press("j");
+  await expect(postsOf(page).nth(2)).toBeFocused();
+});
+
+test("the date sheet stays under the finger that pulls it, and goes on from there", async ({
+  browser,
+  baseURL,
+}) => {
+  const phone = await browser.newContext({ ...devices["iPhone 15"], baseURL });
+  await signIn(phone, "frangkli");
+  const page = await phone.newPage();
+  await open(page, "/");
+  await page.getByRole("button", { name: "New post" }).tap();
+  await page.getByRole("button", { name: /^Goes out/ }).tap();
+  const sheet = page.getByRole("dialog", { name: "When it goes out" });
+  const topOf = () => sheet.evaluate((element) => element.getBoundingClientRect().top);
+  await expect.poll(async () => (await topOf()) === (await topOf())).toBe(true);
+  const top = await topOf();
+  const finger = await phone.newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+    finger.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: y === undefined ? [] : [{ x: 190, y }],
+    });
+  await touch("touchStart", top + 8);
+  for (let by = 10; by <= 100; by += 10) await touch("touchMove", top + 8 + by);
+  // It takes a few pixels to tell a pull from a tap.
+  const SLACK = 20;
+  const pulled = (await topOf()) - top;
+  expect(pulled).toBeGreaterThanOrEqual(100 - SLACK);
+  expect(pulled).toBeLessThanOrEqual(100);
+  await sheet.evaluate((element) => {
+    const tops: number[] = [];
+    const look = () => {
+      tops.push(element.getBoundingClientRect().top);
+      if (tops.length < 5) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+    Object.assign(window, { tops });
+  });
+  await touch("touchEnd");
+  await expect.poll(topOf).toBe(top);
+  const tops = await page.evaluate(() => Reflect.get(window, "tops"));
+  // No frame is far from the one before it.
+  for (const [index, now] of tops.entries())
+    expect(Math.abs(now - (tops[index - 1] ?? top + pulled))).toBeLessThan(40);
+  await phone.close();
 });
 
 test("words shared from another app are in the composer", async ({ page }) => {
