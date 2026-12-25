@@ -26,7 +26,7 @@ export function ActivityHeader({ id }: { id: string }) {
   const isMine = !isGone(data.post) && data.post.author.id === me?.id;
   return (
     <>
-      <TitleHeader title="Quotes and reposts" back />
+      <TitleHeader title="Reactions" back />
       <div className="max-tablet:px-4">
         <Tabs
           value={current.value}

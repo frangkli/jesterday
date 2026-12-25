@@ -99,7 +99,11 @@ export function useShortcuts() {
       const places: Record<string, (() => Promise<void>) | undefined> = {
         h: () => router.navigate({ to: "/" }),
         f: () => router.navigate({ to: "/", search: { feed: "following" } }),
-        e: () => router.navigate({ to: "/search" }),
+        e: async () => {
+          await router.navigate({ to: "/search" });
+          // The field there takes the keyboard, and would swallow the next G. For typing there is "/".
+          document.querySelector<HTMLElement>("[data-search]")?.blur();
+        },
         ...(me && {
           n: () => router.navigate({ to: "/notifications" }),
           t: () => router.navigate({ to: "/scheduled" }),

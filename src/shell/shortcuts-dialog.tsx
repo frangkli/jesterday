@@ -49,7 +49,7 @@ const COLUMNS: { title: string; keys: [label: string, ...keys: string[]][] }[][]
       keys: [
         ["Home", "G", "H"],
         ["Following", "G", "F"],
-        ["Explore", "G", "E"],
+        ["Search", "G", "E"],
         ["Notifications", "G", "N"],
         ["Scheduled", "G", "T"],
         ["Saved", "G", "B"],

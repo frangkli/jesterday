@@ -45,6 +45,7 @@ import {
   SmallRepostIcon,
   SmallSaveIcon,
   SmallTrashIcon,
+  UnfollowIcon,
 } from "#/ui/icons.tsx";
 import { MenuChoice, MenuItem, MenuSeparator, SharedMenu, SubMenu } from "#/ui/menu.tsx";
 import { toast } from "#/ui/toast.ts";
@@ -401,7 +402,7 @@ function KnownFollowItem({ profile }: { profile: Profile }) {
   const isFollowing = person.relation?.following;
   return (
     <MenuItem
-      icon={<FollowIcon />}
+      icon={isFollowing ? <UnfollowIcon /> : <FollowIcon />}
       onClick={() => {
         follow(person);
         toast(`${isFollowing ? "No longer following" : "Following"} ${person.name}`);

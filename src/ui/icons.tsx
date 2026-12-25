@@ -205,6 +205,12 @@ export const FollowIcon = icon(16, () => (
     <path d="M1.9 13.1c.6-1.8 2.4-3 4.6-3 .95 0 1.8.2 2.55.6M12 9.5v4M10 11.5h4" />
   </>
 ));
+export const UnfollowIcon = icon(16, () => (
+  <>
+    <circle cx="6.5" cy="5.25" r="2.6" />
+    <path d="M1.9 13.1c.6-1.8 2.4-3 4.6-3 .95 0 1.8.2 2.55.6M10 11.5h4" />
+  </>
+));
 export const KeyboardIcon = icon(16, () => (
   <>
     <rect x="1.75" y="4" width="12.5" height="8" rx="2" />
