@@ -102,10 +102,15 @@ function ReplyRow({ post: cached, isJoined, isApart }: ReplyRowProps) {
     >
       {/* Up to the next photo, or a little way towards the answers that aren't shown. */}
       {isJoined && <ConversationLine className="top-10 -bottom-4" />}
-      <PersonAvatar person={author} size={40} className="relative self-start" />
+      <PersonAvatar
+        person={author}
+        size={40}
+        className="relative self-start"
+        data-travels="avatar"
+      />
       <div className="min-w-0 grow">
         <header className="flex items-center gap-1.5 text-15">
-          <PersonName person={author} />
+          <PersonName person={author} data-travels="name" />
           <span className="min-w-0 shrink-[3] truncate text-14 text-ink-3 in-data-narrow:hidden max-tablet:hidden">
             @{author.handle}
           </span>

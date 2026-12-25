@@ -27,9 +27,13 @@ export function MainPost({ post, hasMedia = true }: MainPostProps) {
   return (
     <article ref={article} data-post={post.id} className="relative pt-4 max-tablet:px-4">
       <div className="flex items-center gap-3">
-        <PersonAvatar person={author} size={40} />
+        <PersonAvatar person={author} size={40} data-travels="avatar" />
         <div className="min-w-0 leading-tight">
-          <PersonName person={author} className="block text-15" />
+          <PersonName
+            person={author}
+            className="block w-fit max-w-full text-15"
+            data-travels="name"
+          />
           <span className="block truncate text-14 text-ink-3">@{author.handle}</span>
         </div>
       </div>

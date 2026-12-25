@@ -230,7 +230,7 @@ export function PostActions({ post, className }: { post: PlainPost; className?: 
   const { saved } = post.mine;
   const toggleSaved = useToggleSaved();
   return (
-    <div className={cn("flex items-center", className)}>
+    <div data-travels="actions" className={cn("flex items-center", className)}>
       {/* Each one starts a column, so the icons line up from post to post. */}
       <div className="-ml-[1.5px] grid grid-cols-[repeat(3,80px)] justify-items-start max-tablet:grid-cols-[repeat(3,68px)] max-[359px]:grid-cols-[repeat(3,56px)]">
         <ReplyAction post={post} hasCount />

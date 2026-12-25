@@ -35,7 +35,7 @@ export function PostHeader({ post }: { post: PlainPost }) {
   const { author, kind, publishedAt, dueAt, writtenAt } = post;
   return (
     <header className="flex items-baseline gap-1.5 text-15">
-      <PersonName person={author} />
+      <PersonName person={author} data-travels="name" />
       <span className="min-w-0 shrink-[3] truncate text-14 text-ink-3 max-tablet:hidden">
         @{author.handle}
       </span>
@@ -117,13 +117,15 @@ export function PostBody({ post, isWhole = false, hasMedia = true }: PostBodyPro
   const [only] = shown;
   if (only && post.partCount === 1)
     return (
-      <PartBody post={post} part={only} hasMedia={hasMedia}>
-        {quote}
-      </PartBody>
+      <div data-travels="body">
+        <PartBody post={post} part={only} hasMedia={hasMedia}>
+          {quote}
+        </PartBody>
+      </div>
     );
   const hasMore = !isWhole && shown.length < post.partCount;
   return (
-    <div className="flex flex-col gap-4">
+    <div data-travels="body" className="flex flex-col gap-4">
       {shown.map((part, index) => {
         const isLast = index === shown.length - 1;
         return (
@@ -236,7 +238,7 @@ function FeedPost({ row }: FeedPostProps) {
           <span className="min-w-0">{note}</span>
         </p>
       )}
-      <PersonAvatar person={author} size={40} className="self-start" />
+      <PersonAvatar person={author} size={40} className="self-start" data-travels="avatar" />
       <div className="min-w-0 grow">
         <PostHeader post={post} />
         {replyTo?.author && !parent && <People words="Reply to" people={[replyTo.author]} />}

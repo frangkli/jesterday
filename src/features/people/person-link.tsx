@@ -39,8 +39,15 @@ function WithCard({ person, children }: { person: Person; children: ReactElement
   );
 }
 
+interface PersonNameProps {
+  person: Person;
+  className?: string;
+  /** Goes along with its post from one page to another, see transitions.ts. */
+  "data-travels"?: "name";
+}
+
 /** A name that opens the profile, and shows the card when you rest on it. */
-export function PersonName({ person, className }: { person: Person; className?: string }) {
+export function PersonName({ person, className, ...props }: PersonNameProps) {
   return (
     <WithCard person={person}>
       <Link
@@ -51,6 +58,7 @@ export function PersonName({ person, className }: { person: Person; className?: 
           "truncate rounded-[3px] font-strong text-ink decoration-ink/30 underline-offset-2 hover:underline",
           className,
         )}
+        {...props}
       >
         {person.name}
       </Link>
@@ -63,9 +71,10 @@ interface PersonAvatarProps {
   size: 28 | 32 | 40;
   className?: string;
   style?: CSSProperties;
+  "data-travels"?: "avatar";
 }
 
-export function PersonAvatar({ person, size, className, style }: PersonAvatarProps) {
+export function PersonAvatar({ person, size, className, ...props }: PersonAvatarProps) {
   return (
     <WithCard person={person}>
       <Link
@@ -75,7 +84,7 @@ export function PersonAvatar({ person, size, className, style }: PersonAvatarPro
         tabIndex={-1}
         aria-hidden
         className={cn("press block shrink-0 rounded-full", className)}
-        style={style}
+        {...props}
       >
         <Avatar person={person} size={size} />
       </Link>

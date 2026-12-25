@@ -26,13 +26,19 @@ const isOnScreen = (card: HTMLElement) => {
 };
 
 /**
- * Gives one card the name that lets the browser move it between the two pages. A list can hold the
- * same post twice, as itself and as a repost, so it is the one that was pressed.
+ * Gives one card, and the parts of it that are on both pages, the names that let the browser move
+ * them from one to the other. A list can hold the same post twice, as itself and as a repost, so it
+ * is the one that was pressed.
  */
 function nameCard(postId: string | undefined) {
   const same = [...cards()].filter((card) => card.dataset.post === postId && isOnScreen(card));
   const chosen = same.find((card) => card.contains(document.activeElement)) ?? same[0];
-  for (const card of cards()) card.style.viewTransitionName = card === chosen ? "post" : "";
+  for (const card of cards()) {
+    const nameOf = (name: string) => (card === chosen ? name : "");
+    card.style.viewTransitionName = nameOf("post");
+    for (const part of card.querySelectorAll<HTMLElement>("[data-travels]"))
+      part.style.viewTransitionName = nameOf(`post-${part.dataset.travels}`);
+  }
 }
 
 let swiped = false;

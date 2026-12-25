@@ -578,6 +578,11 @@
     color: var(--faint);
   }
 }
+@keyframes comes-in {
+  from {
+    opacity: 0;
+  }
+}
 @keyframes skeleton {
   to {
     opacity: 0.45;
@@ -595,18 +600,29 @@
   pointer-events: none;
 }
 ::view-transition-group(*) {
-  /* Solid, so its words never lie on top of the ones it passes. */
-  background: var(--page);
   animation-duration: 260ms;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
-::view-transition-old(*),
-::view-transition-new(*) {
-  animation-duration: 120ms;
+/* Solid, so its words never lie on top of the ones it passes. */
+::view-transition-group(post),
+::view-transition-new(post-actions),
+::view-transition-group(line) {
+  background: var(--page);
 }
-/* Out of sight on the other page: nothing to travel to, so it doesn't fade either. */
-::view-transition-old(*):only-child,
-::view-transition-new(*):only-child {
+/* Only what arrives is shown, on its way from the old place. Two copies of one text never match. */
+::view-transition-old(*) {
+  display: none;
+}
+::view-transition-new(*) {
+  animation: none;
+}
+/* What is only on this page comes up once the rest has passed over it. For a reply so do its buttons. */
+::view-transition-new(post),
+::view-transition-new(post-actions):only-child {
+  animation: comes-in 120ms var(--ease-soft) 80ms backwards;
+}
+/* The post was out of sight on the other page, so nothing passes. */
+::view-transition-new(post):only-child {
   animation: none;
 }
 
