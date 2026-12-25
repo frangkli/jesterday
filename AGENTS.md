@@ -42,8 +42,12 @@ A social site like X with one twist: posts, quotes and reposts go out later, nev
 - When rows of a list change places, wrap the list in `Gliding`. Buttons that switch something on and off are a `StateButton`.
 - What someone puts away leaves a line with Undo in its place in lists that are `Selective`, through `foldPost`. Elsewhere a toast says it.
 - Videos and GIFs play through `src/features/feed/autoplay.ts`, which knows what is on screen, who asked for less movement and who saves data.
-- Everything that opens over a page calls `useLayer`, so the browser's Back button closes it. What is not in the first HTML goes into `src/shell/overlays.tsx`.
+- Everything that opens over a page calls `useLayer`, so the browser's Back button closes it. What is not in the first HTML goes into `src/shell/overlays.tsx`, or `member-overlays.tsx` when it takes an account to open it.
+- Write `component:` in the route file itself, or the page ends up in the script that everybody loads first. A test in `e2e/rest.spec.ts` watches how much that is.
+- What the browser keeps goes through `src/lib/storage.ts`, under a name that ends with the id of whose it is. It goes when they sign out.
+- To hear what the server says while a page is open, use `useLiveEvent` from `src/lib/live.ts`.
 - Dates people read go through `src/lib/dates.ts` with `useClock()`, or `Age` and `Day` from `src/ui/time.tsx`. Never `toLocaleString`: the server is in another time zone.
+- What reaches other people at once has a limit: `checkPace` in `src/server/pace.ts`.
 - Something that several server processes must know goes through `announce` in `src/server/bus.ts`, inside the transaction.
 - Colours, sizes and timings come from `src/styles.css` and `src/lib/motion.ts`.
 - Comments say why, in plain words. No comment if the code already says it.
