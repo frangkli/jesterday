@@ -14,6 +14,7 @@ import { useClock } from "#/state/clock.ts";
 import { Avatar } from "#/ui/avatar.tsx";
 import { Glide } from "#/ui/glide.tsx";
 import { PinIcon, SmallRepostIcon } from "#/ui/icons.tsx";
+import { Picture } from "#/ui/picture.tsx";
 import { Age, Day } from "#/ui/time.tsx";
 import { Tooltip } from "#/ui/tooltip.tsx";
 
@@ -284,7 +285,7 @@ export function LinkCard({ link }: { link: Card }) {
     >
       {image && (
         <span className="photo-edge relative w-30 shrink-0 self-stretch rounded-l-xl max-tablet:w-26">
-          <img
+          <Picture
             src={image}
             alt=""
             loading="lazy"
@@ -344,13 +345,15 @@ export function Quote({ quote }: { quote: PlainPost | Gone }) {
           {part?.text || <MediaWords part={part} />}
         </span>
         {photo && !quote.sensitive && (
-          <span className="photo-edge relative size-18 shrink-0 rounded-lg">
-            <img
+          <span
+            className="photo-edge relative size-18 shrink-0 rounded-lg"
+            style={{ backgroundColor: photo.color ?? undefined }}
+          >
+            <Picture
               src={photo.poster ?? photo.small}
               alt={photo.alt}
               loading="lazy"
               className="size-full rounded-lg object-cover dark:brightness-92"
-              style={{ backgroundColor: photo.color ?? undefined }}
             />
           </span>
         )}

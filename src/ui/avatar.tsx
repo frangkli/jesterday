@@ -2,6 +2,8 @@ import type { CSSProperties } from "react";
 
 import { cn } from "#/lib/cn.ts";
 
+import { Picture } from "./picture.tsx";
+
 export interface AvatarProps {
   person: { name: string; avatar: string | null };
   size: 20 | 24 | 28 | 32 | 40 | 56 | 80;
@@ -10,27 +12,31 @@ export interface AvatarProps {
 }
 
 export function Avatar({ person: { name, avatar }, size, className, style }: AvatarProps) {
+  const letter = (
+    <span
+      aria-hidden
+      className="flex size-full items-center justify-center rounded-full bg-share font-medium text-ink-2"
+      style={{ fontSize: size * 0.42 }}
+    >
+      {/* A name can start with an emoji, which is more than one character. */}
+      {Array.from(name)[0]?.toUpperCase()}
+    </span>
+  );
   return (
     <span
       className={cn("photo-edge relative block shrink-0 rounded-full select-none", className)}
       style={{ width: size, height: size, ...style }}
     >
       {avatar ? (
-        <img
+        <Picture
           src={avatar}
           alt=""
+          instead={letter}
           draggable={false}
           className="size-full rounded-full object-cover dark:brightness-92"
         />
       ) : (
-        <span
-          aria-hidden
-          className="flex size-full items-center justify-center rounded-full bg-share font-medium text-ink-2"
-          style={{ fontSize: size * 0.42 }}
-        >
-          {/* A name can start with an emoji, which is more than one character. */}
-          {Array.from(name)[0]?.toUpperCase()}
-        </span>
+        letter
       )}
     </span>
   );

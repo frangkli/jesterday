@@ -14,6 +14,7 @@ import { Rows } from "#/features/feed/rows.tsx";
 import { cn } from "#/lib/cn.ts";
 import type { FeedPage, Media, Post } from "#/shared/contract.ts";
 import { PlayIcon, StackIcon } from "#/ui/icons.tsx";
+import { Picture } from "#/ui/picture.tsx";
 
 const ACROSS = 3;
 
@@ -111,7 +112,7 @@ function TileButton({ post, media, corners }: Tile) {
   const contents = (
     <>
       {picture && !post.sensitive && (
-        <img
+        <Picture
           src={picture}
           alt=""
           loading="lazy"

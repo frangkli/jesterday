@@ -22,6 +22,7 @@ import { postQuery } from "#/lib/queries.ts";
 import type { Media, Post } from "#/shared/contract.ts";
 import { Avatar } from "#/ui/avatar.tsx";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "#/ui/icons.tsx";
+import { Picture } from "#/ui/picture.tsx";
 
 import type { Box, Showing } from "./lightbox.tsx";
 import { LikeAction } from "./post-actions.tsx";
@@ -334,15 +335,22 @@ function Slide(props: SlideProps) {
         exit="leave"
         transition={isStill ? { duration: 0.12 } : spring}
       >
-        <img
-          src={photo.url}
-          alt={photo.alt}
-          draggable={false}
-          data-undo={`[data-photo="${photo.id}"]`}
-          // The small copy is already here, and shows until the large one is.
-          className="size-full bg-cover bg-center object-cover"
-          style={{ backgroundImage: `url("${photo.small}")` }}
-        />
+        {/* The small copy is already here, and shows until the large one is, or when that fails. */}
+        <span
+          className="block size-full bg-cover bg-center"
+          style={{
+            backgroundColor: photo.color ?? undefined,
+            backgroundImage: `url("${photo.small}")`,
+          }}
+        >
+          <Picture
+            src={photo.url}
+            alt={photo.alt}
+            draggable={false}
+            data-undo={`[data-photo="${photo.id}"]`}
+            className="size-full object-cover"
+          />
+        </span>
       </m.div>
     </div>
   );
