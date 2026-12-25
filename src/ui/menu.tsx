@@ -67,7 +67,7 @@ export function SharedMenu<Payload>({
   const isPhone = useIsPhone();
   const [isOpen, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<ReturnType<typeof placeOf>>();
-  useLayer(isOpen && isPhone, () => handle.close());
+  useLayer(isOpen, () => handle.close());
   const popup = useFloating(cn(popupClass, className));
   return (
     <Base.Root

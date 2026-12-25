@@ -18,9 +18,9 @@ declare module "@tanstack/react-router" {
 }
 
 /**
- * Dialogs, sheets, photos and menus on a phone are layers: each has an entry in the browser's
- * history, so its Back button closes them first and never leaves the page behind them. What is open
- * is decided by the components. This only keeps the history in step.
+ * Dialogs, sheets, photos and menus are layers: each has an entry in the browser's history, so its
+ * Back button closes them first and never leaves the page behind them. What is open is decided by the
+ * components. This only keeps the history in step.
  */
 interface Layer {
   close: () => void;
