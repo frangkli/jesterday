@@ -25,6 +25,7 @@ import { Empty } from "#/ui/empty.tsx";
 
 import { Selective } from "./fold.tsx";
 import { FeedEntry } from "./post.tsx";
+import { rowFrame } from "./row.tsx";
 import { Rows } from "./rows.tsx";
 
 /** What a list that comes in pages is asked for. Any of them in queries.ts fits. */
@@ -169,13 +170,20 @@ function Marker({ onReach }: { onReach: () => void }) {
 
 const WIDTHS = ["84%", "62%", "91%", "48%", "73%"];
 
+/** A line of text that is still to come, in the room of a real one. */
+export const TextLine = ({ width }: { width: string }) => (
+  <span className="flex h-5.5 items-center">
+    <span className="skeleton h-2.5 rounded-full" style={{ width }} />
+  </span>
+);
+
 interface FeedSkeletonProps {
   count?: number;
   /** Not for replies, which are mostly words. */
   hasPhotos?: boolean;
 }
 
-/** Stands in for posts while they load, at the same size, so nothing jumps when they come. */
+/** Stands in for posts while they load, at the size of short ones, so nothing jumps when they come. */
 export function FeedSkeleton({ count = 5, hasPhotos = true }: FeedSkeletonProps) {
   return (
     <div role="status" aria-label="Loading posts">
@@ -183,17 +191,18 @@ export function FeedSkeleton({ count = 5, hasPhotos = true }: FeedSkeletonProps)
         <div
           // oxlint-disable-next-line react/no-array-index-key -- identical placeholders
           key={index}
-          className="flex gap-3 pt-4 pb-6 max-tablet:px-4"
+          className={rowFrame}
           style={{ opacity: 1 - index * 0.16 }}
         >
           <span className="skeleton size-10 rounded-full" />
-          <span className="flex grow flex-col gap-2.5 pt-1.5">
-            <span className="skeleton h-2.5 w-34 rounded-full" />
-            <span
-              className="skeleton h-2.5 rounded-full"
-              style={{ width: WIDTHS[index % WIDTHS.length] }}
-            />
-            {hasPhotos && index % 2 === 1 && <span className="skeleton mt-1 h-60 rounded-xl" />}
+          <span className="grow">
+            <TextLine width="136px" />
+            <TextLine width={WIDTHS[index % WIDTHS.length] ?? ""} />
+            {hasPhotos && index % WIDTHS.length === 1 && (
+              <span className="skeleton mt-2.5 mb-1.5 block h-60 rounded-xl" />
+            )}
+            {/* The buttons are the same under every post, so they only need their room. */}
+            <span className="mt-0.5 block h-8 max-tablet:h-9" />
           </span>
         </div>
       ))}

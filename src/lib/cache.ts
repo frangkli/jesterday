@@ -76,6 +76,16 @@ export function changePerson(
 
 const isPerson = (node: object): node is Person => "handle" in node && "avatar" in node;
 
+/** Someone who is named on some page, so their own can begin with that. */
+export function findPerson(client: QueryClient, handle: string): Person | undefined {
+  let found: Person | undefined;
+  changeCached(client, (node) => {
+    if (isPerson(node) && node.handle === handle) found = node;
+    return node;
+  });
+  return found;
+}
+
 /** Someone has a new name, handle or photo. It shows on everything they are named on. */
 export function changeName(client: QueryClient, { id, handle, name, avatar, hasBanner }: Person) {
   changeCached(client, (node) =>

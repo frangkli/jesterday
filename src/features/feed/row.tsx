@@ -12,6 +12,10 @@ export const postLink = ({ id, author }: Pick<PlainPost, "id" | "author">) =>
 /** How long a mouse rests on a post before its page is fetched in advance. */
 const REST_MS = 120;
 
+/** The room a row takes, and the line that ends it: it starts and stops where the text does. */
+export const rowFrame =
+  "relative -mx-3 flex gap-3 px-3 pt-4 pb-2 max-tablet:mx-0 max-tablet:px-4 max-tablet:pt-3.5 after:absolute after:right-3 after:bottom-0 after:left-16 after:h-px after:bg-line max-tablet:after:right-4 max-tablet:after:left-17";
+
 interface RowProps {
   children: ReactNode;
   /** The post that opens, and that keyboard shortcuts act on. */
@@ -67,9 +71,8 @@ export function Row({ children, post, label, className }: RowProps) {
       className={cn(
         // How far a strip of photos may go beyond the text: as wide as the header, or as the phone.
         "[--bleed-left:52px] max-tablet:[--bleed-left:68px] max-tablet:[--bleed-right:16px]",
-        "row relative -mx-3 flex scroll-mt-16 scroll-mb-24 gap-3 rounded-xl px-3 pt-4 pb-2 max-tablet:mx-0 max-tablet:rounded-none max-tablet:px-4 max-tablet:pt-3.5",
-        // The line starts where the text starts and stops where it stops.
-        "after:absolute after:right-3 after:bottom-0 after:left-16 after:h-px after:bg-line max-tablet:after:right-4 max-tablet:after:left-17",
+        "row scroll-mt-16 scroll-mb-24 rounded-xl max-tablet:rounded-none",
+        rowFrame,
         className,
       )}
     >
