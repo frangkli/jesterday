@@ -6,6 +6,7 @@ import type { LiveEvent } from "#/shared/contract.ts";
 
 import { api, orpc } from "./api.ts";
 import { changeName, changePost, markDeleted, markRepostDeleted } from "./cache.ts";
+import { askAgain } from "./changes.ts";
 import { readMe, refreshMe } from "./me.ts";
 import { refreshOwn } from "./posts.ts";
 import { postQuery, profileQuery } from "./queries.ts";
@@ -118,6 +119,7 @@ function takeIn(client: QueryClient, event: LiveEvent, askFresh: () => void) {
     case "mine":
       if (id)
         changePost(client, id, (post) => ({ ...post, mine: { ...post.mine, ...event.mine } }));
+      askAgain(client);
       break;
     case "profile":
       void takeInProfile(client);

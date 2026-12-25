@@ -11,12 +11,27 @@ import { readMe } from "./me.ts";
 /**
  * Changes on their way to the server are not written to the cache. They are laid over what is
  * cached, by `usePending` in posts.ts and people.ts. So a failure needs no undo, and a refetch in
- * the middle can't wipe them. Only the server's answer is written.
+ * the middle can't wipe them. Only the server's answer is written, and then `askAgain` sees to it
+ * that no older one follows.
  */
 type Send = <Variables, Answer>(
   variables: Variables,
   options: MutationOptions<Answer, Error, Variables>,
 ) => void;
+
+/**
+ * What was asked for before a change went through doesn't know of it, and would undo it on arrival.
+ * So everything that is being fetched right now is asked for again.
+ */
+export function askAgain(client: QueryClient) {
+  for (const { queryKey, state } of client.getQueryCache().findAll({ fetchStatus: "fetching" })) {
+    // The next page of a list leaves the ones before it as they are, see `pages` in queries.ts.
+    if (state.fetchMeta?.fetchMore) continue;
+    const again = () => client.refetchQueries({ queryKey, exact: true });
+    // While a page waits for its first answer, that one is let through.
+    void (state.data === undefined ? again().then(again) : again());
+  }
+}
 
 /**
  * Leads someone who is signed out to the sign-in page, and from there back here or to `next`. False
@@ -45,7 +60,10 @@ export function useSend(): (change: (send: Send, client: QueryClient) => void) =
       .getMutationCache()
       .build(client, options)
       .execute(variables)
-      .catch(() => {});
+      .then(
+        () => askAgain(client),
+        () => {},
+      );
   };
   return (change) => {
     if (!signInFirst()) change(send, client);
