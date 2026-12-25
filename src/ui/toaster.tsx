@@ -3,6 +3,7 @@ import { Toast } from "@base-ui/react/toast";
 import { cn } from "#/lib/cn.ts";
 
 import { CheckIcon } from "./icons.tsx";
+import { Rolling } from "./rolling-text.tsx";
 import { manager } from "./toast.ts";
 
 export function Toaster() {
@@ -30,19 +31,33 @@ function Toasts() {
       data-toast
       swipeDirection={["down", "left", "right"]}
       className={cn(
-        "pointer-events-auto absolute bottom-0 flex h-12 w-max max-w-[calc(100vw-24px)] items-center gap-2.5 rounded-[14px] bg-floating pl-4 shadow-floating outline-none select-none",
+        "pointer-events-auto absolute bottom-0 rounded-[14px] bg-floating shadow-floating outline-none select-none",
         "translate-x-(--toast-swipe-movement-x) translate-y-(--toast-swipe-movement-y)",
         "transition-[translate,opacity,scale] duration-360 ease-out data-swiping:duration-0",
         "data-starting-style:translate-y-4 data-starting-style:scale-95 data-starting-style:opacity-0",
         "data-ending-style:translate-y-2 data-ending-style:scale-97 data-ending-style:opacity-0 data-ending-style:duration-180",
-        shown.actionProps ? "pr-1.5" : "pr-4",
       )}
     >
-      {shown.type === "done" && <CheckIcon className="shrink-0 text-ink" />}
-      <Toast.Title className="truncate text-14 text-ink" />
-      {shown.actionProps && (
-        <Toast.Action className="press hit ml-1.5 h-9 shrink-0 rounded-lg px-3 text-14 font-medium text-ink hover:bg-fill" />
-      )}
+      <Toast.Title className="sr-only" />
+      <Rolling name={JSON.stringify(shown.title)} hold="center">
+        <span
+          className={cn(
+            "flex h-12 max-w-[calc(100vw-24px)] items-center gap-2.5 pl-4",
+            shown.actionProps ? "pr-1.5" : "pr-4",
+          )}
+        >
+          {shown.type === "done" && <CheckIcon className="shrink-0 text-ink" />}
+          <span aria-hidden className="truncate text-14 text-ink">
+            {shown.title}
+          </span>
+          {shown.actionProps && (
+            <Toast.Action
+              {...shown.actionProps}
+              className="press hit ml-1.5 h-9 shrink-0 rounded-lg px-3 text-14 font-medium text-ink hover:bg-fill"
+            />
+          )}
+        </span>
+      </Rolling>
     </Toast.Root>
   ));
 }

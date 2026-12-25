@@ -1,27 +1,36 @@
 import { animate, AnimatePresence, useMotionValue, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
-import { useLayoutEffect, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 
+import { cn } from "#/lib/cn.ts";
 import { settle } from "#/lib/motion.ts";
 
 /** How long the old words take to fade. */
 const LEAVE_S = 0.09;
 
+interface RollingProps {
+  /** Changes when the words do. */
+  name: string;
+  /** The side that never moves, so what stands there doesn't either. */
+  hold?: "right" | "center";
+  children: ReactNode;
+}
+
 /**
- * Words that roll over to the next ones when they change. Their box glides to its new width and
- * is held on the right, so what stands on that side never moves and no letter is ever cut off.
+ * Words that roll over to the next ones when they change. Their box glides to its new width, and no
+ * letter is ever cut off.
  */
-export function RollingText({ children: text }: { children: string }) {
+export function Rolling({ name, hold = "right", children }: RollingProps) {
   const shown = useRef<HTMLSpanElement>(null);
-  const last = useRef({ text, width: 0 });
+  const last = useRef({ name, width: 0 });
   const width = useMotionValue<number | "auto">("auto");
   const isStill = useReducedMotion();
 
   useLayoutEffect(() => {
-    const next = { text, width: shown.current?.offsetWidth ?? 0 };
+    const next = { name, width: shown.current?.offsetWidth ?? 0 };
     const before = last.current;
     last.current = next;
-    if (before.text === text || isStill) return;
+    if (before.name === name || isStill) return;
     if (width.get() === "auto") width.set(before.width);
     // When it gets narrower, it waits for the longer words to be gone, so they never lie on top of
     // what stands before them.
@@ -31,19 +40,22 @@ export function RollingText({ children: text }: { children: string }) {
     });
     void moving.then(() => width.set("auto"));
     return () => moving.stop();
-  }, [text, width, isStill]);
+  }, [name, width, isStill]);
 
   return (
     <m.span
       style={{ width }}
-      // Old and new share one cell, against its right edge.
-      className="grid grid-cols-[100%] justify-items-end overflow-y-clip *:col-start-1 *:row-start-1"
+      // Old and new share one cell.
+      className={cn(
+        "grid grid-cols-[100%] overflow-y-clip *:col-start-1 *:row-start-1",
+        hold === "right" ? "justify-items-end" : "justify-items-center",
+      )}
     >
       <AnimatePresence initial={false}>
         <m.span
-          key={text}
+          key={name}
           ref={shown}
-          className="whitespace-nowrap"
+          className="w-max"
           initial={{ y: "80%", opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={{
@@ -53,9 +65,15 @@ export function RollingText({ children: text }: { children: string }) {
           }}
           transition={{ y: settle, opacity: { duration: 0.14, delay: 0.04 } }}
         >
-          {text}
+          {children}
         </m.span>
       </AnimatePresence>
     </m.span>
   );
 }
+
+export const RollingText = ({ children: text }: { children: string }) => (
+  <Rolling name={text}>
+    <span className="whitespace-nowrap">{text}</span>
+  </Rolling>
+);
