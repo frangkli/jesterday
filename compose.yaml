@@ -9,7 +9,7 @@ services:
     environment:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: app
-    ports: ["127.0.0.1:54330:5432"]
+    ports: ["127.0.0.1:${POSTGRES_PORT:-54330}:5432"]
     volumes: ["data:/var/lib/postgresql"]
     healthcheck:
       # Over TCP: during first setup the server only listens on its socket.
