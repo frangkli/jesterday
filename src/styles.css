@@ -600,8 +600,14 @@
     animation: wait-line-mark 400ms var(--ease-pop) 720ms backwards;
   }
 
-  /* A row that scrolls sideways fades out at the ends where there is more of it. */
+  /*
+   * A row that scrolls sideways fades out at the ends where there is more of it. At both ends there
+   * is room for the ring around the first and the last one, and that alone is not more.
+   */
   .edge-fades {
+    padding-inline: --spacing(2);
+    /* Whoever is chosen or has the keyboard comes out of the fade. */
+    scroll-padding-inline: 24px;
     mask-image: linear-gradient(
       to right,
       transparent,
@@ -618,8 +624,8 @@
       animation-fill-mode: both;
       animation-timeline: scroll(self x);
       animation-range:
-        0 8px,
-        calc(100% - 8px) 100%;
+        --spacing(2) --spacing(4),
+        calc(100% - --spacing(4)) calc(100% - --spacing(2));
     }
   }
   @supports not (animation-timeline: scroll()) {

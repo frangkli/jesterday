@@ -17,8 +17,8 @@ const EXACT = { exact: true, includeSearch: true };
 export function Tabs<Value extends string>({ value, tabs, className }: TabsProps<Value>) {
   return (
     <Base.Root value={value} className={cn("min-w-0", className)}>
-      {/* What doesn't fit is a swipe away. At both ends there is room for the ring around a tab. */}
-      <Base.List className="edge-fades relative -mx-2 flex h-13 [scrollbar-width:none] gap-6 overflow-x-auto overflow-y-hidden px-2 max-narrow:gap-4">
+      {/* What doesn't fit is a swipe away. */}
+      <Base.List className="edge-fades relative -mx-2 flex h-13 [scrollbar-width:none] gap-6 overflow-x-auto overflow-y-hidden max-narrow:gap-4">
         {tabs.map((tab) => (
           <Base.Tab
             key={tab.value}
