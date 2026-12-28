@@ -39,6 +39,10 @@ export interface HiddenPosts {
   createdAt: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
+export interface LeftToDelete {
+  key: string;
+}
+
 export interface LeftToTell {
   postId: string;
   kind: string;
@@ -210,6 +214,7 @@ export interface DB {
   follows: Follows;
   hashtags: Hashtags;
   hiddenPosts: HiddenPosts;
+  leftToDelete: LeftToDelete;
   leftToTell: LeftToTell;
   likes: Likes;
   linkCards: LinkCards;

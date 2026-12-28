@@ -3,7 +3,7 @@ import { sql } from "kysely";
 import { announce } from "../bus.ts";
 import { type Database, transact } from "../db.ts";
 import { notFound } from "../errors.ts";
-import { removeFiles } from "../media/storage.ts";
+import { letGo, removeFiles } from "../media/storage.ts";
 import { addCounts } from "./counts.ts";
 import { isLost } from "./lost.ts";
 
@@ -35,10 +35,10 @@ export async function removePost(db: Database, viewer: string, id: string) {
       return [];
     }
 
-    const uploads = await wipe(tx, id);
+    const gone = await wipe(tx, id);
     if (post.publishedAt === null) {
       await announce(tx, { kind: "scheduled", to: viewer });
-      return uploads;
+      return gone;
     }
 
     // The ones that are still waiting stay until their day, so whoever planned them can see why they
@@ -68,15 +68,15 @@ export async function removePost(db: Database, viewer: string, id: string) {
         .filter((repost) => repost.publishedAt === null && repost.deletedAt === null)
         .map(({ authorId }) => ({ kind: "scheduled" as const, to: authorId })),
     );
-    return uploads;
+    return gone;
   });
-  await removeUploads(db, files);
+  await removeFiles(db, files);
 }
 
 /** Not the start of the transaction: it may have waited for the publisher, and feeds compare the two. */
 const now = sql<Date>`clock_timestamp()`;
 
-/** Empties a post and forgets everyone who had to do with it. Returns its uploads, now unused. */
+/** Empties a post and forgets everyone who had to do with it. Returns its files, which are to go. */
 async function wipe(tx: Database, id: string) {
   await tx
     .updateTable("posts")
@@ -106,32 +106,15 @@ async function wipe(tx: Database, id: string) {
     "notifications",
   ] as const)
     await tx.deleteFrom(table).where("postId", "=", id).execute();
-  return tx
-    .updateTable("media")
-    .set({ postId: null })
+  const uploads = await tx
+    .deleteFrom("media")
     .where("postId", "=", id)
-    .returning(["id", "key", "smallKey"])
+    .returning(["key", "smallKey"])
     .execute();
-}
-
-type Upload = Awaited<ReturnType<typeof wipe>>[number];
-
-/** If this fails, the uploads are left without a post, and the clean-up of unused ones tries again. */
-async function removeUploads(db: Database, uploads: Upload[]) {
-  if (uploads.length === 0) return;
-  try {
-    await removeFiles(uploads.flatMap(({ key, smallKey }) => (smallKey ? [key, smallKey] : [key])));
-    await db
-      .deleteFrom("media")
-      .where(
-        "id",
-        "in",
-        uploads.map(({ id }) => id),
-      )
-      .execute();
-  } catch (error) {
-    console.error("[media] files of a deleted post could not be removed:", error);
-  }
+  return letGo(
+    tx,
+    uploads.flatMap(({ key, smallKey }) => [key, smallKey]),
+  );
 }
 
 /** Takes back the viewer's repost of a post, waiting or live. Without one there is nothing to do. */

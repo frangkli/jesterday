@@ -10,5 +10,12 @@ CREATE TABLE left_to_tell (
   told_to text COLLATE "C" NOT NULL DEFAULT '',
   PRIMARY KEY (post_id, kind)
 );
+
+-- Files that nothing shows any more, by their key. They are written down in the transaction that
+-- lets go of them and deleted after it, which can fail.
+CREATE TABLE left_to_delete (
+  key text PRIMARY KEY
+);
+
 CREATE INDEX follows_to_tell ON follows (followed_id, follower_id) WHERE notified;
 DROP INDEX follows_notified;

@@ -3,9 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vit
 import { newId } from "#/shared/id.ts";
 
 import { createWorld, inDays, type World } from "../../../test/world.ts";
-import { removeFiles, storage } from "../media/storage.ts";
-
-vi.mock("../media/storage.ts", { spy: true });
+import { cleanUp } from "../media/clean-up.ts";
+import { storage } from "../media/storage.ts";
 
 let world: World;
 let ann: string;
@@ -17,7 +16,6 @@ beforeAll(async () => {
 });
 afterAll(() => world.end());
 beforeEach(async () => {
-  vi.mocked(removeFiles).mockClear();
   await world.db.deleteFrom("users").execute();
   [ann, bob, cat] = [
     await world.person("ann"),
@@ -69,7 +67,6 @@ describe("deleted while it waits", () => {
     expect(await rowOf(id)).toMatchObject({ parts: [], quoteId: null, publishedAt: null });
     expect(await traces(id)).toBe(0);
     expect(await world.db.selectFrom("media").select("id").execute()).toEqual([]);
-    expect(removeFiles).toHaveBeenCalledExactlyOnceWith([key]);
     expect(await storage().has(key)).toBe(false);
     expect(await world.heard()).toEqual([{ kind: "scheduled", to: ann }]);
     expect(await world.as(ann).scheduled.list()).toEqual([]);
@@ -116,7 +113,7 @@ describe("deleted after it went out", () => {
       hasMedia: false,
     });
     expect(await traces(id)).toBe(0);
-    expect(removeFiles).toHaveBeenCalledExactlyOnceWith([key]);
+    expect(await storage().has(key)).toBe(false);
     // The repost that was out is gone, and the one that waits won't go out.
     expect(
       await world.db.selectFrom("posts").select("authorId").where("kind", "=", "repost").execute(),
@@ -165,15 +162,18 @@ test("only its author can delete a post", async () => {
   expect(await rowOf(id)).toMatchObject({ deletedAt: null });
 });
 
-test("a file that can’t be removed keeps its row, for the clean-up", async () => {
+test("a file that can’t be removed goes with the next clean-up", async () => {
   const error = vi.spyOn(console, "error").mockReturnValue();
-  vi.mocked(removeFiles).mockRejectedValueOnce(new Error("The bucket is away"));
-  const { id } = await schedulePhoto();
+  vi.spyOn(storage(), "remove").mockRejectedValueOnce(new Error("The bucket is away"));
+  const { id, key } = await schedulePhoto();
   await world.as(ann).posts.remove({ id });
   expect(await rowOf(id)).toMatchObject({ parts: [] });
-  expect(await world.db.selectFrom("media").select("postId").execute()).toEqual([{ postId: null }]);
+  expect(await storage().has(key)).toBe(true);
   expect(error).toHaveBeenCalledOnce();
   error.mockRestore();
+  await cleanUp(world.db);
+  expect(await storage().has(key)).toBe(false);
+  expect(await world.db.selectFrom("leftToDelete").selectAll().execute()).toEqual([]);
 });
 
 describe("a repost", () => {

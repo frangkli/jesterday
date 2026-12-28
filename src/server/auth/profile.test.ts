@@ -1,6 +1,9 @@
-import { afterAll, beforeAll, expect, test } from "vite-plus/test";
+import { afterAll, beforeAll, expect, test, vi } from "vite-plus/test";
 
-import { createWorld, type World } from "../../../test/world.ts";
+import { newId } from "#/shared/id.ts";
+
+import { createWorld, inDays, type World } from "../../../test/world.ts";
+import { cleanUp } from "../media/clean-up.ts";
 import { storage } from "../media/storage.ts";
 
 let world: World;
@@ -112,4 +115,25 @@ test("leaving takes your posts and leaves right numbers behind", async () => {
   expect(await annApi.people.get({ handle: "hanna" })).toMatchObject({ followers: 0 });
   await expect(annApi.people.get({ handle: "ivo" })).rejects.toMatchObject({ status: 404 });
   expect(await api.me.get()).toMatchObject({ person: null });
+});
+
+test("leaving works while photos can’t be deleted, and they go later, also those that waited", async () => {
+  const leaver = await world.person("jana");
+  const api = world.as(leaver);
+  const [face, photo] = [await world.upload(leaver), await world.upload(leaver)];
+  await api.me.update({ avatarId: face.id });
+  const parts = [{ text: "", media: [{ id: photo.id }] }];
+  await api.posts.schedule({ id: newId(), parts, dueAt: inDays(30) });
+
+  const error = vi.spyOn(console, "error").mockReturnValue();
+  const remove = vi.spyOn(storage(), "remove").mockRejectedValue(new Error("The bucket is away"));
+  await api.me.remove({ handle: "jana" });
+  await cleanUp(world.db);
+  expect(error).toHaveBeenCalledTimes(2);
+  error.mockRestore();
+  remove.mockRestore();
+  const kept = () => Promise.all([face, photo].map(({ key }) => storage().has(key)));
+  expect(await kept()).toEqual([true, true]);
+  await cleanUp(world.db);
+  expect(await kept()).toEqual([false, false]);
 });

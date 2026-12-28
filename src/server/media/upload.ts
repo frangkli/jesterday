@@ -9,7 +9,7 @@ import { invalid } from "../errors.ts";
 import { checkPace } from "../pace.ts";
 import { toMedia } from "../posts/read.ts";
 import { type FileType, isFileType, newKey } from "./file.ts";
-import { removeFiles, storage } from "./storage.ts";
+import { letGo, storage } from "./storage.ts";
 
 /** Enough for two of the longest posts, full of photos. */
 const UPLOADS_PER_HOUR = 2 * LIMITS.partsPerPost * LIMITS.mediaPerPart;
@@ -81,7 +81,7 @@ export async function startUpload(db: Database, viewer: string, upload: NewUploa
 
 const BATCH = 100;
 
-/** Deletes uploads from more than a day ago that no post and no draft uses. */
+/** Lets go of uploads from more than a day ago that no post and no draft uses. */
 export async function removeUnusedUploads(db: Database) {
   let found: number;
   do {
@@ -103,8 +103,10 @@ export async function removeUnusedUploads(db: Database) {
         .skipLocked()
         .execute();
       if (unused.length === 0) return 0;
-      // Files first: when that fails, the rows are still there for the next try.
-      await removeFiles(unused.flatMap(({ key, smallKey }) => (smallKey ? [key, smallKey] : key)));
+      await letGo(
+        tx,
+        unused.flatMap(({ key, smallKey }) => [key, smallKey]),
+      );
       await tx
         .deleteFrom("media")
         .where(

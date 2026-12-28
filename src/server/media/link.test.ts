@@ -6,7 +6,8 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "vite-plus/test";
 
 import { createWorld, type World } from "../../../test/world.ts";
 import { cardKey } from "../posts/parts.ts";
-import { previewLink, removeUnusedCards } from "./link.ts";
+import { cleanUp } from "./clean-up.ts";
+import { previewLink } from "./link.ts";
 import { parsePage } from "./page.ts";
 import { type Internet, isPublic, publicUrl } from "./public.ts";
 import { storage } from "./storage.ts";
@@ -139,14 +140,14 @@ test("a preview goes with its picture after a week, unless a post shows it", asy
   const id = await world.post(ann, { waiting: true });
   await sql`UPDATE posts SET parts = jsonb_set(parts, '{0,link}', to_jsonb(${used}::text))
     WHERE id = ${id}`.execute(world.db);
-  await removeUnusedCards(world.db);
+  await cleanUp(world.db);
   expect(await isThere()).toEqual([true, true]);
 
   await sql`UPDATE link_cards SET fetched_at = now() - interval '8 days'`.execute(world.db);
-  await removeUnusedCards(world.db);
+  await cleanUp(world.db);
   expect(await isThere()).toEqual([true, false]);
   await world.as(ann).posts.remove({ id });
-  await removeUnusedCards(world.db);
+  await cleanUp(world.db);
   expect(await isThere()).toEqual([false, false]);
 });
 

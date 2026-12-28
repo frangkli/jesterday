@@ -1,7 +1,7 @@
 import { sql } from "kysely";
 
 import { type Database, transact } from "../db.ts";
-import { removeFiles } from "../media/storage.ts";
+import { letGo, removeFiles } from "../media/storage.ts";
 import { recount } from "./recount.ts";
 
 /**
@@ -25,10 +25,14 @@ export async function removePeople(
     );
     await tx.deleteFrom("users").where("id", "in", ids).execute();
     await recount(tx, others);
+    const gone = await letGo(
+      tx,
+      rows.map(({ key }) => key),
+    );
     await beforeCommit?.();
-    return rows.flatMap(({ key }) => key ?? []);
+    return gone;
   });
-  await removeFiles(files);
+  await removeFiles(db, files);
 }
 
 /** Posts and people of others whose numbers these people are part of. */

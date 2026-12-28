@@ -1,3 +1,6 @@
+import { sql } from "kysely";
+
+import type { Database } from "../db.ts";
 import { env } from "../env.ts";
 import { bucket } from "./bucket.ts";
 import { type FileType, typeOf } from "./file.ts";
@@ -21,10 +24,29 @@ export function storage(): Storage {
   return (shared ??= env().BUCKET_NAME ? bucket() : folder());
 }
 
-/** Deletes files by key. Call it after the transaction commits, because it can't be undone. */
-export async function removeFiles(keys: readonly string[]) {
+/**
+ * Writes down files that nothing shows any more, in the transaction that lets go of them. They can't
+ * come back, so only delete them after it commits: `removeFiles` takes what this returns.
+ */
+export async function letGo(tx: Database, keys: readonly (string | null)[]) {
   // GIFs from elsewhere have whole addresses as their key, and were never ours.
-  const ours = keys.filter(typeOf);
-  for (let start = 0; start < ours.length; start += 20)
-    await Promise.all(ours.slice(start, start + 20).map((key) => storage().remove(key)));
+  const ours = keys.flatMap((key) => (key && typeOf(key) ? key : []));
+  if (ours.length > 0)
+    await sql`INSERT INTO left_to_delete SELECT unnest(${ours}::text[]) ON CONFLICT DO NOTHING`.execute(
+      tx,
+    );
+  return ours;
+}
+
+/** Deletes files that were let go. When that fails they stay written down, for the next clean-up. */
+export async function removeFiles(db: Database, keys: readonly string[]) {
+  try {
+    for (let start = 0; start < keys.length; start += 20) {
+      const some = keys.slice(start, start + 20);
+      await Promise.all(some.map((key) => storage().remove(key)));
+      await db.deleteFrom("leftToDelete").where("key", "in", some).execute();
+    }
+  } catch (error) {
+    console.error("[media] files could not be deleted yet:", error);
+  }
 }

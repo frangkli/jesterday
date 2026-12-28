@@ -12,7 +12,7 @@ import { env } from "../env.ts";
 import { invalid } from "../errors.ts";
 import { isNewcomer } from "../local/session.ts";
 import { copyPicture } from "../media/picture.ts";
-import { removeFiles, storage } from "../media/storage.ts";
+import { letGo, removeFiles, storage } from "../media/storage.ts";
 import { countUnread } from "../people/notifications.ts";
 import { loadProfile, loadWaiting } from "../people/profile.ts";
 import { loadCards, type Viewer } from "../people/read.ts";
@@ -124,7 +124,7 @@ export async function setUpProfile(db: Database, input: NewProfile, headers: Hea
       await addLogin(tx, account, id);
     });
   } catch (error) {
-    if (avatar) await removeFiles([avatar]);
+    await removeFiles(db, await letGo(db, [avatar]));
     // Two tabs at once: the other one was first.
     const other = await findUser(db, account);
     if (other) return cardOf(db, other);
@@ -152,9 +152,9 @@ export async function updateProfile(
   { name, handle, bio, location, website, avatarId, bannerId }: Changes,
 ): Promise<Profile> {
   if (handle !== undefined) checkHandle(handle);
-  const unused: (string | null)[] = [];
+  let unused: string[];
   try {
-    await transact(db, async (tx) => {
+    unused = await transact(db, async (tx) => {
       const before = await tx
         .selectFrom("users")
         .select(["avatar", "photo", "banner"])
@@ -175,17 +175,19 @@ export async function updateProfile(
         }),
         ...(banner && { banner: banner.key }),
       };
-      if (Object.keys(changes).length === 0) return;
+      if (Object.keys(changes).length === 0) return [];
       await tx.updateTable("users").set(changes).where("id", "=", viewer).execute();
       await announce(tx, { kind: "profile", to: viewer });
-      if (avatar) unused.push(before.avatar, before.photo);
-      // A banner is only shown large.
-      if (banner) unused.push(before.banner, banner.smallKey);
+      return letGo(tx, [
+        ...(avatar ? [before.avatar, before.photo] : []),
+        // A banner is only shown large.
+        ...(banner ? [before.banner, banner.smallKey] : []),
+      ]);
     });
   } catch (error) {
     throw handleTaken(error);
   }
-  await removeFiles(unused.filter((key) => key !== null));
+  await removeFiles(db, unused);
   return loadProfile(db, viewer, viewer);
 }
 

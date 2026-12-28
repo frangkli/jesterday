@@ -9,7 +9,7 @@ import { cardKey, toJson } from "../posts/parts.ts";
 import { readPage } from "./page.ts";
 import { copyPicture } from "./picture.ts";
 import { type Internet, publicUrl } from "./public.ts";
-import { removeFiles } from "./storage.ts";
+import { letGo, removeFiles } from "./storage.ts";
 import { mediaUrl } from "./url.ts";
 
 const HOUR = 3_600_000;
@@ -106,9 +106,10 @@ async function lookUp(db: Database, key: string, address: string, via?: Internet
       .values({ url: key, ...row })
       .onConflict((conflict) => conflict.column("url").doUpdateSet(row))
       .execute();
-    return { kept, picture: card ? before?.card?.image : null };
+    const picture = card ? before?.card?.image : null;
+    return { kept, files: await letGo(tx, picture ? [keyOf(picture)] : []) };
   });
-  if (old.picture) await removeFiles([keyOf(old.picture)]);
+  await removeFiles(db, old.files);
   return old.kept;
 }
 
@@ -117,8 +118,8 @@ const keyOf = (picture: string) => picture.replace(mediaUrl(""), "");
 const BATCH = 100;
 
 /**
- * Deletes cards that no post shows, after a week. Every address that someone wrote and took out
- * again left one. A draft gets its card back when it is opened.
+ * Deletes cards that no post shows, after a week, and lets go of their pictures. Every address that
+ * someone wrote and took out again left one. A draft gets its card back when it is opened.
  */
 export async function removeUnusedCards(db: Database) {
   let found: number;
@@ -140,8 +141,10 @@ export async function removeUnusedCards(db: Database) {
         LIMIT ${BATCH} FOR UPDATE OF link_cards SKIP LOCKED
       `.execute(tx);
       if (rows.length === 0) return 0;
-      // Files first: when that fails, the rows are still there for the next try.
-      await removeFiles(rows.flatMap(({ picture }) => (picture ? keyOf(picture) : [])));
+      await letGo(
+        tx,
+        rows.map(({ picture }) => picture && keyOf(picture)),
+      );
       await tx
         .deleteFrom("linkCards")
         .where(

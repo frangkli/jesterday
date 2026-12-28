@@ -7,10 +7,10 @@ import type { Media } from "#/shared/contract.ts";
 import { newId } from "#/shared/id.ts";
 
 import { createWorld, type World } from "../../../test/world.ts";
+import { cleanUp } from "./clean-up.ts";
 import { realType, typeOf } from "./file.ts";
 import { allowedBytes, receive } from "./folder.ts";
 import { storage } from "./storage.ts";
-import { removeUnusedUploads } from "./upload.ts";
 
 const photo = new Uint8Array(await readFile("sample/photos/birds.webp"));
 let world: World;
@@ -134,7 +134,7 @@ test("uploads nobody used for a day are cleaned up, but not those in a draft", a
     .insertInto("drafts")
     .values({ id: newId(), userId: ann, body: JSON.stringify(body) })
     .execute();
-  await removeUnusedUploads(world.db);
+  await cleanUp(world.db);
   const kept = [left, drafted, fresh].map(({ media }) => storage().has(keyOf(media.url)));
   expect(await Promise.all(kept)).toEqual([false, true, true]);
 });
