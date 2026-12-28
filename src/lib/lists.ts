@@ -143,7 +143,7 @@ export function useListChanges() {
       change(
         { kind: "follow", id, on, followers: followers + (on ? 1 : -1) },
         () => api.lists.follow({ id, on }),
-        `You ${on ? "aren’t" : "still"} following “${name}”.`,
+        `You ${on ? "aren’t" : "are still"} following “${name}”.`,
       ),
     setMember: (
       { id, name, members }: List,

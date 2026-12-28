@@ -75,7 +75,7 @@ export function useFollow() {
             client.removeQueries({ queryKey: feedQuery("following").queryKey, type: "inactive" });
             onDone?.();
           },
-          meta: { failed: `You ${on ? "aren’t" : "still"} following ${person.name}.` },
+          meta: { failed: `You ${on ? "aren’t" : "are still"} following ${person.name}.` },
         },
       );
     });
