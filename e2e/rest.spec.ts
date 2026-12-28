@@ -169,10 +169,19 @@ for (const hasPages of [true, false])
     const asked: string[] = [];
     page.on("response", (answer) => asked.push(answer.url()));
     await open(page, "/");
-    // The last one that is fetched ahead of time.
+    // The last ones that are fetched ahead of time.
     if (hasPages)
-      await expect.poll(() => asked.some((url) => /photo\._number/.test(url))).toBe(true);
+      for (const last of [/photo\._number/, /lightbox-viewer/])
+        await expect.poll(() => asked.some((url) => last.test(url))).toBe(true);
     await context.setOffline(true);
+    await page.getByRole("button", { name: "Open photo" }).first().click();
+    if (hasPages) {
+      await expect(page).toHaveURL(/\/photo\/1$/);
+      await expect(page.getByRole("dialog").getByRole("button", { name: "Close" })).toBeVisible();
+      await page.goBack();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    } else await expect(page.getByText("The photo didn’t open.")).toBeVisible();
+    await expect(page).toHaveURL("/");
     const nav = page.getByRole("navigation", { name: "Main" });
     const words = page.getByRole("heading", { name: "You’re offline" });
     for (const name of ["Saved", "Profile", "Notifications"]) {

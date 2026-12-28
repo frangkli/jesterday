@@ -1,6 +1,8 @@
-import { createContext, type ReactNode, use, useState } from "react";
+import { createContext, type ReactNode, use, useEffect, useEffectEvent, useState } from "react";
 
+import { LATER_MS } from "#/lib/fetch-pages.ts";
 import { useLayer } from "#/lib/layers.ts";
+import { toast } from "#/lib/toast.ts";
 import type { Media, Post } from "#/shared/contract.ts";
 
 export interface Box {
@@ -66,8 +68,8 @@ export function thumbnailOf(id: string | null) {
   return all.find(isInSight) ?? all[0];
 }
 
-/** Dragging and flying photos take a lot of code, so it only comes when there is a photo to open. */
-const loadViewer = async () => await import("./lightbox-viewer.tsx");
+/** Dragging and flying photos take a lot of code, so it comes later. Undefined when it can't come. */
+const loadViewer = () => import("./lightbox-viewer.tsx").catch(() => undefined);
 
 export function LightboxProvider({ children }: { children: ReactNode }) {
   const [viewer, setViewer] = useState<Awaited<ReturnType<typeof loadViewer>>>();
@@ -76,21 +78,27 @@ export function LightboxProvider({ children }: { children: ReactNode }) {
   const [returnTo, setReturnTo] = useState<Box | null>(null);
 
   const prepare = async () => {
-    if (!viewer) setViewer(await loadViewer());
+    const loaded = await loadViewer();
+    setViewer(loaded);
+    return loaded;
   };
+  // In the quiet after the page, so the first photo opens at once, also without a connection.
+  const prepareLater = useEffectEvent(prepare);
+  useEffect(() => {
+    const timer = setTimeout(() => void prepareLater(), LATER_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
-  const open = ({ thumbnail, photo, ...opening }: Opening) => {
-    const show = () => {
-      const photos = photosOf(opening.post);
-      const index = Math.max(
-        0,
-        photos.findIndex(({ id }) => id === photo),
-      );
-      setShowing({ ...opening, photos, index, from: thumbnail ? boxOf(thumbnail) : null });
-      setAway(photo);
-    };
-    if (viewer) show();
-    else void prepare().then(show);
+  const open = async ({ thumbnail, photo, ...opening }: Opening) => {
+    if (!viewer && !(await prepare()))
+      return toast("The photo didn’t open. Check your connection.", undefined, "note");
+    const photos = photosOf(opening.post);
+    const index = Math.max(
+      0,
+      photos.findIndex(({ id }) => id === photo),
+    );
+    setShowing({ ...opening, photos, index, from: thumbnail ? boxOf(thumbnail) : null });
+    setAway(photo);
   };
 
   const close = () => {
@@ -117,7 +125,9 @@ export function LightboxProvider({ children }: { children: ReactNode }) {
   useLayer(showing !== null && !showing.route, close, address ?? undefined);
 
   return (
-    <LightboxContext value={{ open, close, prepare: () => void prepare(), away }}>
+    <LightboxContext
+      value={{ open: (opening) => void open(opening), close, prepare: () => void prepare(), away }}
+    >
       {children}
       {viewer && (
         <viewer.Viewer
