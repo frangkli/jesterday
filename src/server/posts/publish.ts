@@ -6,7 +6,7 @@ import { parseEntities } from "#/shared/text.ts";
 import { announce } from "../bus.ts";
 import { type Database, transact } from "../db.ts";
 import { refreshLink } from "../media/link.ts";
-import { type Notice, notify } from "../notify.ts";
+import { MOST_TOLD, type Notice, notify } from "../notify.ts";
 import { addCounts } from "./counts.ts";
 import { isLost } from "./lost.ts";
 import type { StoredPart } from "./parts.ts";
@@ -169,14 +169,15 @@ async function noticesFor(tx: Database, out: Due[], targets: Targets) {
   if (out.length === 0) return [];
   const people = await tx
     .selectFrom("postPeople")
+    .innerJoin("posts", "posts.id", "postId")
+    .innerJoin("users", "users.id", "userId")
     .select(["postId", "userId", "how"])
     .where(
       "postId",
       "in",
       out.map((post) => post.id),
     )
-    // Mentions before tags: `notify` keeps the first reason.
-    .orderBy("how")
+    .orderBy(sql`strpos(lower(parts::text), '@' || lower(handle))`)
     .execute();
   const byPost = Map.groupBy(people, (person) => person.postId);
 
@@ -192,12 +193,14 @@ async function noticesFor(tx: Database, out: Due[], targets: Targets) {
         { to: authorId, kind: "published", actorId: authorId, postId: repostOfId },
       ];
     const quoted = targets.get(quoteId ?? "");
+    const { mention = [], tag = [] } = Object.groupBy(byPost.get(id) ?? [], ({ how }) => how);
     return [
       { to: authorId, kind: "published", actorId: null, postId: id },
       ...(quoted && !quoted.deletedAt
         ? [{ to: quoted.authorId, kind: "quote" as const, actorId: authorId, postId: id }]
         : []),
-      ...(byPost.get(id) ?? []).map(({ userId, how }): Notice => ({
+      // Mentions before tags: `notify` keeps the first reason.
+      ...[...mention.slice(0, MOST_TOLD), ...tag].map(({ userId, how }): Notice => ({
         to: userId,
         kind: how === "tag" ? "tag" : "mention",
         actorId: authorId,

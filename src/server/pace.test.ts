@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "vite-plus/test";
 
 import { newId } from "#/shared/id.ts";
 
-import { createWorld, type World } from "../../test/world.ts";
+import { createWorld, inDays, type World } from "../../test/world.ts";
 
 let world: World;
 beforeAll(async () => {
@@ -37,6 +37,29 @@ test("nobody can flood others with replies", async () => {
     .where("authorId", "=", bob)
     .execute();
   await reply(bob);
+});
+
+test("a long thread that names very many tells the first ten, and all who are tagged", async () => {
+  const [author, tagged] = [await world.person("author"), await world.person("tagged")];
+  await world.db.deleteFrom("notifications").execute();
+  await world.as(author).posts.schedule({
+    id: newId(),
+    parts: [
+      "@person3 @person11",
+      "@person7",
+      ...Array.from({ length: 12 }, (_, n) => `@person${n}`),
+    ].map((text) => ({ text })),
+    dueAt: inDays(30),
+    tagged: [tagged],
+  });
+  await world.publish();
+  expect(await world.told()).toEqual(
+    [
+      ...[3, 11, 7, 0, 1, 2, 4, 5, 6, 8].map((n) => `person${n}: mention by author`),
+      "author: published",
+      "tagged: tag by author",
+    ].toSorted(),
+  );
 });
 
 test("no limit gives way to many requests at the same moment", async () => {

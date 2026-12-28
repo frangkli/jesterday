@@ -12,7 +12,7 @@ import { forbidden, invalid } from "../errors.ts";
 import { searchable } from "../feeds/search.ts";
 import { typeOf } from "../media/file.ts";
 import { storage } from "../media/storage.ts";
-import { type Notice, notify } from "../notify.ts";
+import { MOST_TOLD, type Notice, notify } from "../notify.ts";
 import { checkPace, DAY, lockPerson } from "../pace.ts";
 import { notBlocked } from "../people/read.ts";
 import type { DB } from "../schema.gen.ts";
@@ -119,9 +119,6 @@ export async function scheduleRepost(
   });
   return loadScheduledItem(db, viewer, saved);
 }
-
-/** Nobody talks to more people than this in one reply, but someone could name them. */
-const MOST_TOLD = 10;
 
 /** Replies are out at once. They never get a row of their own in a home feed. */
 export async function replyTo(

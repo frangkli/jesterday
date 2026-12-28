@@ -21,6 +21,9 @@ export interface Notice {
   postId: string | null;
 }
 
+/** Nobody means more people than this in one post or reply, but someone could name them. */
+export const MOST_TOLD = 10;
+
 /**
  * Writes notifications and tells their owners' open pages, inside your transaction. Leaves out
  * what someone did to their own post, people who blocked or muted the actor or were blocked by
