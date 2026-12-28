@@ -4,9 +4,9 @@ import { startClerk, tokenFor } from "../test/clerk.ts";
 import { startApp } from "./app.ts";
 import { RIGHT_CODE, standInForClerk } from "./clerk.ts";
 import { complaintsOf, postsOf } from "./people.ts";
+import { place } from "./place.ts";
 
-const PORT = Number(process.env.E2E_PORT ?? 3199) + 1;
-const ORIGIN = `http://localhost:${PORT}`;
+const ORIGIN = `http://localhost:${place.otherPort}`;
 
 type Clerk = Awaited<ReturnType<typeof standInForClerk>>;
 /** Our server with real accounts, and Clerk's own code in the browser. Only Clerk's server is ours. */
@@ -15,9 +15,13 @@ const test = base.extend<{ clerk: Clerk }, { server: void }>({
     // oxlint-disable-next-line no-empty-pattern -- Playwright wants to see it.
     async ({}, use) => {
       const clerk = await startClerk();
-      const app = await startApp(PORT, { ...clerk.env, LOCAL_TOOLS: "false", APP_URL: ORIGIN });
+      const app = await startApp(place.otherPort, {
+        ...clerk.env,
+        LOCAL_TOOLS: "false",
+        APP_URL: ORIGIN,
+      });
       await use();
-      app.kill();
+      await app.stop();
       clerk.close();
     },
     { scope: "worker", auto: true },

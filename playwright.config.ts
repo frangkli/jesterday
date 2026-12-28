@@ -1,28 +1,20 @@
-import { existsSync } from "node:fs";
-
 import { defineConfig, devices } from "@playwright/test";
 
-// The first file to name something wins.
-for (const file of [".env.development.local", ".env.development"])
-  if (existsSync(file)) process.loadEnvFile(file);
+import { place } from "./e2e/place.ts";
+
 // Its browser lives in node_modules, like every other tool of this project.
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
+// Every worker reads this file too. Its tests look into its database, and some start another server.
+Object.assign(process.env, place.env);
 
-const port = process.env.E2E_PORT ?? "3199";
-const baseURL = `http://localhost:${port}`;
-
-/** Runs against a production build and the sample data: `vp run db`, then `vp run test:e2e`. */
+/** Runs against the production build: `vp run test:e2e`, or `vp build` once before. */
 export default defineConfig({
   testDir: "e2e",
-  workers: 1, // Every test uses the same database, so posts from one would show up in another.
-  webServer: {
-    command: "node .output/server/index.mjs",
-    url: `${baseURL}/health`,
-    env: { PORT: port, PUBLISH_EVERY_MS: "100" },
-  },
+  globalSetup: "./e2e/setup.ts",
+  workers: 4,
   use: {
     ...devices["Desktop Chrome"],
-    baseURL,
+    baseURL: place.url,
     timezoneId: "America/Los_Angeles",
     trace: "retain-on-failure",
   },

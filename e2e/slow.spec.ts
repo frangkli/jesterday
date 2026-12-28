@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 
 import { startApp } from "./app.ts";
 import { complaintsOf, open, postsOf, signIn } from "./people.ts";
+import { place } from "./place.ts";
 
 /** Slow enough that the first HTML goes out before everything in it is there. */
 const LATE_MS = 100;
@@ -29,11 +30,7 @@ async function startSlowDatabase(database: URL) {
   return { url: url.href, close: () => proxy.close() };
 }
 
-test("a page is the same in the browser when the database is slow", async ({
-  context,
-  page,
-  baseURL,
-}) => {
+test("a page is the same in the browser when the database is slow", async ({ context, page }) => {
   await signIn(context, "remy");
   await page.goto("/kofimensah");
   const post = await postsOf(page).first().getAttribute("data-post");
@@ -44,16 +41,15 @@ test("a page is the same in the browser when the database is slow", async ({
     .first()
     .getAttribute("href");
 
-  const database = await startSlowDatabase(new URL(process.env.DATABASE_URL!));
-  const port = Number(new URL(baseURL!).port) + 2;
-  const app = await startApp(port, { DATABASE_URL: database.url });
+  const database = await startSlowDatabase(new URL(place.env.DATABASE_URL));
+  const app = await startApp(place.otherPort, { DATABASE_URL: database.url });
   try {
     const complaints = complaintsOf(page);
     for (const address of ["/", `/kofimensah/post/${post}`, `${list}/members`, "/scheduled"])
-      await open(page, `http://localhost:${port}${address}`);
+      await open(page, `http://localhost:${place.otherPort}${address}`);
     expect(complaints).toEqual([]);
   } finally {
-    app.kill();
+    await app.stop();
     database.close();
   }
 });
