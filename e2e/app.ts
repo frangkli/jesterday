@@ -20,6 +20,7 @@ export async function startApp(port: number, env: Record<string, string>) {
     env: { ...process.env, CI: "", PORT: String(port), PUBLISH_EVERY_MS: "100", ...env },
     stdio: ["ignore", "ignore", "inherit"],
   });
+  const exit = once(child, "exit");
   // Also when a test run is stopped or fails to start.
   process.once("exit", () => child.kill("SIGKILL"));
   await expect.poll(() => answer(port), { intervals: [50], timeout: 15_000 }).toBe(200);
@@ -27,7 +28,7 @@ export async function startApp(port: number, env: Record<string, string>) {
     /** The next one can have the port. */
     async stop() {
       child.kill("SIGKILL");
-      await once(child, "exit");
+      await exit;
     },
   };
 }
