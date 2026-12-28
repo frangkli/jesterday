@@ -27,10 +27,10 @@ export function PersonRow({ person, action, areFollowers = false }: PersonRowPro
         if (!getSelection()?.toString())
           void router.navigate({ to: "/$handle", params: { handle } });
       }}
-      className="flex items-center gap-3 py-2.5 max-tablet:px-4"
+      className="flex items-center gap-3 py-2.5 max-tablet:px-4 max-narrow:flex-wrap max-narrow:justify-end"
     >
       <PersonAvatar person={person} size={40} />
-      <span className="min-w-0 grow">
+      <span className="min-w-0 grow basis-32">
         {/* On a phone the name has a line of its own. Elsewhere both give way, so that neither is only a stub. */}
         <span className="flex items-baseline gap-1.5 max-tablet:flex-col max-tablet:gap-0">
           <PersonName person={person} className="max-w-full" />

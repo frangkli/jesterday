@@ -53,7 +53,7 @@ export function PostHeader({ post }: { post: PlainPost }) {
             </>
           }
         >
-          <span className="ml-auto shrink-0 pl-2 text-13 whitespace-nowrap text-ink-3">
+          <span className="ml-auto max-w-full shrink-0 pl-2 text-right text-13 text-ink-3 max-narrow:pl-0">
             Written{" "}
             {longWait ? (
               <span className="font-medium text-ink">{longWait}</span>

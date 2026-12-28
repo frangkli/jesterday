@@ -178,7 +178,7 @@ function WentOut({ notice }: { notice: Notification }) {
           )}
         </p>
         {!isRepost && isFresh && (
-          <p className="mt-0.5 mb-1.5 flex items-center gap-2.5 text-13 whitespace-nowrap text-ink-3 max-narrow:gap-1.5">
+          <p className="mt-0.5 mb-1.5 flex items-center gap-x-2.5 text-13 whitespace-nowrap text-ink-3 max-narrow:flex-wrap max-narrow:gap-x-1.5">
             <span>
               <span className="max-narrow:sr-only">Written </span>
               <Day at={post.writtenAt} />
@@ -186,7 +186,7 @@ function WentOut({ notice }: { notice: Notification }) {
             <WaitLine over={1} className="grow">
               {formatWait(new Date(post.writtenAt), new Date(at), clock)}
             </WaitLine>
-            <Day at={at} />
+            <Day at={at} className="ml-auto" />
           </p>
         )}
         {isFresh ? (

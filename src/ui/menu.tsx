@@ -9,7 +9,8 @@ import { CheckIcon, ChevronRightIcon } from "./icons.tsx";
 import { createMenu, type MenuHandle, MenuTrigger } from "./menu-trigger.tsx";
 import { useFloating } from "./surface.tsx";
 
-const popupClass = "max-h-(--available-height) min-w-52 overflow-y-auto overscroll-contain p-1";
+const popupClass =
+  "max-h-(--available-height) max-w-(--available-width) min-w-52 overflow-y-auto overscroll-contain p-1";
 
 interface PopupProps {
   align?: "start" | "center" | "end";

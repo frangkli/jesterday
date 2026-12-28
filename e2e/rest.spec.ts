@@ -219,13 +219,13 @@ test("larger text set in the browser reaches every word, and fits on a phone", a
   page,
 }) => {
   await signIn(context, "remy");
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 320, height: 640 });
   const browser = await context.newCDPSession(page);
   await browser.send("Page.setFontSizes", { fontSizes: { standard: 32 } });
   for (const address of ["/", "/kofimensah", "/notifications", "/search?q=bus", "/settings"]) {
     await open(page, address);
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
-    expect(width, address).toBe(390);
+    expect(width, address).toBe(320);
   }
   await open(page, "/kofimensah");
   await expect(postsOf(page).first().locator("p[dir]").first()).toHaveCSS("font-size", "30px");
