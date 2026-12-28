@@ -77,6 +77,27 @@ test("a thread with photos, in the order they were put in", async ({ page }) => 
   await expect(page.getByRole("main").getByRole("button", { name: "Delete" })).toBeVisible();
 });
 
+test("every part that was taken out can be brought back for a while", async ({ page }) => {
+  await open(page, "/");
+  await write(page, "one");
+  for (const words of ["two", "three"]) {
+    await page.getByRole("button", { name: "Add another part" }).click();
+    await page.keyboard.type(words);
+  }
+  const parts = page.getByRole("textbox", { name: /^(Write a post|Part \d)$/ });
+  await expect(parts).toHaveCount(3);
+  await page.getByRole("button", { name: "Remove part 3" }).click();
+  await page.getByRole("button", { name: "Remove part 2" }).click();
+  await expect(parts).toHaveCount(1);
+  const undo = page.locator("[data-toast]").getByRole("button", { name: "Undo" });
+  await expect(undo).toHaveCount(2);
+  await undo.first().click();
+  await expect(undo).toHaveCount(1);
+  await undo.click();
+  for (const [index, words] of ["one", "two", "three"].entries())
+    await expect(parts.nth(index)).toHaveValue(words);
+});
+
 test("a poll goes out with its answers", async ({ page }) => {
   await open(page, "/");
   const words = unique("Tea or coffee?");
@@ -271,7 +292,7 @@ test("the date sheet stays under the finger that pulls it, and goes on from ther
   await page.getByRole("button", { name: /^Goes out/ }).tap();
   const sheet = page.getByRole("dialog", { name: "When it goes out" });
   const topOf = () => sheet.evaluate((element) => element.getBoundingClientRect().top);
-  await expect.poll(async () => (await topOf()) === (await topOf())).toBe(true);
+  await expect.poll(() => sheet.evaluate((element) => element.getAnimations().length)).toBe(0);
   const top = await topOf();
   const finger = await phone.newCDPSession(page);
   const touch = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>

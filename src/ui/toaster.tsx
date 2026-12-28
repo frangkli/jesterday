@@ -8,9 +8,12 @@ import { CheckIcon } from "./icons.tsx";
 import { Rolling } from "./rolling-text.tsx";
 import { WaitLine } from "./wait-line.tsx";
 
+/** Between one and the next, in pixels. */
+const GAP = 8;
+
 export function Toaster() {
   return (
-    <Toast.Provider limit={1} toastManager={manager}>
+    <Toast.Provider limit={3} toastManager={manager}>
       <Toast.Portal>
         {/* Centred on the feed, not on the window. */}
         <Toast.Viewport className="page-grid pointer-events-none fixed inset-x-0 bottom-[max(24px,env(safe-area-inset-bottom))] z-50 h-12 max-tablet:bottom-[calc(88px+env(safe-area-inset-bottom))]">
@@ -25,9 +28,13 @@ export function Toaster() {
 
 function Toasts() {
   const { toasts } = Toast.useToastManager<{ wait?: Wait }>();
-  return toasts.map((shown) => {
+  return toasts.map((shown, index) => {
     // Always, see toast.ts.
     const words = typeof shown.title === "string" ? shown.title : "";
+    // New ones come first, and stand on top of the others. So none moves away from under a finger.
+    const below = toasts
+      .slice(index + 1)
+      .reduce((sum, { height, limited }) => sum + (height && !limited ? height + GAP : 0), 0);
     return (
       <Toast.Root
         key={shown.id}
@@ -36,13 +43,15 @@ function Toasts() {
         // Page shortcuts stop for dialogs, but a line about what just happened is not one.
         data-toast
         swipeDirection={["down", "left", "right"]}
+        style={{ bottom: below }}
         className={cn(
-          "pointer-events-auto absolute bottom-0 rounded-[14px] bg-floating shadow-floating outline-none select-none",
+          "pointer-events-auto absolute rounded-[14px] bg-floating shadow-floating outline-none select-none",
           // While it follows a finger, Base UI writes the transform itself.
           "transform-[translate(var(--toast-swipe-movement-x),var(--toast-swipe-movement-y))]",
-          "transition-[transform,translate,opacity,scale] duration-360 ease-out data-swiping:duration-0",
+          "transition-[bottom,transform,translate,opacity,scale] duration-360 ease-out data-swiping:duration-0",
           "data-starting-style:translate-y-4 data-starting-style:scale-95 data-starting-style:opacity-0",
           "data-ending-style:translate-y-2 data-ending-style:scale-97 data-ending-style:opacity-0 data-ending-style:duration-180",
+          "data-limited:pointer-events-none data-limited:opacity-0",
           // On a phone the sheet it was written on first has to be out of the way.
           shown.data?.wait && "max-tablet:not-data-ending-style:not-data-swiping:delay-220",
         )}

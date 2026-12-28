@@ -2,7 +2,6 @@ import { Toast } from "@base-ui/react/toast";
 
 import type { Clock } from "./dates.ts";
 
-const ID = "status";
 /** What is said is shown by toaster.tsx, which the page doesn’t wait for. */
 export const manager = Toast.createToastManager<{ wait?: Wait }>();
 
@@ -21,15 +20,19 @@ interface Action {
   onClick: () => void;
 }
 
+/**
+ * One short line about what just happened. A new one takes the place of the last, except when that
+ * can be undone: then it stays for its time, and the new one stands above it.
+ */
 function show(title: string, action?: Action, more?: { type?: string; data?: { wait: Wait } }) {
-  manager.add({
-    id: ID,
+  const id = manager.add({
+    id: action?.label === "Undo" ? undefined : "status",
     title,
     timeout: more?.data ? 7000 : 5000,
     actionProps: action && {
       children: action.label,
       onClick: () => {
-        closeToast();
+        manager.close(id);
         action.onClick();
       },
     },
@@ -38,7 +41,6 @@ function show(title: string, action?: Action, more?: { type?: string; data?: { w
   });
 }
 
-/** One short line about what just happened. A new one takes the place of the last. */
 export const toast = (
   title: string,
   action?: Action,
@@ -49,5 +51,3 @@ export const toast = (
 /** The two moments this site is about: your words are on their way, and people can read them. */
 export const toastWait = (title: string, wait: Wait, action: Action) =>
   show(title, action, { data: { wait } });
-
-export const closeToast = () => manager.close(ID);
