@@ -120,7 +120,15 @@ test("an old card is made again, and stays when the page is gone", async () => {
     WHERE url = ${cardKey(ann, address)}`.execute(world.db);
   expect(await preview(gone)).toEqual(newer);
   asked = [];
-  await preview(gone);
+  expect(await preview(gone)).toEqual(newer);
+  expect(asked).toEqual([]);
+
+  // The same when it is the card that everyone shares.
+  await sql`UPDATE link_cards SET fetched_at = now() - interval '8 days', url = ${gone}
+    WHERE url = ${cardKey(ann, gone)}`.execute(world.db);
+  expect(await preview(gone)).toEqual(newer);
+  asked = [];
+  expect(await preview(gone)).toEqual(newer);
   expect(asked).toEqual([]);
 });
 

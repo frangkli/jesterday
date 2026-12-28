@@ -26,14 +26,11 @@ export async function previewLink(
   if (!publicUrl(address)) return null;
   const own = cardKey(viewer, address);
   const known = await findCards(db, address, own);
-  const fresh = known.filter(({ isFresh }) => isFresh);
-  if (fresh.length > 0) return pickCard(fresh);
+  const newest = known.find(({ card }) => card)?.card ?? null;
+  if (known.some(({ isFresh }) => isFresh)) return newest;
   countLookup(viewer);
-  return (await lookUp(db, own, address, via)) ?? pickCard(known);
+  return (await lookUp(db, own, address, via)) ?? newest;
 }
-
-const pickCard = (known: { card: LinkCard | null }[]) =>
-  known.find(({ card }) => card !== null)?.card ?? null;
 
 let queue = Promise.resolve();
 
@@ -54,11 +51,13 @@ async function refresh(db: Database, address: string) {
   }
 }
 
+/** The newest first. */
 async function findCards(db: Database, ...keys: string[]) {
   const rows = await db
     .selectFrom("linkCards")
     .select(["card", "fetchedAt"])
     .where("url", "in", keys)
+    .orderBy("fetchedAt", "desc")
     .execute();
   return rows.map(({ card, fetchedAt }) => ({
     card,
