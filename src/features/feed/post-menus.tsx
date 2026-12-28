@@ -287,48 +287,39 @@ function OthersItems({ post, folds }: { post: PlainPost; folds: boolean }) {
   const canHide = folds && post.kind === "post";
 
   /** Says what happened where the post was, or in a toast when it is still there. */
-  const say = (fold: Fold) =>
-    folds ? foldPost(post.id, fold) : toast(fold.words, { label: "Undo", onClick: fold.undo });
+  const putAway = (fold: Fold, change: (onDone: () => void) => void) =>
+    folds
+      ? foldPost(post.id, fold, change)
+      : change(() => toast(fold.words, { label: "Undo", onClick: fold.undo }));
 
   const muteAuthor = () =>
-    mute(author, true, () =>
-      say({ words: `Muted ${author.name}`, undo: () => mute(author, false) }),
+    putAway({ words: `Muted ${author.name}`, undo: () => mute(author, false) }, (onDone) =>
+      mute(author, true, onDone),
     );
   const blockAuthor = () =>
     askToBlock(author, () =>
-      block(author, true, () =>
-        say({ words: `Blocked ${author.name}`, undo: () => block(author, false) }),
+      putAway({ words: `Blocked ${author.name}`, undo: () => block(author, false) }, (onDone) =>
+        block(author, true, onDone),
       ),
     );
+  const hidePost = (words: string, more?: Fold["more"]) =>
+    putAway({ words, undo: () => hide(post, false), more }, (onDone) => hide(post, true, onDone));
   const thank = () => {
     if (!canHide) {
       const mutes = { label: `Mute @${author.handle}`, onClick: muteAuthor };
       toast("Thanks for telling us", isMuted ? undefined : mutes);
       return;
     }
-    hide(post, true, () =>
-      say({
-        words: "Thanks for telling us. You won’t see this post again",
-        undo: () => hide(post, false),
-        more: [
-          { label: `Mute @${author.handle}`, onClick: muteAuthor },
-          { label: "Block", onClick: blockAuthor },
-        ],
-      }),
-    );
+    hidePost("Thanks for telling us. You won’t see this post again", [
+      { label: `Mute @${author.handle}`, onClick: muteAuthor },
+      { label: "Block", onClick: blockAuthor },
+    ]);
   };
 
   return (
     <>
       {canHide && (
-        <MenuItem
-          icon={<EyeOffIcon />}
-          onClick={() =>
-            hide(post, true, () =>
-              say({ words: "You won’t see this post again", undo: () => hide(post, false) }),
-            )
-          }
-        >
+        <MenuItem icon={<EyeOffIcon />} onClick={() => hidePost("You won’t see this post again")}>
           Not interested
         </MenuItem>
       )}
@@ -336,10 +327,12 @@ function OthersItems({ post, folds }: { post: PlainPost; folds: boolean }) {
         <MenuItem
           icon={hidReply ? <EyeIcon /> : <EyeOffIcon />}
           onClick={() =>
-            hideReply(post, !hidReply, () => {
-              if (hidReply) toast("This reply is back in the conversation");
-              else say({ words: "You hid this reply", undo: () => hideReply(post, false) });
-            })
+            hidReply
+              ? hideReply(post, false, () => toast("This reply is back in the conversation"))
+              : putAway(
+                  { words: "You hid this reply", undo: () => hideReply(post, false) },
+                  (onDone) => hideReply(post, true, onDone),
+                )
           }
         >
           {hidReply ? "Show reply again" : "Hide reply"}

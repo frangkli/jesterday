@@ -82,8 +82,18 @@ test("a post that is put away leaves a line that brings it back", async ({ page,
   const newer = await goOut(yuki, unique("The second of two"));
   await open(page, "/?feed=following");
 
+  // There is room for the line at once, and its words wait for the server.
+  const arrived = Promise.withResolvers<void>();
+  await page.route("**/hidden", async (route) => {
+    await arrived.promise;
+    await route.continue();
+  });
   await choose(page, newer, "More", "Not interested");
   await expect(rowOf(page, newer)).toHaveCount(0);
+  const line = page.getByText("You won’t see this post again").locator("..");
+  await expect(line).toHaveCSS("opacity", "0");
+  arrived.resolve();
+  await expect(line).toHaveCSS("opacity", "1");
   await page.getByRole("main").getByRole("button", { name: "Undo" }).click();
   await expect(rowOf(page, newer)).toBeVisible();
 

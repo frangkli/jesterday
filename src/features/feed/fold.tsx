@@ -17,16 +17,26 @@ export interface Fold {
   undo: () => void;
   /** What else someone may want to do now. */
   more?: { label: string; onClick: () => void }[];
+  /** While the server doesn't have it yet, there is only room for the words. */
+  isWaiting?: boolean;
 }
 
 const folds = new Map<string, Fold>();
 const shown = createOutside();
 
-/** For the post that someone put away. The others that go along with it say nothing. */
-export function foldPost(postId: string, fold?: Fold) {
+function set(postId: string, fold?: Fold) {
   if (fold) folds.set(postId, fold);
   else folds.delete(postId);
   shown.changed();
+}
+
+/**
+ * For the post that someone puts away with `change`. The others that go along with it say nothing.
+ * The line opens at once, so the page moves only once, and its words come when that is certain.
+ */
+export function foldPost(postId: string, fold: Fold, change: (onDone: () => void) => void) {
+  if (!folds.has(postId)) set(postId, { ...fold, isWaiting: true });
+  change(() => set(postId, fold));
 }
 
 export const useFold = (postId: string) => shown.useValue(() => folds.get(postId), undefined);
@@ -38,30 +48,33 @@ const MENU_LEAVES_MS = 200;
 export function FoldLine({ postId, fold }: { postId: string; fold: Fold }) {
   const undo = useRef<HTMLButtonElement>(null);
   const isUndone = useRef(false);
+  const isWaiting = fold.isWaiting ?? false;
   // It doesn't close under someone's hand.
   const [isHeld, setHeld] = useState(false);
 
   useEffect(() => {
     if (isHeld) return;
-    const timer = setTimeout(() => foldPost(postId), LINE_MS);
+    const timer = setTimeout(() => set(postId), LINE_MS);
     return () => clearTimeout(timer);
   }, [postId, isHeld]);
 
   useEffect(() => {
+    if (isWaiting) return;
     // The menu wants to give the keyboard back to its button, which is gone by the time it closed.
     const timer = setTimeout(() => {
       if (document.activeElement === document.body) undo.current?.focus({ preventScroll: true });
     }, MENU_LEAVES_MS);
     return () => clearTimeout(timer);
-  }, []);
+  }, [isWaiting]);
 
   useEffect(
     () => () => {
+      if (!isUndone.current) return;
+      set(postId);
       // The post is back, so the keyboard can go on from it.
-      if (isUndone.current)
-        document
-          .querySelector<HTMLElement>(`[data-row][data-post="${postId}"]`)
-          ?.focus({ preventScroll: true });
+      document
+        .querySelector<HTMLElement>(`[data-row][data-post="${postId}"]`)
+        ?.focus({ preventScroll: true });
     },
     [postId],
   );
@@ -72,7 +85,11 @@ export function FoldLine({ postId, fold }: { postId: string; fold: Fold }) {
       onPointerLeave={() => setHeld(false)}
       onFocus={({ target }) => setHeld(target.matches(":focus-visible"))}
       onBlur={() => setHeld(false)}
-      className="relative flex flex-wrap items-center justify-end gap-x-1 py-2 pl-13 after:absolute after:right-0 after:bottom-0 after:left-13 after:h-px after:bg-line max-tablet:pr-2 max-tablet:pl-17 max-tablet:after:right-4 max-tablet:after:left-17"
+      inert={isWaiting}
+      className={cn(
+        "relative flex flex-wrap items-center justify-end gap-x-1 py-2 pl-13 transition-opacity after:absolute after:right-0 after:bottom-0 after:left-13 after:h-px after:bg-line max-tablet:pr-2 max-tablet:pl-17 max-tablet:after:right-4 max-tablet:after:left-17",
+        isWaiting && "opacity-0",
+      )}
     >
       <p
         role="status"
