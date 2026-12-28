@@ -121,6 +121,19 @@ test("kinds, sizes and the number of uploads have limits", async () => {
   await expect(
     world.as(bob).media.start({ kind: "image", type: "image/webp", bytes: 9, width: 9, height: 6 }),
   ).rejects.toThrow("in an hour");
+
+  const cat = world.as(await world.person("cat"));
+  const video = {
+    kind: "video",
+    type: "video/mp4",
+    bytes: 100 * 1024 * 1024,
+    width: 9,
+    height: 6,
+    seconds: 100,
+  } as const;
+  const sent = await Promise.allSettled(Array.from({ length: 60 }, () => cat.media.start(video)));
+  expect(sent.filter(({ status }) => status === "fulfilled")).toHaveLength(50);
+  await expect(cat.media.start(video)).rejects.toThrow("tomorrow");
 });
 
 test("uploads nobody used for a day are cleaned up, but not those in a draft", async () => {

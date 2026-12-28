@@ -6,7 +6,7 @@ import { LIMITS } from "#/shared/limits.ts";
 
 import { type Database, transact } from "../db.ts";
 import { invalid } from "../errors.ts";
-import { checkPace } from "../pace.ts";
+import { checkPace, tooMuch } from "../pace.ts";
 import { toMedia } from "../posts/read.ts";
 import type { DB } from "../schema.gen.ts";
 import { type FileType, isFileType, newKey } from "./file.ts";
@@ -14,6 +14,8 @@ import { letGo, storage } from "./storage.ts";
 
 /** Enough for two of the longest posts, full of photos. */
 const UPLOADS_PER_HOUR = 2 * LIMITS.partsPerPost * LIMITS.mediaPerPart;
+/** The same, full of videos. */
+const BYTES_PER_DAY = 2 * LIMITS.partsPerPost * LIMITS.videoBytes;
 const KINDS: Record<Media["kind"], { types: FileType[]; bytes: number }> = {
   image: {
     types: ["image/jpeg", "image/png", "image/webp", "image/avif"],
@@ -35,16 +37,19 @@ interface NewUpload {
   smallType?: string | undefined;
 }
 
-/** Fails for someone who adds one file after the other. */
+/** Fails for someone who adds one file after the other, or more than we want to store. */
 export const saveUpload = (db: Database, upload: Insertable<DB["media"]>) =>
   transact(db, async (tx) => {
-    await checkPace(
-      tx,
-      upload.ownerId,
-      "uploads",
-      sql`SELECT created_at AS at FROM media WHERE owner_id = ${upload.ownerId}`,
-      { most: UPLOADS_PER_HOUR, minutes: 60, again: "in an hour" },
-    );
+    const { ownerId, bytes } = upload;
+    const theirs = sql<{
+      at: Date;
+    }>`SELECT bytes, created_at AS at FROM media WHERE owner_id = ${ownerId}`;
+    const pace = { most: UPLOADS_PER_HOUR, minutes: 60, again: "in an hour" };
+    await checkPace(tx, ownerId, "uploads", theirs, pace);
+    const { rows } = await sql<{ isOver: boolean }>`
+      SELECT sum(bytes) + ${bytes} > ${BYTES_PER_DAY} AS is_over FROM (${theirs}) upload
+      WHERE at > now() - interval '1 day'`.execute(tx);
+    if (rows[0]?.isOver) throw tooMuch("uploads", "tomorrow");
     await tx.insertInto("media").values(upload).execute();
   });
 
@@ -70,7 +75,7 @@ export async function startUpload(db: Database, viewer: string, upload: NewUploa
     seconds,
     color,
   };
-  await saveUpload(db, { ...file, ownerId: viewer, type, bytes });
+  await saveUpload(db, { ...file, ownerId: viewer, type, bytes: bytes + (smallBytes ?? 0) });
   return {
     media: toMedia({ ...file, alt: "" }),
     put: await storage().uploadUrl(file.key, type, bytes),

@@ -17,6 +17,9 @@ interface Pace {
 export const lockPerson = (tx: Database, id: string) =>
   tx.selectFrom("users").select("id").where("id", "=", id).forNoKeyUpdate().execute();
 
+export const tooMuch = (what: string, again: string) =>
+  new ORPCError("TOO_MANY_REQUESTS", { message: `That’s a lot of ${what}. Try again ${again}.` });
+
 /**
  * Fails for someone who does one thing far more often than people do. Call it in the transaction that
  * goes on to do it. `times` is a query for when they did it, as `at`: counting what is in the
@@ -35,10 +38,7 @@ export async function checkPace(
       SELECT count(*) >= ${most} AS is_over FROM (${times}) done
       WHERE at > now() - make_interval(mins => ${minutes})
     `.execute(tx);
-    if (rows[0]?.isOver)
-      throw new ORPCError("TOO_MANY_REQUESTS", {
-        message: `That’s a lot of ${what}. Try again ${again}.`,
-      });
+    if (rows[0]?.isOver) throw tooMuch(what, again);
   }
 }
 
