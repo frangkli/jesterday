@@ -189,14 +189,28 @@ export async function untag(db: Database, viewer: string, id: string) {
   });
 }
 
-/** Counts each post once per call, and never your own. */
+/**
+ * Who saw which post today. Only in memory, because we tell people that we don't keep it. After a
+ * restart, or by way of another process, someone can count once more.
+ */
+const views = { day: 0, seen: new Set<string>() };
+/** About 20 MB. When there are more, it starts over. */
+const MOST_VIEWS = 200_000;
+
+/** Counts a person once per post and day, and never for their own. */
 export async function countViews(db: Database, viewer: string, ids: string[]) {
+  const day = Math.floor(Date.now() / 86_400_000);
+  if (day !== views.day || views.seen.size > MOST_VIEWS) views.seen.clear();
+  views.day = day;
+  const fresh = ids.filter((id) => !views.seen.has(viewer + id));
+  if (fresh.length === 0) return;
+  for (const id of fresh) views.seen.add(viewer + id);
   // Locked in one order first, so two pages that show the same posts can't block each other.
   await transact(db, (tx) =>
     sql`
     WITH seen AS (
       SELECT id FROM posts
-      WHERE id = ANY(${ids}) AND author_id <> ${viewer} AND kind <> 'repost'
+      WHERE id = ANY(${fresh}) AND author_id <> ${viewer} AND kind <> 'repost'
         AND published_at IS NOT NULL AND deleted_at IS NULL
       ORDER BY id DESC FOR NO KEY UPDATE
     )

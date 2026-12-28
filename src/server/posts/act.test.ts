@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 import { newId } from "#/shared/id.ts";
 
@@ -256,18 +256,23 @@ test("hiding and reporting", async () => {
   ).toEqual([{ reporterId: bob, userId: ann, postId: post, reason: "spam" }]);
 });
 
-test("views count once per call, and never your own", async () => {
+test("a view counts once per person and day, and never your own", async () => {
   const waiting = await world.post(ann, { waiting: true });
   const mine = await world.post(bob);
-  await world.as(bob).posts.seen({ ids: [post, post, waiting, mine, newId()] });
-  await world.as(bob).posts.seen({ ids: [post] });
-  await world.as(bob).posts.seen({ ids: [] });
-  const views = await world.db
-    .selectFrom("posts")
-    .select(["id", "views"])
-    .where("views", ">", 0)
-    .execute();
-  expect(views).toEqual([{ id: post, views: 2 }]);
+  const look = (viewer: string, ...ids: string[]) => world.as(viewer).posts.seen({ ids });
+  await look(bob, post, post, waiting, mine, newId());
+  await Promise.all([look(bob, post), look(bob, post), look(bob)]);
+  const views = async () => (await read(null)).counts.views;
+  expect(await views()).toBe(1);
+  await look(await world.person("cat"), post);
+  expect(await views()).toBe(2);
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 86_400_000);
+  await look(bob, post);
+  vi.mocked(Date.now).mockRestore();
+  expect(await views()).toBe(3);
+  expect(await world.db.selectFrom("posts").select("id").where("views", ">", 0).execute()).toEqual([
+    { id: post },
+  ]);
 });
 
 describe("people who blocked each other", () => {
