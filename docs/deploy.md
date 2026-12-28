@@ -4,33 +4,48 @@ There are two ways, and both run the same thing: on [a server of your own](#on-a
 
 ## What you need
 
-|                                                                          | Costs                                                                                                           |
-| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| A domain that you own, where you can add DNS records                     | About $10 to $20 a year                                                                                         |
-| [Clerk](https://clerk.com), which signs people in                        | Free up to 50,000 people who come back in a month                                                               |
-| A Linux server with 2 GB of memory, **or** Railway’s Hobby plan          | About $5 to $10 a month for either, while the site is small. Railway’s free plan sleeps, and posts don’t go out |
-| For signing in with X: an [X developer account](https://developer.x.com) | X charges for what you use                                                                                      |
-| If you want GIFs: a key from [KLIPY](https://partner.klipy.com)          | Free                                                                                                            |
+|                                                                                | Costs                                                                                                           |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| A domain that you own, where you can add DNS records                           | About $10 to $20 a year                                                                                         |
+| [Clerk](https://clerk.com), which signs people in                              | Free up to 50,000 people who come back in a month                                                               |
+| A Linux server with 2 GB of memory, **or** Railway’s Hobby plan                | About $5 to $10 a month for either, while the site is small. Railway’s free plan sleeps, and posts don’t go out |
+| If you want “Continue with X”: an [X developer account](https://console.x.com) | X charges for what you use, and you pay in advance                                                              |
+| If you want GIFs: a key from [KLIPY](https://partner.klipy.com)                | Free                                                                                                            |
 
 ## Clerk
 
 Do this first, because the site doesn’t start without Clerk’s keys. All of it is in the [Clerk Dashboard](https://dashboard.clerk.com).
 
 1. Create an application.
-2. At the top, press **Development** and choose **Create production instance**. Type your domain.
-3. The page **Domains** shows the DNS records that Clerk needs. Add them where you manage your domain. They can take a few hours to work.
-4. On the page **User & authentication**, under **Email**, turn on:
+2. At the top, select **Development**, then **Create production instance**. It asks whether to clone the settings of your development instance or to start with Clerk’s default settings. Take the default ones. When it asks for a domain, type yours.
+3. The page **Domains** shows the DNS records that Clerk needs. Add them where you manage your domain. If that is Cloudflare, set them to **DNS only**, or Clerk doesn’t find them. It can take up to two days until they work, though it is often minutes.
+4. The home page of the dashboard says what is still missing. Once nothing is, it has a button **Deploy certificates**. Press it, or nobody can sign in. If it isn’t done after a few minutes, [Clerk says what to look at](https://clerk.com/docs/guides/development/deployment/production#deployment-stuck-in-certificate-issuance).
+5. On the page **User & authentication**, under **Email**, turn on:
    - **Require email address**
    - **Verify at sign-up**, with **Email verification code**
    - **Sign-in with email**, with **Email verification code**
-5. On the same page, turn **Password** off. Leave everything else off too. The site asks for handles and names itself.
-6. On the page **SSO connections**, press **Add connection**, then **For all users**, and choose **X/Twitter**. Keep the **Redirect URI** that it shows. The sign-in page always has a button for X, so don’t skip this.
-7. In X’s [developer portal](https://developer.x.com/en/portal/dashboard), open the settings of your app. Next to **User authentication settings** press **Set up**. Choose **Read** and **Web App, Automated App or Bot**, and paste the Redirect URI as the **Callback URI**. X then shows a **Client ID** and a **Client Secret**. Paste both at Clerk and save.
-8. The page **API keys** has the **Publishable Key**, the **Secret Key** and the **JWKS Public Key**. These go into your settings below.
+6. On the same page, turn **Password** off. Leave everything else off too. The site asks for handles and names itself.
+7. The page **API keys** has the **Publishable Key**, the **Secret Key** and the **JWKS Public Key**. These go into your settings below.
 
-Only for people you know? On the page **Access mode**, choose **Invite-only**.
+Only for people you know? On the page **Access mode**, select **Invite-only**, then **Save**.
 
-Only trying it out? The keys of the development instance work without steps 2, 3 and 7. They begin with `pk_test_` and `sk_test_`, and are for 100 people at most.
+Only trying it out? The keys of the development instance work without steps 2, 3 and 4. They begin with `pk_test_` and `sk_test_`, and are for 100 people at most.
+
+### “Continue with X”, if you want it
+
+People can always sign in with their email address, so you can skip this, or add it later. X charges for what your site asks it, from credits that you buy in advance.
+
+1. At Clerk, on the page **SSO connections**, select **Add connection**, then **For all users**, and choose **X/Twitter**. Copy the **Redirect URI** and leave the page open.
+2. Sign in to X’s [Developer Console](https://console.x.com) and create an app, with a name, a description and what it is for. The button is called **New App** or **Create App**. X also shows keys now, but Clerk needs others.
+3. Open the settings of the app. Next to **User authentication settings**, select **Set up**, and fill in:
+   - **App permissions**, if it asks: **Read**
+   - **Type of App**: **Web App, Automated App or Bot**
+   - **Callback URI / Redirect URL**: the Redirect URI from Clerk
+   - **Website URL**: your `APP_URL`
+4. Select **Save**. X shows a **Client ID** and a **Client Secret**, and the secret only this once. Paste both at Clerk and select **Save** there too.
+5. In your settings below, set `SIGN_IN_WITH_X` to `true`. Only then does the sign-in page have the button.
+
+X moves and renames things now and then. If something isn’t where this says, look at [Clerk’s own steps for X](https://clerk.com/docs/guides/configure/auth-strategies/social-connections/x-twitter). With the keys of a development instance, steps 1 and 5 are enough.
 
 ## On a server
 
@@ -105,6 +120,8 @@ docker compose exec web node scripts/check.mjs          # on a server, in the fo
 railway ssh --service web -- node scripts/check.mjs     # on Railway
 ```
 
+The first `railway ssh` asks to register an SSH key of yours with Railway.
+
 This looks at what the site can’t know when it starts: whether your domain leads to it, whether the keys and the settings at Clerk fit, and whether a photo can be sent and seen. It says what to change.
 
 Then sign up yourself and write a post. It goes out in a week at the soonest. Nothing shortens that, not even for you.
@@ -122,8 +139,6 @@ If the domain doesn’t answer, the reason is usually in `docker compose logs ca
 | Change a setting     | Change `.env`, then `./up.sh`                 | **Variables** of `web`                                                                    |
 
 **A newer version** changes the database first, while the old one still runs. If that fails, the database stays as it was and the old version goes on. Otherwise the new one takes over. On a server, a page that is asked for in that moment takes about 3 seconds longer. Make a [backup](#backups) before.
-
-The first `railway ssh` asks to register an SSH key of yours with Railway.
 
 **Going back** works without touching the database. What the newer version added to it stays there, unused. After an upgrade, the last line of `up.sh` says which version ran before, and the command that brings it back. `git switch main` leads forward again.
 
@@ -185,19 +200,20 @@ Open the database and its tab **Backups**. Choose a schedule: on the Hobby plan 
 
 On a server they are in `deploy/.env`, on Railway in the variables of `web`, and on a developer’s machine in `.env.development.local`. The site looks at them when it starts.
 
-|                                                                                     |                  |                                                                                                                                                                   |
-| ----------------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `APP_URL`                                                                           | Needed           | Where people find the site, such as `https://example.com`. It needs a domain or a subdomain of its own                                                            |
-| `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`                                         | Needed           | From Clerk’s page **API keys**                                                                                                                                    |
-| `DATABASE_PASSWORD`                                                                 | Only on a server | Any long password. The database keeps the first one it gets. If you change it later, `up.sh` says how to make the new one count                                   |
-| `DATABASE_URL`                                                                      | Set for you      | Postgres 18, such as `postgres://user:password@host:5432/app`                                                                                                     |
-| `CLERK_JWT_KEY`                                                                     | Better with it   | The **JWKS Public Key** from the same page, with all its lines. Without it the server asks Clerk for it                                                           |
-| `KLIPY_KEY`                                                                         | For GIFs         | In KLIPY’s [partner panel](https://partner.klipy.com): **Add Platform**, then create a key. It allows 100 searches an hour until you press **Request Production** |
-| `TERMS_URL`, `PRIVACY_URL`                                                          | If you have them | Addresses of your own pages. The site links to them where people sign in, at the side, and under “How it works”                                                   |
-| `BUCKET_ENDPOINT`, `BUCKET_NAME`, `BUCKET_KEY_ID`, `BUCKET_SECRET`, `BUCKET_REGION` | Set on Railway   | A bucket for photos and videos instead of the disk. [More below](#a-bucket)                                                                                       |
-| `MEDIA_DIR`                                                                         | Set for you      | The folder for photos and videos when there is no bucket                                                                                                          |
-| `PUBLISH_EVERY_MS`                                                                  | Leave it         | How often the server looks for posts that are due. Every 1000 milliseconds                                                                                        |
-| `LOCAL_TOOLS`                                                                       | Never            | Sample people whom anyone can sign in as, for developers                                                                                                          |
+|                                                                                                          |                  |                                                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APP_URL`                                                                                                | Needed           | Where people find the site, such as `https://example.com`. It needs a domain or a subdomain of its own                                                            |
+| `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`                                                              | Needed           | From Clerk’s page **API keys**                                                                                                                                    |
+| `DATABASE_PASSWORD`                                                                                      | Only on a server | Any long password. The database keeps the first one it gets. If you change it later, `up.sh` says how to make the new one count                                   |
+| `DATABASE_URL`                                                                                           | Set for you      | Postgres 18, such as `postgres://user:password@host:5432/app`                                                                                                     |
+| `CLERK_JWT_KEY`                                                                                          | Better with it   | The **JWKS Public Key** from the same page, with all its lines. Without it the server asks Clerk for it                                                           |
+| `SIGN_IN_WITH_X`                                                                                         | If you want it   | `true` shows “Continue with X”, once [X is set up at Clerk](#continue-with-x-if-you-want-it)                                                                      |
+| `KLIPY_KEY`                                                                                              | For GIFs         | In KLIPY’s [partner panel](https://partner.klipy.com): **Add Platform**, then create a key. It allows 100 searches an hour until you press **Request Production** |
+| `TERMS_URL`, `PRIVACY_URL`                                                                               | If you have them | Addresses of your own pages. The site links to them where people sign in, at the side, and under “How it works”                                                   |
+| `BUCKET_ENDPOINT`, `BUCKET_NAME`, `BUCKET_KEY_ID`, `BUCKET_SECRET`, `BUCKET_REGION`, `BUCKET_PATH_STYLE` | Set on Railway   | A bucket for photos and videos instead of the disk. [More below](#a-bucket)                                                                                       |
+| `MEDIA_DIR`                                                                                              | Set for you      | The folder for photos and videos when there is no bucket                                                                                                          |
+| `PUBLISH_EVERY_MS`                                                                                       | Leave it         | How often the server looks for posts that are due. Every 1000 milliseconds                                                                                        |
+| `LOCAL_TOOLS`                                                                                            | Never            | Sample people whom anyone can sign in as, for developers                                                                                                          |
 
 ### A bucket
 
