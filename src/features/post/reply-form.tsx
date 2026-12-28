@@ -77,16 +77,15 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
   }, [isOnPage]);
 
   const add = (chosen: File[]) =>
-    void addFiles(
-      chosen,
-      media,
-      (added) => {
-        updateReply(post.id, (now) => ({ media: [...now.media, ...added] }));
+    void addFiles(chosen, {
+      read: () => readReply(post.id).media,
+      set: (next) => {
+        update({ media: next });
         field.current?.focus();
       },
-      (key, changes) =>
+      onChange: (key, changes) =>
         updateReply(post.id, (now) => ({ media: withAttachment(now.media, key, changes) })),
-    );
+    });
   const { isOver, handlers } = useFiles(add);
 
   if (!me) return null;

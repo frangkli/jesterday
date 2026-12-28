@@ -175,17 +175,15 @@ export function Composer({
       toast("A part can have photos or a poll, not both", undefined, "note");
       return;
     }
-    const { key, media } = part;
-    void addFiles(
-      chosen,
-      media,
-      (added) => {
-        const now = readDraft().parts.find((one) => one.key === key)?.media ?? [];
-        updatePart(key, { media: [...now, ...added] });
+    const { key } = part;
+    void addFiles(chosen, {
+      read: () => readDraft().parts.find((one) => one.key === key)?.media ?? [],
+      set: (media) => {
+        updatePart(key, { media });
         fieldOf(key)?.focus();
       },
-      updateAttachment,
-    );
+      onChange: updateAttachment,
+    });
   };
 
   const { isOver, handlers } = useFiles((dropped) => {

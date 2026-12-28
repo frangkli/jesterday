@@ -17,26 +17,29 @@ function whatFits<File extends { shown: Media }>(files: File[], media: Attachmen
     .slice(0, LIMITS.mediaPerPart - media.length);
 }
 
+interface Place {
+  /** What is there. Asked for once the files are open, because others can have come in between. */
+  read: () => Attachment[];
+  set: (media: Attachment[]) => void;
+  onChange: (key: string, changes: Partial<Attachment>) => void;
+}
+
 /**
  * Opens files that someone chose, pasted or dropped, and starts sending the ones that fit beside what is
  * there. Says so when one was left out.
  */
-export async function addFiles(
-  files: File[],
-  media: Attachment[],
-  onAdd: (added: Attachment[]) => void,
-  onChange: (key: string, changes: Partial<Attachment>) => void,
-) {
+export async function addFiles(files: File[], { read, set, onChange }: Place) {
   if (files.length === 0) return;
-  const read = await Promise.allSettled(
+  const looked = await Promise.allSettled(
     files.map(async (file) => ({ file, shown: await readFile(file) })),
   );
-  const opened = read.flatMap((one) => (one.status === "fulfilled" ? [one.value] : []));
+  const opened = looked.flatMap((one) => (one.status === "fulfilled" ? [one.value] : []));
   const small = opened.filter(
     ({ file, shown }) => shown.kind !== "gif" || file.size <= LIMITS.gifBytes,
   );
+  const media = read();
   const fitting = whatFits(small, media).map(({ file, shown }) => ({ key: newId(), file, shown }));
-  onAdd(fitting.map(({ key, shown }) => ({ key, shown, saved: null, alt: "" })));
+  set([...media, ...fitting.map(({ key, shown }) => ({ key, shown, saved: null, alt: "" }))]);
   for (const { key, file, shown } of fitting) startUpload(key, file, shown, onChange);
 
   const unopened = files.length - opened.length;
