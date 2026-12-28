@@ -25,7 +25,7 @@ export const SearchInput = ({ value, onChange, children, ...input }: SearchInput
       {...input}
       value={value}
       onChange={(event) => onChange?.(event.target.value)}
-      className="h-full w-full rounded-lg bg-fill pr-10 pl-9 text-14 text-ink transition-[background-color,box-shadow] duration-140 outline-none focus:bg-raised focus:shadow-[inset_0_0_0_1px_var(--field-focus)] forced-colors:border touch:text-16 [&::-webkit-search-cancel-button]:hidden"
+      className="h-full w-full rounded-lg bg-fill pr-10 pl-9 text-14 text-ink transition-[background-color,box-shadow] duration-140 outline-none focus:bg-raised focus:shadow-[inset_0_0_0_1px_var(--field-line)] forced-colors:border touch:text-16 [&::-webkit-search-cancel-button]:hidden"
     />
     {value ? (
       <button

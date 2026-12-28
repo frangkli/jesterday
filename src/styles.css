@@ -60,7 +60,8 @@
 
   /* Focus is easy to find without being the darkest thing on the page. */
   --focus: #8a8a92;
-  --field-focus: rgb(22 22 30 / 0.34);
+  /* Around what you can fill in or switch on. 3:1, because nothing else says that it is there. */
+  --field-line: rgb(22 22 30 / 0.47);
 
   /* Poll results. Your own answer is a step darker. */
   --track: #f7f7f8;
@@ -119,7 +120,7 @@
   --photo-edge: rgb(255 255 255 / 0.1);
 
   --focus: #85858d;
-  --field-focus: rgb(255 255 255 / 0.36);
+  --field-line: rgb(255 255 255 / 0.36);
 
   --track: #19191b;
   --share: #28282a;
@@ -403,12 +404,12 @@
   .field {
     border-radius: 8px;
     background: var(--raised);
-    box-shadow: inset 0 0 0 1px var(--ring-strong);
+    box-shadow: inset 0 0 0 1px var(--field-line);
     outline: none;
     transition: box-shadow 140ms var(--ease-soft);
   }
   .field:focus {
-    box-shadow: inset 0 0 0 1px var(--field-focus);
+    box-shadow: inset 0 0 0 1px var(--ink);
   }
   .field[aria-invalid="true"] {
     box-shadow: inset 0 0 0 1px var(--danger);

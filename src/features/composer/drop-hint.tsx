@@ -9,7 +9,7 @@ export const DropHint = ({ show }: { show: boolean }) => (
   <AnimatePresence>
     {show && (
       <m.div
-        className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 rounded-[inherit] bg-floating/92 text-14 font-medium shadow-[inset_0_0_0_1.5px_var(--field-focus)]"
+        className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 rounded-[inherit] bg-floating/92 text-14 font-medium shadow-[inset_0_0_0_1.5px_var(--field-line)]"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}

@@ -19,7 +19,7 @@ export const Switch = ({ checked, onChange, label, children }: SwitchProps) => (
     <Base.Root
       checked={checked}
       onCheckedChange={onChange}
-      className="flex h-6 w-10 shrink-0 rounded-full bg-fill-strong p-0.5 shadow-[inset_0_0_0_1px_var(--ring)] transition-colors duration-160 ease-soft data-checked:bg-solid data-checked:shadow-none"
+      className="flex h-6 w-10 shrink-0 rounded-full bg-fill-strong p-0.5 shadow-[inset_0_0_0_1px_var(--field-line)] transition-colors duration-160 ease-soft data-checked:bg-solid data-checked:shadow-none"
     >
       <Base.Thumb className="size-5 rounded-full bg-white shadow-[0_1px_2px_rgb(22_22_30/0.25)] transition-[translate,background-color] duration-200 ease-out data-checked:translate-x-4 data-checked:bg-on-solid forced-colors:bg-[CanvasText] forced-colors:data-checked:bg-[HighlightText]" />
     </Base.Root>
