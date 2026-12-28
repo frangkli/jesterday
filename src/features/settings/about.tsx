@@ -1,6 +1,8 @@
 import { TitleHeader } from "#/ui/page-header.tsx";
 import { SitePages } from "#/ui/site-pages.tsx";
 
+import { Section } from "./section.tsx";
+
 const ABOUT = [
   {
     title: "Posts go out later",
@@ -31,12 +33,11 @@ const ABOUT = [
 export const About = () => (
   <>
     <TitleHeader title="How it works" back />
-    <div className="max-w-120 max-tablet:px-4">
+    <div className="max-w-120 text-pretty text-ink-2">
       {ABOUT.map(({ title, words }) => (
-        <section key={title} className="pt-7 max-tablet:pt-6">
-          <h2 className="text-15 font-strong">{title}</h2>
-          <p className="mt-1 text-15 text-pretty text-ink-2">{words}</p>
-        </section>
+        <Section key={title} title={title}>
+          {words}
+        </Section>
       ))}
       <p className="flex gap-5 pt-7 text-15 empty:hidden">
         <SitePages className="hit rounded-[3px] text-ink-2 underline decoration-ink/30 underline-offset-2 hover:decoration-ink" />

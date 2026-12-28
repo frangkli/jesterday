@@ -1,5 +1,4 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
-import type { ReactNode } from "react";
 
 import { EditProfileButton } from "#/features/people/edit-profile-button.tsx";
 import { useMe } from "#/lib/me.ts";
@@ -10,6 +9,7 @@ import { Kbd } from "#/ui/kbd.tsx";
 import { TitleHeader } from "#/ui/page-header.tsx";
 
 import { Appearance } from "./appearance.tsx";
+import { Section } from "./section.tsx";
 
 export function Settings() {
   const { setShortcutsOpen } = useCompose();
@@ -44,13 +44,6 @@ export function Settings() {
     </>
   );
 }
-
-const Section = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="pt-7.5 max-tablet:px-4 max-tablet:pt-6">
-    <h2 className="mb-1.5 text-14 font-strong">{title}</h2>
-    {children}
-  </section>
-);
 
 const rowClass =
   "-mx-2 flex min-h-11 w-[calc(100%+--spacing(4))] items-center gap-4 rounded-lg px-2 text-15 select-none hover:bg-fill";
