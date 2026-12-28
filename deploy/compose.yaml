@@ -1,0 +1,88 @@
+# The whole site on one server: docs/deploy.md. The settings are in .env, next to this file.
+name: jesterday-live # Not the name of the database for development, so both fit on one machine.
+
+x-service: &service
+  restart: unless-stopped
+  logging: { driver: local } # Keeps the last 100 MB. Docker's own choice has no end.
+
+x-site: &site
+  <<: *service
+  image: jesterday
+  build: ..
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  environment:
+    DATABASE_URL: postgres://postgres:${DATABASE_PASSWORD:?Fill it in in the file .env}@postgres/app
+    APP_URL: https://${DOMAIN:?Fill it in in the file .env}
+    CLERK_PUBLISHABLE_KEY: ${CLERK_PUBLISHABLE_KEY:?Fill it in in the file .env}
+    CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:?Fill it in in the file .env}
+    CLERK_JWT_KEY: ${CLERK_JWT_KEY:-}
+    KLIPY_KEY: ${KLIPY_KEY:-}
+    BUCKET_ENDPOINT: ${BUCKET_ENDPOINT:-}
+    BUCKET_NAME: ${BUCKET_NAME:-}
+    BUCKET_REGION: ${BUCKET_REGION:-}
+    BUCKET_KEY_ID: ${BUCKET_KEY_ID:-}
+    BUCKET_SECRET: ${BUCKET_SECRET:-}
+
+services:
+  postgres:
+    <<: *service
+    image: postgres:18.7-alpine3.25
+    environment:
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_DB: app
+    volumes: ["postgres:/var/lib/postgresql"]
+    shm_size: 256m # Docker's 64 MB is too little for what Postgres sorts in parallel.
+    stop_grace_period: 1m # It writes down everything first.
+    healthcheck:
+      # Over TCP: during first setup the server only listens on its socket.
+      test: pg_isready -h 127.0.0.1 -U postgres -d app
+      interval: 10s
+      start_period: 1m
+      start_interval: 500ms
+
+  # Runs once before the site. When it fails, the version that runs stays as it is.
+  migrate:
+    <<: *site
+    command: node scripts/migrate.mjs
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  web:
+    <<: *site
+    volumes: ["media:/media"]
+    stop_grace_period: 30s # More than the server's own 25 second limit.
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: wget -qO /dev/null http://127.0.0.1:3000/health
+      interval: 10s
+      start_period: 1m
+      start_interval: 500ms
+
+  # The only one that the world can reach. Gets the certificate for HTTPS by itself, and renews it.
+  caddy:
+    <<: *service
+    image: caddy:2.11.9-alpine
+    ports: ["80:80", "443:443", "443:443/udp"]
+    configs: [{ source: caddy, target: /etc/caddy/Caddyfile }]
+    volumes: ["caddy:/data"]
+    depends_on:
+      web: { condition: service_healthy }
+
+configs:
+  caddy:
+    # While a new version starts, whoever comes by waits for it instead of getting an error.
+    content: |
+      ${DOMAIN} {
+        reverse_proxy web:3000 {
+          lb_try_duration 30s
+        }
+      }
+
+volumes:
+  postgres:
+  media:
+  caddy:

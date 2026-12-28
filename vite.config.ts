@@ -39,6 +39,14 @@ export default defineConfig({
         tailwindcss(),
       ],
 
+  // What an operator runs beside the site, as whole files: an image needs no packages for them.
+  pack: {
+    entry: ["scripts/{migrate,moderate,check}.ts"],
+    deps: { alwaysBundle: [/./] },
+    dts: false,
+    checks: { moduleLevelDirective: false }, // "use client" means nothing here.
+  },
+
   test: {
     include: ["{src,test}/**/*.test.{ts,tsx}"],
     globalSetup: ["./test/global-setup.ts"],

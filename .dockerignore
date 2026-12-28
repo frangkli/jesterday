@@ -1,2 +1,11 @@
-.git
-test-results
+# Only what the site is built from. So no secret can get in, and nothing else starts a new build.
+*
+!migrations
+!public
+!scripts
+!src
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!vite.config.ts
