@@ -31,10 +31,10 @@ export function PersonRow({ person, action, areFollowers = false }: PersonRowPro
     >
       <PersonAvatar person={person} size={40} />
       <span className="min-w-0 grow">
-        {/* The name comes first. On a phone it has a line of its own, and elsewhere the handle gives way. */}
+        {/* On a phone the name has a line of its own. Elsewhere both give way, so that neither is only a stub. */}
         <span className="flex items-baseline gap-1.5 max-tablet:flex-col max-tablet:gap-0">
           <PersonName person={person} className="max-w-full" />
-          <span className="flex min-w-0 shrink-[999] items-baseline gap-1.5 max-tablet:max-w-full">
+          <span className="flex min-w-0 items-baseline gap-x-1.5 max-tablet:max-w-full max-narrow:flex-wrap">
             <span className="truncate text-14 text-ink-3">@{handle}</span>
             {relation?.followsYou && !areFollowers && <FollowsYou />}
           </span>
