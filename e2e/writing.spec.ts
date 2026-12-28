@@ -84,6 +84,13 @@ test("a poll goes out with its answers", async ({ page }) => {
   await page.getByRole("button", { name: "Add a poll" }).click();
   const button = page.getByRole("button", { name: "Post", exact: true });
   await expect(button).toBeDisabled();
+  // Once it is open nothing is cut off, down to the lower edge of its last button.
+  const isWhole = () =>
+    page.getByRole("button", { name: /^Open for/ }).evaluate((element) => {
+      const { left, bottom } = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(left + 20, bottom - 2));
+    });
+  await expect.poll(isWhole).toBe(true);
   await page.getByRole("textbox", { name: "Answer 1" }).fill("Tea");
   await page.getByRole("textbox", { name: "Answer 2" }).fill("Coffee");
   await page.getByRole("button", { name: "Add an answer" }).click();

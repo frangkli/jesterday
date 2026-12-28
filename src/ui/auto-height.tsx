@@ -1,7 +1,6 @@
 import { animate, useMotionValue, useReducedMotion } from "motion/react";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 
-import { cn } from "#/lib/cn.ts";
 import { settle } from "#/lib/motion.ts";
 
 /** Two changes closer together than this belong to one movement. */
@@ -28,6 +27,9 @@ export function AutoHeight({ children, className }: AutoHeightProps) {
     // Written right here. As a motion value it would be on screen a frame later than what's inside.
     const fit = () => {
       box.style.height = `${Math.round(height + extra.get())}px`;
+      // Clipped, not hidden: a hidden box would keep what is inside from sticking to its scroller. And
+      // only on the way, or it would cut off focus rings and a photo in someone's hand.
+      box.style.overflowY = extra.get() === 0 ? "visible" : "clip";
     };
     const observer = new ResizeObserver(([entry]) => {
       const before = height;
@@ -53,8 +55,7 @@ export function AutoHeight({ children, className }: AutoHeightProps) {
   }, [extra, isStill]);
 
   return (
-    // Clipped, not hidden: a hidden box would keep what is inside from sticking to its scroller.
-    <div ref={outer} className={cn("overflow-clip", className)}>
+    <div ref={outer} className={className}>
       <div ref={inner} className="flow-root">
         {children}
       </div>

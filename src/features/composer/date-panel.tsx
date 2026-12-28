@@ -285,7 +285,7 @@ export function DatePanel({
           sliding && "pointer-events-none",
         )}
       >
-        <AutoHeight className="relative">
+        <AutoHeight className="relative overflow-x-clip">
           <AnimatePresence initial={false} mode="popLayout" custom={forward}>
             {view === "list" ? (
               <Panel key="list" direction={forward}>
