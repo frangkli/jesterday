@@ -1,10 +1,11 @@
 import { Popover } from "@base-ui/react/popover";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { type KeyboardEvent, type RefObject, useDeferredValue, useId, useState } from "react";
+import { type KeyboardEvent, type RefObject, useId, useState } from "react";
 
 import { orpc } from "#/lib/api.ts";
 import { cn } from "#/lib/cn.ts";
 import { plural } from "#/lib/plural.ts";
+import { usePaused } from "#/lib/use-paused.ts";
 import type { Person } from "#/shared/contract.ts";
 import { Avatar } from "#/ui/avatar.tsx";
 import { useFloating } from "#/ui/surface.tsx";
@@ -30,6 +31,7 @@ export function tokenBefore(text: string): Token | null {
 
 /** As many as fit without scrolling. */
 const SHOWN = 6;
+const PAUSE_MS = 120;
 
 interface Suggestion {
   /** What it puts in the text. */
@@ -38,8 +40,8 @@ interface Suggestion {
 }
 
 function useMatches(token: Token | null): Suggestion[] {
-  // While someone types fast, only the last word is looked up.
-  const { kind, words = "" } = useDeferredValue(token) ?? {};
+  const paused = usePaused(token ? token.kind + token.words : "", PAUSE_MS);
+  const [kind, words] = [paused.slice(0, 1), paused.slice(1)];
   const people = useQuery({
     ...orpc.people.find.queryOptions({ input: { q: words } }),
     enabled: kind === "@",
@@ -50,10 +52,11 @@ function useMatches(token: Token | null): Suggestion[] {
     enabled: kind === "#",
     placeholderData: keepPreviousData,
   });
-  if (token?.kind === "@")
+  // The last ones stay until the next are here, but not the tags for a name.
+  if (token?.kind !== kind) return [];
+  if (kind === "@")
     return (people.data ?? []).map((person) => ({ text: `@${person.handle}`, person }));
-  if (token?.kind === "#") return (tags.data ?? []).map(({ tag }) => ({ text: `#${tag}` }));
-  return [];
+  return (tags.data ?? []).map(({ tag }) => ({ text: `#${tag}` }));
 }
 
 interface Options {
