@@ -30,18 +30,25 @@ const settings = z.object({
   DATABASE_PASSWORD: z.string({
     error: "any long password. This makes a good one: openssl rand -hex 24",
   }),
+  /** As browsers write it. Caddy gets it too, and takes even a "/" at the end for the only page there is. */
   APP_URL: z
     .string({ error: WHAT.site })
-    .refine((url) => /^https?:$/.test(URL.parse(url)?.protocol ?? ""), { error: WHAT.site })
-    .refine((url) => !url.startsWith("http:") || isLocal(url), {
+    .refine((url) => /^https?:$/.test(URL.parse(url)?.protocol ?? ""), {
+      error: WHAT.site,
+      abort: true,
+    })
+    .refine((url) => new URL(url).protocol === "https:" || isLocal(url), {
       error: "an address with https://, or browsers don’t keep people signed in",
+      abort: true,
     })
     .refine((url) => isLocal(url) || !/^[\d.]+$|^\[/.test(new URL(url).hostname), {
       error:
         "an address with a domain, such as https://example.com. Clerk doesn’t work without one",
+      abort: true,
     })
-    .refine((url) => (URL.parse(url)?.pathname ?? "/") === "/", {
-      error: "an address with nothing after the name, because the site needs one of its own",
+    .refine((url) => new URL(url).origin === url, {
+      error: ({ input }) =>
+        `${new URL(String(input)).origin}, with nothing after it. The site needs a domain or a subdomain of its own`,
     }),
   PUBLISH_EVERY_MS: z.coerce.number({ error: "a number" }).int().positive().default(1000),
   /** Sample people, whom anyone can sign in as. */

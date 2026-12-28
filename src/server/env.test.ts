@@ -52,6 +52,7 @@ test.each([
   ["the number of a server", { APP_URL: "https://203.0.113.5" }, "APP_URL"],
   ["the longer kind of number", { APP_URL: "https://[2001:db8::1]:3000" }, "APP_URL"],
   ["an address inside another site", { APP_URL: "https://example.com/social" }, "APP_URL"],
+  ["what Caddy would take for one page", { APP_URL: "https://example.com/" }, "APP_URL"],
   [
     "a public key that was cut off",
     { CLERK_PUBLISHABLE_KEY: publicKey("live", "clerk.o") },
