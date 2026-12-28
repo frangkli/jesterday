@@ -137,15 +137,7 @@ interface MoreProps {
 export function More({ query, skeleton, children }: MoreProps) {
   const { data, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
   if (!hasNextPage) return children;
-  if (isFetchNextPageError)
-    return (
-      <div className="flex flex-col items-center gap-3 py-10">
-        <p className="text-14 text-ink-2">The rest didn’t load.</p>
-        <Button size={32} onClick={() => void fetchNextPage()}>
-          Try again
-        </Button>
-      </div>
-    );
+  if (isFetchNextPageError) return <RestFailed onRetry={() => void fetchNextPage()} />;
   return (
     <>
       {/* A new one after every page, so a short page that doesn't fill the screen asks again. */}
@@ -155,6 +147,18 @@ export function More({ query, skeleton, children }: MoreProps) {
       />
       {skeleton}
     </>
+  );
+}
+
+function RestFailed({ onRetry }: { onRetry: () => void }) {
+  useBackOnline(onRetry);
+  return (
+    <div className="flex flex-col items-center gap-3 py-10">
+      <p className="text-14 text-ink-2">The rest didn’t load.</p>
+      <Button size={32} onClick={onRetry}>
+        Try again
+      </Button>
+    </div>
   );
 }
 
