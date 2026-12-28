@@ -175,10 +175,19 @@ export function useLiveUpdates() {
       }, PATIENCE_MS);
     };
 
+    /** By then it may wait half a minute before it tries again. */
+    const onOnline = () => {
+      if (!connection) return;
+      connection.abort();
+      connect();
+    };
+
     if (!document.hidden) connect();
     document.addEventListener("visibilitychange", onVisibility);
+    addEventListener("online", onOnline);
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
+      removeEventListener("online", onOnline);
       clearTimeout(patience);
       fresh.stop();
       connection?.abort();

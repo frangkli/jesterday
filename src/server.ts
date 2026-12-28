@@ -8,7 +8,7 @@ import { startBackground } from "./server/lifecycle.ts";
 
 void startBackground();
 
-const handle = createStartHandler((page) => {
+const start = createStartHandler((page) => {
   const { nonce } = page.router.options.ssr ?? {};
   // Only the scripts we wrote into the page run, and what they load. Nobody can show it inside theirs.
   page.responseHeaders.set(
@@ -21,9 +21,9 @@ const handle = createStartHandler((page) => {
 /** Which kind of address. All of it could have the name of a person in it, or the key of a file. */
 const KIND = /^\/(api\/\w+|media|health)\b/;
 
-async function respond(request: Request) {
+async function handle(request: Request) {
   try {
-    return await handle(request);
+    return await start(request);
   } catch (error) {
     if (request.signal.aborted) throw error;
     const kind = KIND.exec(new URL(request.url).pathname)?.[0];
@@ -43,6 +43,6 @@ export default createServerEntry({
     // Someone who leaves before their page is written is no error, and with a status nobody logs one.
     const { signal } = request;
     signal.addEventListener("abort", () => Object.assign(Object(signal.reason), { status: 499 }));
-    return finish(request, await respond(request));
+    return finish(request, await handle(request));
   },
 });
