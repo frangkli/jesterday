@@ -2,6 +2,7 @@ import { cn } from "#/lib/cn.ts";
 
 /** What the server understands, see `search.posts` in the contract. */
 const WAYS = [
+  ["written:2026-06", "written in this month"],
   ["“four forks”", "exactly these words"],
   ["-bread", "without this word"],
   ["bread OR soup", "one or the other"],
@@ -11,8 +12,8 @@ const WAYS = [
   ["filter:media", "with photos or a video"],
   ["filter:replies", "replies instead of posts"],
   ["min_faves:50", "with 50 likes or more"],
-  ["since:2026-12-01", "from this day on"],
-  ["until:2026-12-24", "before this day"],
+  ["since:2026-12-01", "out on this day or later"],
+  ["until:2026-12-24", "out before this day"],
 ] as const;
 
 /** For whoever wants to look closer. Nobody has to know it. */

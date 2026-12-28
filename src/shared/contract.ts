@@ -690,7 +690,8 @@ export const contract = {
     /**
      * Understands "exact words", `-without`, `OR`, `#tag`, `from:handle`, `min_faves:50` for likes,
      * `filter:follows` for people you follow, `filter:media`, and `since:2026-12-01` and
-     * `until:2026-12-24`, from the first day until before the second. Replies are only found with
+     * `until:2026-12-24` for posts that went out from the first day until before the second.
+     * `written:2026-06`, or a day, is for when they were written. Replies are only found with
      * `filter:replies`, or `to:handle` for those to one person.
      */
     posts: get("/search/posts")

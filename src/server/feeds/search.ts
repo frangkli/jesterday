@@ -31,7 +31,7 @@ const inSearch = (word: string) => {
 const unless = ({ without }: Term) => (without ? sql`NOT` : sql``);
 
 function matches(query: Query, { viewer, timeZone }: Reader) {
-  const { from, to, tags, filters, likes, since, until, words } = query;
+  const { from, to, tags, filters, likes, since, until, written, words } = query;
   const start = (day: string) => sql`(${day}::timestamp AT TIME ZONE ${timeZone})`;
   const isBy = (author: RawBuilder<unknown>, handle: string) => sql`EXISTS (
     SELECT FROM users WHERE lower(handle) = ${handle} AND id = ${author}
@@ -69,6 +69,11 @@ function matches(query: Query, { viewer, timeZone }: Reader) {
     ...(likes > 0 ? [sql`event.likes >= ${likes}`] : []),
     ...(since ? [sql`event.published_at >= ${start(since)}`] : []),
     ...(until ? [sql`event.published_at < ${start(until)}`] : []),
+    ...(written
+      ? [
+          sql`event.written_at >= ${start(written.from)} AND event.written_at < ${start(written.until)}`,
+        ]
+      : []),
   ];
   return sql`(${sql.join(rules, sql` AND `)})`;
 }

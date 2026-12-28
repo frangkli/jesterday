@@ -75,6 +75,11 @@ test("finds what went out between two days, as the reader counts them", async ()
   expect(await between("#fox since:2026-05-01 until:2026-05-02", "America/New_York")).toEqual([
     "two",
   ]);
+  // They were written 30 days before they went out.
+  expect(await between("fox written:2026-04-02")).toEqual(["three", "two"]);
+  expect(await between("fox written:2026-04-02", "America/New_York")).toEqual(["three"]);
+  expect(await between("fox written:2026-04")).toEqual(["three", "two", "one"]);
+  expect(await between("fox written:2026-05")).toEqual([]);
   // Not a day, so these are words like any other.
   for (const day of ["2026-02-30", "2026-13-01", "0000-01-01", "yesterday"])
     expect(await between(`fox since:${day}`)).toEqual([]);

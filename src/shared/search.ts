@@ -18,6 +18,8 @@ export interface Query {
   /** Days such as `2026-12-24`: from the first on, and before the second. */
   since: string | null;
   until: string | null;
+  /** The day or month it was written, as its first day and the one after its last. */
+  written: { from: string; until: string } | null;
   /** Everything else: words, "exact phrases", -without and OR. */
   words: string[];
   /** Those of the words that look like one of the above and are none, such as `filter:images`. */
@@ -34,6 +36,17 @@ function dayIn(text: string) {
   return time && new Date(time).toISOString().startsWith(text) ? text : null;
 }
 
+/** `2026-02-14`, or the whole month for `2026-02`. */
+function daysIn(text: string) {
+  const isMonth = /^\d{4}-\d\d$/.test(text);
+  const from = dayIn(isMonth ? `${text}-01` : text);
+  if (!from) return null;
+  const next = new Date(from);
+  if (isMonth) next.setUTCMonth(next.getUTCMonth() + 1);
+  else next.setUTCDate(next.getUTCDate() + 1);
+  return { from, until: next.toISOString().slice(0, 10) };
+}
+
 export function parseQuery(typed: string): Query {
   const query: Query = {
     from: [],
@@ -43,6 +56,7 @@ export function parseQuery(typed: string): Query {
     likes: 0,
     since: null,
     until: null,
+    written: null,
     words: [],
     unknown: [],
   };
@@ -64,6 +78,11 @@ export function parseQuery(typed: string): Query {
       case "until":
         if (day) query[name] = day;
         return day !== null;
+      case "written": {
+        const days = without ? null : daysIn(value);
+        if (days) query.written = days;
+        return days !== null;
+      }
       default:
         return false;
     }
