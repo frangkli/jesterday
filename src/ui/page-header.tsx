@@ -12,14 +12,7 @@ import { Wordmark } from "./logo.tsx";
 export function PageHeader({ children, line = true }: { children: ReactNode; line?: boolean }) {
   return (
     <div className="page-header sticky top-0 z-20 -mx-3 bg-page px-3 pt-[env(safe-area-inset-top)] max-tablet:mx-0 max-tablet:px-4">
-      <div
-        className={cn(
-          "relative flex h-13 items-center",
-          line && "after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-line",
-        )}
-      >
-        {children}
-      </div>
+      <div className={cn("relative flex h-13 items-center", line && "hairline")}>{children}</div>
     </div>
   );
 }

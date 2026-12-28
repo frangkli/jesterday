@@ -34,7 +34,7 @@ export function ConnectionsHeader({ handle }: { handle: string }) {
               link: <Link to={to} params={{ handle }} replace />,
             }),
           )}
-          className="[scrollbar-width:none] overflow-x-auto overflow-y-hidden border-b border-line max-[359px]:gap-4!"
+          className="hairline"
         />
       </div>
     </>

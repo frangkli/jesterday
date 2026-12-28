@@ -599,22 +599,38 @@
     animation: wait-line-mark 400ms var(--ease-pop) 720ms backwards;
   }
 
-  /* A row that scrolls sideways fades out at both ends. On the left only once it has moved. */
+  /* A row that scrolls sideways fades out at the ends where there is more of it. */
   .edge-fades {
     mask-image: linear-gradient(
       to right,
       transparent,
-      #000 var(--moved),
-      #000 calc(100% - 24px),
+      #000 var(--before),
+      #000 calc(100% - var(--after)),
       transparent
     );
   }
   @supports (animation-timeline: scroll()) {
     .edge-fades {
-      animation: moved linear both;
+      /* Not in one line: the build would add a duration of 0s, and then nothing fades. */
+      animation-name: more-before, more-after;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
       animation-timeline: scroll(self x);
-      animation-range: 0 24px;
+      animation-range:
+        0 8px,
+        calc(100% - 8px) 100%;
     }
+  }
+  @supports not (animation-timeline: scroll()) {
+    .edge-fades {
+      --after: 24px;
+      padding-right: 24px;
+    }
+  }
+
+  /* Under a header, and under tabs. Part of its box, so the mark of the chosen tab lies on it. */
+  .hairline {
+    box-shadow: inset 0 -1px 0 var(--line);
   }
 
   .photo-edge::after {
@@ -659,14 +675,24 @@
   }
 }
 
-@property --moved {
+@property --before {
   syntax: "<length>";
   inherits: false;
   initial-value: 0px;
 }
-@keyframes moved {
+@property --after {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes more-before {
   to {
-    --moved: 24px;
+    --before: 24px;
+  }
+}
+@keyframes more-after {
+  from {
+    --after: 24px;
   }
 }
 @keyframes passing-days {

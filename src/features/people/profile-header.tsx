@@ -289,7 +289,7 @@ function ProfileTabs({ profile, isMine }: { profile: Profile; isMine: boolean })
             ),
           }),
         )}
-        className="[scrollbar-width:none] overflow-x-auto overflow-y-hidden border-b border-line max-[359px]:gap-4!"
+        className="hairline"
       />
       {/* Your own posts come in by themselves. */}
       {tab.value === "posts" && !isMine && <NewOnProfile profile={profile} />}

@@ -110,7 +110,7 @@ function Results({ q, tab }: SearchPageProps) {
   const tagged = isTag(q);
   return (
     <SearchedFor value={wordsIn(q)}>
-      <div className="flex items-center border-b border-line max-tablet:mx-4">
+      <div className="hairline flex items-center max-tablet:mx-4">
         <Tabs
           value={tab}
           // Nobody is called like a tag.
