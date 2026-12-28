@@ -36,25 +36,44 @@ From `src/shell` down to `src/lib` each folder may import the ones below it, and
 ## Conventions
 
 - `vp run check` must pass: format, lint and types. Never use `tsrs --fast`, it can miss errors.
+- Comments say why, in plain words. No comment if the code already says it.
+- Dates cross the API as ISO text. The server decides what time it is.
+
+### API and server
+
 - `/api/v1` only grows. Never rename, remove or tighten something in `src/shared/contract.ts`.
 - A new route needs an input in `test/routes.ts` and, if it reads or is about a post, a line in `test/leaks.test.ts`. Tests fail until it has them.
-- Dates cross the API as ISO text. The server decides what time it is, and the reader's time zone when a day begins: use `startOfDay` and `endOfDay` from `src/server/zone.ts` in queries.
+- The reader's time zone says when a day begins: use `startOfDay` and `endOfDay` from `src/server/zone.ts` in queries.
 - Transactions go through `transact` in `src/server/db.ts`. Lock posts before people, newer posts before older ones, and people by id.
-- A change on its way to the server is laid over the cached data, not written into it. See `src/lib/posts.ts`.
-- What pages ask for is in `src/lib/queries.ts`, for a route's loader and its components alike. Use `load` and `orNotFound` from `src/lib/load.ts` in a loader.
-- Lists of posts are a `Feed`, lists of people a `PeopleList`, anything else long uses `Rows`. They draw only what is near the screen.
-- A dialog is a `SharedDialog` with a handle from `createDialog`. When closing would lose something, what is in it says so with `useUnsaved`. For a yes or no there is `ask`.
-- What comes and goes while someone writes is an `Unfold`, and a box that follows the height of what is in it an `AutoHeight`. They go together.
-- When rows of a list change places, wrap the list in `Gliding`. `Rows` does so itself. Buttons that switch something on and off are a `StateButton`.
-- What someone puts away leaves a line with Undo in its place in lists that are `Selective`, through `foldPost`. Elsewhere a toast says it.
-- Videos and GIFs play through `src/features/feed/autoplay.ts`, which knows what is on screen, who asked for less movement and who saves data.
-- Everything that opens over a page calls `useLayer`, so the browser's Back button closes it. What is not in the first HTML goes into `src/shell/overlays.tsx`, or `member-overlays.tsx` when it takes an account to open it.
-- Write `component:` in the route file itself, or the page ends up in the script that everybody loads first. A test in `e2e/rest.spec.ts` watches how much that is.
-- What the browser keeps goes through `src/lib/storage.ts`, under a name that ends with the id of whose it is. It goes when they sign out.
-- To hear what the server says while a page is open, use `useLiveEvent` from `src/lib/live.ts`.
-- Dates people read go through `src/lib/dates.ts` with `useClock()`, or `Age` and `Day` from `src/ui/time.tsx`. Never `toLocaleString`: the server is in another time zone.
 - What reaches other people at once has a limit: `checkPace` in `src/server/pace.ts`.
 - Something that several server processes must know goes through `announce` in `src/server/bus.ts`, inside the transaction.
+
+### Data in the browser
+
+- What pages ask for is in `src/lib/queries.ts`, for a route's loader and its components alike. Use `load` and `orNotFound` from `src/lib/load.ts` in a loader.
+- A change on its way to the server is laid over the cached data, not written into it. See `src/lib/changes.ts`.
+- To hear what the server says while a page is open, use `useLiveEvent` from `src/lib/live.ts`.
+- What the browser keeps goes through `src/lib/storage.ts`, under a name that ends with the id of whose it is. It goes when they sign out.
+
+### Pages and lists
+
+- Write `component:` in the route file itself, or the page ends up in the script that everybody loads first. A test in `e2e/rest.spec.ts` watches how much that is.
+- What is not in the first HTML goes into `src/shell/overlays.tsx`, or `member-overlays.tsx` when it takes an account to open it.
+- Lists of posts are a `Feed`, lists of people a `PeopleList`, anything else long uses `Rows`. They draw only what is near the screen.
+- When rows of a list change places, wrap the list in `Gliding`. `Rows` does so itself.
+- What someone puts away leaves a line with Undo in its place in lists that are `Selective`, through `foldPost`. Elsewhere a toast says it.
+
+### Dialogs and buttons
+
+- A dialog is a `SharedDialog` with a handle from `createDialog`. When closing would lose something, what is in it says so with `useUnsaved`. For a yes or no there is `ask`.
+- Everything that opens over a page calls `useLayer`, so the browser's Back button closes it.
+- Buttons that switch something on and off are a `StateButton`.
+- What comes and goes while someone writes is an `Unfold`, and a box that follows the height of what is in it an `AutoHeight`. They go together.
+
+### Looks and words
+
 - Colours, sizes and timings come from `src/styles.css` and `src/lib/motion.ts`. What changes colour under a mouse has `press` or `hover-fade`. Sizes for fingers go by `touch:`, the layout of a phone by `max-tablet:`.
+- The time between writing and reading is drawn as a `WaitLine`, wherever there is room for it.
+- Dates people read go through `src/lib/dates.ts` with `useClock()`, or `Age` and `Day` from `src/ui/time.tsx`. Never `toLocaleString`: the server is in another time zone.
 - A photo that can fail to load is a `Picture`. Words of a post that can't be pressed are `PartWords`.
-- Comments say why, in plain words. No comment if the code already says it.
+- Videos and GIFs play through `src/features/feed/autoplay.ts`, which knows what is on screen, who asked for less movement and who saves data.

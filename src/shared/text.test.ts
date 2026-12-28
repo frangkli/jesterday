@@ -1,6 +1,7 @@
 /**
  * The tables at the bottom are the published twitter-text conformance cases
- * (https://github.com/twitter/twitter-text/tree/master/conformance, Copyright 2018 Twitter, Inc., Apache-2.0).
+ * (https://github.com/twitter/twitter-text/tree/master/conformance, Copyright 2018 Twitter, Inc., Apache-2.0,
+ * see LICENSES/Apache-2.0.txt).
  * Left out: @user/list slugs (jesterday has no list mentions) and one 12,000 character URL, rebuilt below.
  */
 import assert from "node:assert/strict";

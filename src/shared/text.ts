@@ -1,10 +1,10 @@
 /**
- * Post text rules: weighted length and entity extraction. No dependencies; runs in browsers and Workers.
+ * How long a text counts, and the links, mentions and hashtags in it. For browsers and servers.
  *
  * The URL, mention, hashtag and cashtag grammar follows twitter-text 3.1.0
- * (https://github.com/twitter/twitter-text, Copyright 2018 Twitter, Inc., Apache-2.0), rewritten for
- * modern RegExp with a linear-time host scanner. Needs lookbehind and `u` property escapes
- * (Chrome 64+, Firefox 78+, Safari 16.4+).
+ * (https://github.com/twitter/twitter-text, Copyright 2018 Twitter, Inc., Apache-2.0, see
+ * LICENSES/Apache-2.0.txt), rewritten for modern RegExp with a scanner for hosts that takes linear
+ * time. Needs lookbehind and `u` property escapes (Chrome 64+, Firefox 78+, Safari 16.4+).
  *
  * Offsets are UTF-16 code units, so `text.slice(start, end) === entity.text`.
  */
