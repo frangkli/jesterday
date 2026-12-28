@@ -141,7 +141,7 @@ function ListRow({ list, grip }: ListRowProps) {
     .filter(Boolean)
     .join(" · ");
   return (
-    <div className="group/list relative -mx-2 flex items-center gap-1 rounded-lg bg-page transition-shadow duration-160 hover:bg-[color-mix(in_srgb,var(--page),var(--ink)_4%)] in-data-held:shadow-floating max-tablet:mx-0">
+    <div className="group/list relative -mx-2 flex items-center gap-1 rounded-lg bg-page transition-shadow duration-160 hover:bg-[color-mix(in_srgb,var(--page),var(--ink)_4%)] in-data-held:shadow-floating max-tablet:mx-0 max-tablet:pr-0.5">
       <Link
         to="/lists/$listId"
         params={{ listId: id }}
@@ -177,7 +177,8 @@ function ListRow({ list, grip }: ListRowProps) {
           onClick={() => pin(list, !mine.pinned)}
           className={cn("w-6!", mine.pinned ? "text-ink!" : "text-ink-3")}
         >
-          <PinIcon filled={mine.pinned} />
+          {/* On a phone the room that a finger has around it may not reach past the screen. */}
+          <PinIcon filled={mine.pinned} className="max-tablet:translate-x-0.5" />
         </IconButton>
       </Tooltip>
     </div>
