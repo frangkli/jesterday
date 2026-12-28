@@ -71,10 +71,11 @@ function Choices({ person }: { person: Person }) {
 /** Makes a list with this person in it, without leaving. */
 function NewList({ person }: { person: Person }) {
   const client = useQueryClient();
-  const [name, setName] = useState("");
+  // Added again as it is, because no answer came, it is still one list.
+  const [{ id, name }, setList] = useState(() => ({ id: newId(), name: "" }));
+  const setName = (next: string) => setList({ id: newId(), name: next });
   const { mutate, isPending } = useMutation({
     mutationFn: async () => {
-      const id = newId();
       await api.lists.create({ id, name, description: "", private: false });
       await api.lists.setMember({ id, personId: person.id, on: true });
     },
