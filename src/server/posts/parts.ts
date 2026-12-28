@@ -21,9 +21,9 @@ export interface StoredPart {
 }
 
 /**
- * Where a writer's own preview is in `link_cards`. Once a post with that link is out, everyone shares
- * the one under the address alone. Before that, one to share would tell that somebody has a post
- * waiting. No address begins with an id and a space, so the two can't be mixed up.
+ * Where a writer's own preview is in `link_cards`. Nobody else gets it: a card that is there already
+ * would tell that somebody has a post waiting. Once a post with that link is out, everyone shares the
+ * one under the address alone. No address begins with an id and a space, so they can't be mixed up.
  */
 export const cardKey = (writer: string, address: string) => `${writer} ${address}`;
 
