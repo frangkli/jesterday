@@ -30,7 +30,7 @@ export function useGoBack() {
 export function BackButton() {
   const goBack = useGoBack();
   return (
-    <IconButton label="Back" data-back onClick={goBack} className="mr-1.5 -ml-2 text-ink">
+    <IconButton label="Back" data-back onClick={goBack} className="mr-2.5 -ml-3 text-ink">
       <BackIcon />
     </IconButton>
   );

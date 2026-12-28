@@ -58,7 +58,7 @@ const Place = ({ to, words, children }: PlaceProps) => (
   <Link to={to} className={rowClass}>
     <span className="grow">{children}</span>
     {words && <span className="truncate text-14 text-ink-3 max-tablet:hidden">{words}</span>}
-    <ChevronRightIcon className="-mr-1 shrink-0 text-ink-3" />
+    <ChevronRightIcon className="-mr-1.25 shrink-0 text-ink-3" />
   </Link>
 );
 

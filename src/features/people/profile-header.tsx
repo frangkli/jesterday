@@ -93,7 +93,7 @@ export function ProfileHeader({ handle }: { handle: string }) {
               {relation?.followsYou && <FollowsYou />}
             </p>
           </div>
-          <div className="-mr-2 flex flex-wrap items-center justify-end gap-1">
+          <div className="-mr-2.75 flex flex-wrap items-center justify-end gap-1">
             {isMine ? (
               <EditProfileButton />
             ) : (
@@ -190,7 +190,7 @@ function Bar({ profile, isMine, isPast }: BarProps) {
         // On a phone there is no navigation at the side to hold it.
         <span className="tablet:hidden">
           <AccountButton>
-            <IconButton label="Your account" className="-mr-2">
+            <IconButton label="Your account" className="-mr-2.75">
               <SettingsIcon className="size-4.5" />
             </IconButton>
           </AccountButton>
