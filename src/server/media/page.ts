@@ -6,6 +6,8 @@ import { type Answer, getPublic, type Internet, publicUrl, readUpTo } from "./pu
 const PAGE_TIME = 6_000;
 /** Some large sites put a lot of script before the lines we need. */
 const PAGE_BYTES = 1_000_000;
+/** As in browsers. Without an end, a page of nothing but open tags keeps the whole server busy. */
+const DEEPEST = 512;
 
 export interface Page {
   /** Where we ended up after redirects. What the page itself claims is not to be trusted. */
@@ -33,7 +35,7 @@ export async function readPage(address: string, via?: Internet): Promise<Page | 
 
 async function readText(answer: Answer, type: string) {
   const bytes = await readUpTo(answer, PAGE_BYTES, /<\/head\s*>/i);
-  const charset = /charset\s*=\s*["']?\s*([\w-]+)/i;
+  const charset = /charset\s*=[\s"']*([\w-]+)/i;
   const inPage = charset.exec(bytes.toString("latin1", 0, 2048));
   const name = (charset.exec(type) ?? inPage)?.[1] ?? "utf-8";
   try {
@@ -51,7 +53,7 @@ export function parsePage(html: string, url: URL): Page | null {
   let base = url.href;
   const parser = new Parser({
     onopentag(tag, { property, name, content, href }) {
-      open.push(tag);
+      if (open.push(tag) > DEEPEST) throw new Error("This page is nested too deep");
       const key = (property ?? name ?? "").trim().toLowerCase();
       // The first one counts, also when a page lists several pictures.
       if (tag === "meta" && content && !meta.has(key)) meta.set(key, oneLine(content));

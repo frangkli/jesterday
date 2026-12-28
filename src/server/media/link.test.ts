@@ -45,6 +45,7 @@ const server = http.createServer((request, response) => {
         ]),
         "text/html",
       ),
+    "/deep": () => html(`${"<b>".repeat(100_000)}${"</i>".repeat(100_000)}`),
     "/slow": () => response.writeHead(200, { "content-type": "text/html" }).write("<title>"),
     "/endless": () => {
       response.writeHead(200, { "content-type": "text/html" });
@@ -193,12 +194,13 @@ test("a name that changes its answer is not trusted twice", async () => {
   expect(card).toMatchObject({ title: "Tide & time", image: null });
 });
 
-test("pages that are slow, endless or say nothing useful get no card", async () => {
+test("pages that are slow, endless, bottomless or say nothing useful get no card", async () => {
   expect(await preview("http://a.example.org/missing")).toBeNull();
   expect(await preview("http://a.example.org/svg")).toBeNull();
   expect(await preview("http://a.example.org/tide.webp")).toBeNull();
   expect(await preview("http://a.example.org/endless")).toBeNull();
   const started = Date.now();
+  expect(await preview("http://a.example.org/deep")).toBeNull();
   expect(await preview("http://a.example.org/slow")).toBeNull();
   expect(Date.now() - started).toBeLessThan(2000);
 });
