@@ -232,7 +232,8 @@ export function Calendar({ value, range, onSelect, onDone, busy }: CalendarProps
                     key={shown.month}
                     data-month={shown.month}
                     className="grid grid-cols-7"
-                    initial={{ x: shown.direction * 28, opacity: 0 }}
+                    // Half there from the start, or the grid would blink with every month.
+                    initial={{ x: shown.direction * 28, opacity: 0.5 }}
                     animate={{ x: 0, opacity: 1 }}
                     // The last month is gone at once. Its numbers on top of these would be a blur.
                     exit={{ opacity: 0, transition: { duration: 0 } }}
