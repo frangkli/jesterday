@@ -14,7 +14,7 @@ x-site: &site
   cap_drop: [ALL]
   env_file: .env
   environment:
-    DATABASE_URL: postgres://postgres@postgres/app
+    DATABASE_URL: postgres://site@postgres/app
     DATABASE_PASSWORD: ${DATABASE_PASSWORD} # The same one that Postgres gets.
 
 services:
@@ -24,6 +24,8 @@ services:
     environment:
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
       POSTGRES_DB: app
+    configs:
+      - { source: account, target: /docker-entrypoint-initdb.d/account.sh }
     volumes: ["postgres:/var/lib/postgresql"]
     shm_size: 256m # Docker's 64 MB is too little for what Postgres sorts in parallel.
     stop_grace_period: 1m # It writes down everything first.
@@ -67,6 +69,13 @@ services:
       web: { condition: service_healthy }
 
 configs:
+  account:
+    # The site owns its database, and has no say over the rest of the server. Runs the first time only.
+    content: |
+      psql -v ON_ERROR_STOP=1 -v password="$$POSTGRES_PASSWORD" <<'SQL'
+      CREATE ROLE site LOGIN PASSWORD :'password';
+      ALTER DATABASE app OWNER TO site;
+      SQL
   caddy:
     # While a new version starts, whoever comes by waits for it instead of getting an error.
     content: |

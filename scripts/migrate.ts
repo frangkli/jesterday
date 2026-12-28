@@ -51,7 +51,7 @@ export async function migrate(
 }
 
 const REFUSED = `It keeps the first password it got. Put that one back into .env, or make it take the new one:
-  docker compose exec postgres psql -U postgres -c '\\password postgres'`;
+  docker compose exec postgres psql -U postgres -c '\\password site'`;
 
 if (import.meta.main) {
   // Looks at all settings, not only the one it needs. This runs first, and what would stop the site
