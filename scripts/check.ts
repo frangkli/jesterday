@@ -29,7 +29,12 @@ const Domains = z.object({ data: z.array(z.object({ frontend_api_url: z.string()
  * Clerk and the bucket. Says of each whether it works, and if not, what to do.
  */
 export async function check(ask = fetch) {
-  const { APP_URL = "", CLERK_PUBLISHABLE_KEY = "", CLERK_SECRET_KEY = "" } = env();
+  const {
+    APP_URL = "",
+    CLERK_PUBLISHABLE_KEY = "",
+    CLERK_SECRET_KEY = "",
+    SIGN_IN_WITH_X: showsX,
+  } = env();
   const clerk = Buffer.from(CLERK_PUBLISHABLE_KEY.slice("pk_test_".length), "base64")
     .toString()
     .replace("$", "");
@@ -60,10 +65,11 @@ export async function check(ask = fetch) {
     const { attributes, social } = Settings.parse(await answer.json()).user_settings;
     const { email_address: email, ...others } = attributes;
     const required = Object.keys(others).filter((name) => others[name]?.required);
+    const hasX = social.oauth_x?.enabled ?? false;
     return [
       ...(email?.verifications.includes("email_code")
         ? []
-        : ["Turn on “Sign-up with email”, verified with an “Email verification code”."]),
+        : ["Turn on “Verify at sign-up”, with an “Email verification code”."]),
       ...(email?.first_factors.includes("email_code")
         ? []
         : ["Turn on “Sign-in with email”, with an “Email verification code”."]),
@@ -71,7 +77,12 @@ export async function check(ask = fetch) {
         (name) =>
           `Clerk wants a ${name.replaceAll("_", " ")}, which our page doesn’t ask for. Turn it off.`,
       ),
-      ...(social.oauth_x?.enabled ? [] : ["“Continue with X” leads nowhere. Add X there."]),
+      ...(showsX && !hasX
+        ? ["“Continue with X” leads nowhere. Add X at Clerk, or set SIGN_IN_WITH_X to false."]
+        : []),
+      ...(hasX && !showsX
+        ? ["X is set up at Clerk, but there is no button for it. Set SIGN_IN_WITH_X to true."]
+        : []),
     ];
   }
 
@@ -101,7 +112,11 @@ export async function check(ask = fetch) {
   for (const [what, look, hint] of [
     [`The site at ${APP_URL}`, site, "Does the domain point here, and are ports 80 and 443 open?"],
     ["The keys from Clerk", keys, "Can this server reach the internet?"],
-    [`Sign-in, from ${clerk}`, signIn, "Add the DNS records that Clerk shows under “Domains”."],
+    [
+      `Sign-in, from ${clerk}`,
+      signIn,
+      "Add the DNS records from Clerk’s page “Domains”. Then press “Deploy certificates” on its home page.",
+    ],
     ["Photos and videos", uploads, "Does what comes before this work?"],
   ] as const) {
     const problems = await look().catch((error: unknown) => [`${reasonOf(error)}. ${hint}`]);

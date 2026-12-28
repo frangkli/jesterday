@@ -67,6 +67,7 @@ function show() {
       signIn: false,
       local: true,
       clerkKey: null,
+      signInWithX: false,
       klipyKey: null,
       termsUrl: null,
       privacyUrl: null,

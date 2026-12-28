@@ -4,6 +4,8 @@ import path from "node:path";
 
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vite-plus/test";
 
+import { env } from "#/server/env.ts";
+
 import { check } from "../scripts/check.ts";
 import { CLERK_HOST, startClerk } from "./clerk.ts";
 import { createDatabase } from "./database.ts";
@@ -15,7 +17,7 @@ const email = { required: true, first_factors: ["email_code"], verifications: ["
 const off = { required: false, first_factors: [], verifications: [] };
 const GOOD = {
   attributes: { email_address: email, password: off, username: off },
-  social: { oauth_x: { enabled: true } },
+  social: {},
 };
 
 let database: Awaited<ReturnType<typeof createDatabase>>;
@@ -27,15 +29,15 @@ beforeAll(async () => {
   database = await createDatabase();
   clerk = await startClerk();
   files = await mkdtemp(path.join(tmpdir(), "media-"));
-  const env = {
+  const ours = {
     DATABASE_URL: database.url,
     LOCAL_TOOLS: "",
     APP_URL: SITE,
     MEDIA_DIR: files,
     ...clerk.env,
   };
-  Object.assign(process.env, env);
-  ({ url } = await startServer(env));
+  Object.assign(process.env, ours);
+  ({ url } = await startServer(ours));
 });
 afterAll(async () => {
   stopServers();
@@ -45,6 +47,7 @@ afterAll(async () => {
 });
 beforeEach(() => {
   settings = GOOD;
+  env().SIGN_IN_WITH_X = false;
 });
 
 /** The internet, with our server at the address of the site and settings of our own at Clerk's. */
@@ -69,13 +72,19 @@ test("says what to change at Clerk", async () => {
       email_address: off,
       phone_number: { ...off, required: true },
     },
-    social: {},
+    social: { oauth_x: { enabled: true } },
   };
   expect(await run()).toEqual([
-    "Turn on “Sign-up with email”, verified with an “Email verification code”.",
+    "Turn on “Verify at sign-up”, with an “Email verification code”.",
     "Turn on “Sign-in with email”, with an “Email verification code”.",
     "Clerk wants a phone number, which our page doesn’t ask for. Turn it off.",
-    "“Continue with X” leads nowhere. Add X there.",
+    "X is set up at Clerk, but there is no button for it. Set SIGN_IN_WITH_X to true.",
+  ]);
+  env().SIGN_IN_WITH_X = true;
+  expect(await run()).not.toContainEqual(expect.stringContaining("X"));
+  settings = GOOD;
+  expect(await run()).toEqual([
+    "“Continue with X” leads nowhere. Add X at Clerk, or set SIGN_IN_WITH_X to false.",
   ]);
 });
 

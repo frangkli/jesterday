@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import { cn } from "#/lib/cn.ts";
+import { useMe } from "#/lib/me.ts";
 import { startOver } from "#/lib/session.ts";
 import { useTypedEarly } from "#/lib/typed-early.ts";
 import { Button, TextButton } from "#/ui/button.tsx";
@@ -29,7 +30,7 @@ interface RealAccountsProps {
   isBackFromX: boolean;
 }
 
-/** Signing in with X, or with a code by email. The first time it also makes the account. */
+/** Signing in with a code by email, or with X. The first time it also makes the account. */
 export const RealAccounts = (props: RealAccountsProps) => (
   <Clerk hasDialogs>
     <Ways {...props} />
@@ -63,6 +64,7 @@ function Ways({ title, next, isBackFromX }: RealAccountsProps) {
 
 function FirstStep({ flow, title }: { flow: ClerkFlow; title: string }) {
   const { step, busy, problem, isBroken, continueWithX, sendCode } = flow;
+  const { signInWithX } = useMe().features;
   const [email, setEmail] = useState(flow.email);
   const field = useRef<HTMLInputElement>(null);
   useTypedEarly(field, setEmail);
@@ -82,20 +84,24 @@ function FirstStep({ flow, title }: { flow: ClerkFlow; title: string }) {
       ) : (
         <>
           <StepTitle title={title} />
-          <Button
-            variant="solid"
-            size={44}
-            disabled={busy !== undefined}
-            onClick={() => void continueWithX()}
-            className="w-full"
-          >
-            <XLogo />
-            {busy === "x" ? "Opening X…" : "Continue with X"}
-          </Button>
-          {problem?.action === "x" && <Note flow={flow} about={["x"]} />}
-          <p className="my-5 flex items-center gap-3 text-13 text-ink-3 before:h-px before:grow before:bg-line after:h-px after:grow after:bg-line">
-            or
-          </p>
+          {signInWithX && (
+            <>
+              <Button
+                variant="solid"
+                size={44}
+                disabled={busy !== undefined}
+                onClick={() => void continueWithX()}
+                className="w-full"
+              >
+                <XLogo />
+                {busy === "x" ? "Opening X…" : "Continue with X"}
+              </Button>
+              {problem?.action === "x" && <Note flow={flow} about={["x"]} />}
+              <p className="my-5 flex items-center gap-3 text-13 text-ink-3 before:h-px before:grow before:bg-line after:h-px after:grow after:bg-line">
+                or
+              </p>
+            </>
+          )}
         </>
       )}
       <form onSubmit={submit} className="flex flex-col gap-2.5">

@@ -61,6 +61,8 @@ const settings = z.object({
       error: "the whole JWKS Public Key from Clerk, with its first and last line",
     })
     .optional(),
+  /** Whether X is set up at Clerk. X charges for it, so many sites do without. */
+  SIGN_IN_WITH_X: z.stringbool({ error: "true or false" }).default(false),
 
   /** Uploads go to this folder, unless there is a bucket. */
   MEDIA_DIR: z.string().default(".data/media"),

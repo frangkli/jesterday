@@ -31,6 +31,7 @@ export async function loadMe(db: Database, { viewer, headers }: Asker): Promise<
   const features = {
     signIn: publicKey() !== null,
     clerkKey: publicKey(),
+    signInWithX: env().SIGN_IN_WITH_X,
     local: env().LOCAL_TOOLS,
     klipyKey: env().KLIPY_KEY ?? null,
     termsUrl: env().TERMS_URL ?? null,

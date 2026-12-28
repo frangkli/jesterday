@@ -89,6 +89,7 @@ test("someone signs in and posts a photo, which outlives the server until it is 
   await page.goto("/sign-in");
   await expect(page.getByRole("link", { name: "Terms" })).toHaveAttribute("href", TERMS);
   await expect(page.getByRole("link", { name: "Privacy" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Continue with X" })).toHaveCount(0);
   await page.getByRole("textbox", { name: "Email address" }).fill("ann@example.com");
   await page.getByRole("button", { name: "Continue with email" }).click();
   await page.getByRole("textbox", { name: "The code from the email" }).fill(RIGHT_CODE);

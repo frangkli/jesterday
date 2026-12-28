@@ -41,6 +41,7 @@ export default defineRailway(() => {
       CLERK_PUBLISHABLE_KEY: preserve(),
       CLERK_SECRET_KEY: preserve(),
       CLERK_JWT_KEY: preserve(),
+      SIGN_IN_WITH_X: preserve(),
       KLIPY_KEY: preserve(),
       TERMS_URL: preserve(),
       PRIVACY_URL: preserve(),

@@ -17,6 +17,7 @@ const test = base.extend<{ clerk: Clerk }, { server: void }>({
       const clerk = await startClerk();
       const app = await startApp(place.otherPort, {
         ...clerk.env,
+        SIGN_IN_WITH_X: "true",
         LOCAL_TOOLS: "false",
         APP_URL: ORIGIN,
       });
