@@ -1,4 +1,5 @@
-@import "tailwindcss";
+/* Only what is in here. Left to itself it reads every file that Git doesn’t ignore, tests and documents too. */
+@import "tailwindcss" source(".");
 
 @font-face {
   font-family: "Hanken Grotesk";
