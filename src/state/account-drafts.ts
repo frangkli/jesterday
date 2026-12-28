@@ -123,18 +123,24 @@ export function useOpenAccountDraft() {
 export function useDeleteAccountDraft() {
   const client = useQueryClient();
   const refresh = () => client.invalidateQueries({ queryKey: draftsQuery.queryKey });
-  return async ({ id, body }: AccountDraft) => {
+  return async (draft: AccountDraft) => {
+    const { id, body } = draft;
     client.setQueryData(draftsQuery.queryKey, (drafts) => drafts?.filter((one) => one.id !== id));
+    const undo = async () => {
+      try {
+        await api.drafts.save({ id, body });
+        await refresh();
+      } catch (error) {
+        const again = { label: "Try again", onClick: () => void undo() };
+        toast(explain(error, "The draft didn’t come back."), again, "note");
+      }
+    };
     try {
       await api.drafts.remove({ id });
-      const undo = async () => {
-        await api.drafts.save({ id, body }).catch((error: unknown) => {
-          toast(explain(error, "The draft didn’t come back."), undefined, "note");
-        });
-        await refresh();
-      };
       toast("Draft deleted", { label: "Undo", onClick: () => void undo() });
     } catch (error) {
+      // The list puts them in order.
+      client.setQueryData(draftsQuery.queryKey, (drafts) => drafts && [...drafts, draft]);
       toast(explain(error, "The draft is still there."), undefined, "note");
       await refresh();
     }
