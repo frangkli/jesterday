@@ -54,6 +54,14 @@ test("a repost that someone takes back becomes a note, and the post stays", asyn
   ]);
 });
 
+test("a page that is back online connects again at once", async () => {
+  await after([row(post("one"))], { kind: "deleted", id: "one" });
+  // Only a new connection takes this.
+  events.push({ kind: "resync" });
+  dispatchEvent(new Event("online"));
+  await vi.waitFor(() => expect(events).toEqual([]));
+});
+
 test("your own repost is live once it went out", async () => {
   const event = { id: "again", authorId: "me", repostOf: "one" };
   expect(await after([row(post("one", { mine }))], { kind: "published", ...event })).toMatchObject([
