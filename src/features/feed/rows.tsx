@@ -132,9 +132,9 @@ interface PlaceProps {
   isLater: boolean;
 }
 
-const Place = memo(function Place({ name, item, row: Row, isLater, ...first }: PlaceProps) {
+const Place = memo(function Place({ name, item, row: Row, hole: firstHole, isLater }: PlaceProps) {
   const box = useRef<HTMLDivElement>(null);
-  const [hole, setHole] = useState(isLater ? USUAL : first.hole);
+  const [hole, setHole] = useState(isLater ? USUAL : firstHole);
 
   // Unless someone was faster than the list, and is waiting at its end.
   useLayoutEffect(() => {
