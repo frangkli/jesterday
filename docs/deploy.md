@@ -89,7 +89,7 @@ railway config apply
 
 Then:
 
-1. `railway domain example.com --service web`, with your domain. It prints the DNS records to add.
+1. `railway domain social.example.com --service web`, with your domain. It prints the DNS records to add. A domain with nothing in front, such as `example.com`, only works where its DNS records can point to another name. Cloudflare and Namecheap can do that. GoDaddy, Squarespace, Hostinger and Route 53 can’t, so use a name in front there.
 2. On Railway, open `web` and its **Variables**. Add `APP_URL`, `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`, and any others you want from the [settings](#settings). Everything about the database and the bucket is there already.
 3. `railway up --service web` sends the code, builds it and starts it. If a setting is wrong, the log says which one, and what ran before goes on.
 
@@ -110,17 +110,19 @@ If the domain doesn’t answer, the reason is usually in `docker compose logs ca
 
 ## Looking after it
 
-|                      | On a server, in the folder `deploy`           | On Railway                                                |
-| -------------------- | --------------------------------------------- | --------------------------------------------------------- |
-| Read the log         | `docker compose logs --follow --tail 100 web` | `railway logs --service web`                              |
-| Is it well?          | `docker compose ps`                           | **Deployments** of `web`                                  |
-| Take a newer version | `git pull && ./up.sh`                         | `git pull && railway up --service web`                    |
-| Go back              | `git checkout <version> && ./up.sh`           | The three dots beside an earlier deployment, **Rollback** |
-| Change a setting     | Change `.env`, then `./up.sh`                 | **Variables** of `web`                                    |
+|                      | On a server, in the folder `deploy`           | On Railway                                                                                |
+| -------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Read the log         | `docker compose logs --follow --tail 100 web` | `railway logs --service web`                                                              |
+| Is it well?          | `docker compose ps`                           | **Deployments** of `web`                                                                  |
+| Take a newer version | `git pull && ./up.sh`                         | `git pull && railway up --service web`                                                    |
+| Go back              | `git checkout <version> && ./up.sh`           | The three dots beside an earlier deployment, **Rollback**. On the Hobby plan for 72 hours |
+| Change a setting     | Change `.env`, then `./up.sh`                 | **Variables** of `web`                                                                    |
 
 **A newer version** changes the database first, while the old one still runs. If that fails, the database stays as it was and the old version goes on. Otherwise the new one takes over. On a server, a page that is asked for in that moment takes about 3 seconds longer. Make a [backup](#backups) before.
 
-**Going back** works without touching the database. After an upgrade, the last line of `up.sh` says which version ran before, and the command that brings it back. What the newer version added to it stays there, unused. `git switch main` leads forward again.
+The first `railway ssh` asks to register an SSH key of yours with Railway.
+
+**Going back** works without touching the database. What the newer version added to it stays there, unused. After an upgrade, the last line of `up.sh` says which version ran before, and the command that brings it back. `git switch main` leads forward again.
 
 **Space.** The log keeps the last 100 MB of each part. Old versions stay on the disk until you run `docker image prune` and `docker builder prune`.
 
@@ -174,7 +176,7 @@ This replaces the whole database with the one from the backup. Posts that came d
 
 ### On Railway
 
-Open the database and its tab **Backups**. Choose a schedule: on the Hobby plan there is none at first. **Restore** is in the same place. The bucket has no backups. Copy it with a tool like [rclone](https://rclone.org/s3/) and the keys in its tab **Credentials**.
+Open the database and its tab **Backups**. Choose a schedule: on the Hobby plan there is none at first. **Restore** is in the same place, and only prepares it: nothing is restored until you press **Deploy** at the top of the project. The bucket has no backups. Copy it with a tool like [rclone](https://rclone.org/s3/) and the keys in its tab **Credentials**.
 
 ## Settings
 
