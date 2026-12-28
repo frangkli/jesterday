@@ -34,7 +34,7 @@ test("a page is the same in the browser when the database is slow", async ({
   page,
   baseURL,
 }) => {
-  await signIn(context, "frangkli");
+  await signIn(context, "remy");
   await page.goto("/kofimensah");
   const post = await postsOf(page).first().getAttribute("data-post");
   await page.goto("/lists");

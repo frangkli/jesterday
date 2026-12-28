@@ -14,7 +14,7 @@ import { startServer, stopServers } from "./server.ts";
 import { createWorld, type World } from "./world.ts";
 
 // The production build on the sample data, as a browser uses it: over HTTP, with a cookie.
-const ME = "frangkli";
+const ME = "remy";
 let world: World;
 let url: string;
 beforeAll(async () => {

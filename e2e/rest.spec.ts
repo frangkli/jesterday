@@ -6,7 +6,7 @@ import { open, postsOf, signIn } from "./people.ts";
 import { as, goOut, rowOf, unique } from "./posts.ts";
 
 test("after signing out, Back shows nothing of the person who left", async ({ context, page }) => {
-  await signIn(context, "frangkli");
+  await signIn(context, "remy");
   await open(page, "/scheduled");
   await expect(page.getByRole("main").getByRole("article").first()).toBeVisible();
   await page.goto("/about");
@@ -18,7 +18,7 @@ test("after signing out, Back shows nothing of the person who left", async ({ co
 });
 
 test("a menu that is pressed before it is there opens once it is", async ({ context, page }) => {
-  await signIn(context, "frangkli");
+  await signIn(context, "remy");
   await page.route(/\/member-overlays-/, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1000));
     await route.continue();
@@ -29,7 +29,7 @@ test("a menu that is pressed before it is there opens once it is", async ({ cont
 });
 
 test("whatever the button counted comes first, also in For you", async ({ context, page }) => {
-  await signIn(context, "frangkli");
+  await signIn(context, "remy");
   await open(page, "/");
   const marta = await as(context, "martaruiz");
   const theirs = await goOut(marta, unique("Nobody has liked this yet"));
@@ -112,7 +112,7 @@ test("a draft goes along with who wrote it, and the next one finds nothing", asy
 });
 
 test("with storage blocked the page still comes alive", async ({ context, page }) => {
-  await signIn(context, "frangkli");
+  await signIn(context, "remy");
   await page.addInitScript(() => {
     for (const name of ["localStorage", "sessionStorage"])
       Object.defineProperty(window, name, {
@@ -127,7 +127,7 @@ test("with storage blocked the page still comes alive", async ({ context, page }
 });
 
 test("each home feed keeps its place, and Home leads back to it", async ({ context, page }) => {
-  await signIn(context, "frangkli");
+  await signIn(context, "remy");
   await open(page, "/");
   const top = () => page.evaluate(() => Math.round(scrollY));
   const scrollTo = async (y: number) => {
@@ -165,7 +165,7 @@ for (const hasPages of [true, false])
     context,
     page,
   }) => {
-    await signIn(context, "frangkli");
+    await signIn(context, "remy");
     const asked: string[] = [];
     page.on("response", (answer) => asked.push(answer.url()));
     await open(page, "/");

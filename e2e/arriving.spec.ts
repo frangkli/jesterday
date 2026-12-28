@@ -64,16 +64,16 @@ test("what is typed while the page still loads is not lost", async ({ page }) =>
 });
 
 test("a page of a post that waits or is gone says nothing about it", async ({ page, request }) => {
-  await signIn(page.context(), "frangkli");
+  await signIn(page.context(), "remy");
   const answer = await page.request.get("/api/v1/scheduled");
   const items: ScheduledItem[] = await answer.json();
   const waiting = items.find(({ what }) => what === "post")!.post;
   if ("gone" in waiting) throw new Error("Nothing waits in the sample data");
   const words = waiting.parts[0]!.text;
-  const address = `/frangkli/post/${waiting.id}`;
+  const address = `/remy/post/${waiting.id}`;
   expect(await (await page.request.get(address)).text()).toContain(words);
 
-  const nothing = await request.get("/frangkli/post/0000000000000000");
+  const nothing = await request.get("/remy/post/0000000000000000");
   const theirs = await request.get(address);
   expect([theirs.status(), nothing.status()]).toEqual([404, 404]);
   const html = await theirs.text();

@@ -25,7 +25,7 @@ async function scroll(page: Page, by: number) {
 const selected = (page: Page) =>
   page.evaluate(() => document.activeElement?.closest<HTMLElement>("[data-row]")?.dataset.post);
 
-test.beforeEach(({ context }) => signIn(context, "frangkli"));
+test.beforeEach(({ context }) => signIn(context, "remy"));
 
 test("new posts wait at the top, and further down behind a button", async ({ page, context }) => {
   const marta = await as(context, "martaruiz");
@@ -104,14 +104,14 @@ test("deleting says what it leaves behind, and then leaves that", async ({ page,
   await open(page, "/?feed=following");
   await choose(page, id, "More", "Delete");
   const question = page.getByRole("alertdialog");
-  await expect(question).toContainText("Frank Li deleted something that was posted today.");
+  await expect(question).toContainText("Remy Castell deleted something that was posted today.");
   await question.getByRole("button", { name: "Delete" }).click();
   await expect(rowOf(page, id)).toHaveCount(0);
   await expect(
     page.getByText("You deleted something that was posted today.").first(),
   ).toBeVisible();
 
-  await page.goto(`/frangkli/post/${id}`);
+  await page.goto(`/remy/post/${id}`);
   await expect(page.getByRole("heading", { name: "This post was deleted" })).toBeVisible();
 });
 
@@ -189,14 +189,14 @@ test("a reply opens at itself, with the conversation above it", async ({ page, c
   const topOf = async () => (await main.boundingBox())!.y;
 
   // From a link, and it stays there when the page comes alive.
-  await open(page, `/frangkli/post/${last}`);
+  await open(page, `/remy/post/${last}`);
   await expect.poll(topOf).toBeCloseTo(52, -1);
   await expect(page.getByText("The start of it")).not.toBeInViewport();
   await page.mouse.wheel(0, -4000);
   await expect(rowOf(page, root)).toBeInViewport();
 
   // And from another page.
-  await open(page, `/frangkli/post/${root}`);
+  await open(page, `/remy/post/${root}`);
   await page.getByRole("button", { name: /more repl/ }).click();
   await expect(page.getByText("Step 4")).toBeVisible();
   await page.getByText("Step 2").click();
@@ -288,7 +288,7 @@ test("signed out, everything can be read and acting leads to the sign-in page an
 }) => {
   const id = await goOut(context, unique("For everyone"));
   await context.clearCookies();
-  await open(page, `/frangkli/post/${id}`);
+  await open(page, `/remy/post/${id}`);
   await page.getByRole("main").getByRole("button", { name: /^Like/ }).click();
   await expect(page).toHaveURL(new RegExp(`/sign-in\\?next=.*${id}`));
 });
@@ -301,7 +301,7 @@ test("only its author can open a post that waits, and only to delete it", async 
   const dueAt = new Date(Date.now() + 40 * 86_400_000).toISOString();
   const parts = [{ text: unique("Not yet") }];
   await send(context.request, "POST", "/posts", { id, parts, dueAt });
-  await open(page, `/frangkli/post/${id}`);
+  await open(page, `/remy/post/${id}`);
   const main = page.getByRole("main");
   await expect(main.getByText(/^Goes out/)).toBeVisible();
   await expect(main.getByRole("button", { name: /^(Like|Repost|Reply)/ })).toHaveCount(0);
@@ -314,7 +314,7 @@ test("only its author can open a post that waits, and only to delete it", async 
 
   const marta = await as(context, "martaruiz");
   const theirs = await marta.newPage();
-  await theirs.goto(`/frangkli/post/${id}`);
+  await theirs.goto(`/remy/post/${id}`);
   await expect(theirs.getByRole("heading", { name: "This page doesn’t exist" })).toBeVisible();
   await marta.close();
 });
@@ -408,13 +408,13 @@ test("whoever started a conversation can hide a reply in it", async ({ page, con
   const id = await goOut(context, unique("What do you think"));
   const reply = newId();
   await send(marta.request, "POST", `/posts/${id}/replies`, { postId: id, id: reply, text: "Meh" });
-  await open(page, `/frangkli/post/${id}`);
+  await open(page, `/remy/post/${id}`);
   await choose(page, reply, "More", "Hide reply");
   await expect(page.getByText("You hid this reply")).toBeVisible();
   await expect(rowOf(page, reply)).toHaveCount(0);
 
   const theirs = await marta.newPage();
-  await open(theirs, `/frangkli/post/${id}`);
+  await open(theirs, `/remy/post/${id}`);
   await expect(rowOf(theirs, reply)).toHaveCount(0);
   await theirs.getByRole("button", { name: "1 hidden reply" }).click();
   await expect(rowOf(theirs, reply)).toBeVisible();

@@ -15,7 +15,7 @@ export interface SamplePerson {
   known: number;
 }
 
-export const ME = "frangkli";
+export const ME = "remy";
 
 /** Who the first person follows. */
 export const FOLLOWED_BY_ME =
@@ -33,9 +33,9 @@ export const NEW_FOLLOWERS: Record<string, Span> = {
 export const PEOPLE: SamplePerson[] = [
   {
     handle: ME,
-    name: "Frank Li",
-    avatar: "frank.jpg",
-    bio: "San Francisco",
+    name: "Remy Castell",
+    avatar: "remy.jpg",
+    bio: "By the lake",
     banner: "city",
     months: 25,
     known: 5,

@@ -2,11 +2,11 @@ import { expect, test } from "@playwright/test";
 
 import { complaintsOf, open, postsOf, signIn } from "./people.ts";
 
-test.beforeEach(({ context }) => signIn(context, "frangkli"));
+test.beforeEach(({ context }) => signIn(context, "remy"));
 
 test("the server writes the feed, without a script", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
-  await signIn(context, "frangkli");
+  await signIn(context, "remy");
   const page = await context.newPage();
   await page.goto("/");
   expect(await postsOf(page).count()).toBeGreaterThan(10);
@@ -17,7 +17,7 @@ test("the server writes the feed, without a script", async ({ browser, baseURL }
 for (const timezoneId of ["America/Los_Angeles", "Pacific/Auckland"])
   test(`pages come alive without a complaint in ${timezoneId}`, async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, timezoneId, colorScheme: "dark" });
-    await signIn(context, "frangkli");
+    await signIn(context, "remy");
     const page = await context.newPage();
     const complaints = complaintsOf(page);
     await open(page, "/");

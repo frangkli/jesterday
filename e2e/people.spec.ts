@@ -117,7 +117,7 @@ test("a block hides both from each other until it ends", async ({
 });
 
 test("a pinned list is a tab on Home, in the order you give it", async ({ page, context }) => {
-  await signIn(context, "frangkli");
+  await signIn(context, "remy");
   await open(page, "/lists");
   const name = `Bakers ${Date.now() % 1000}`;
   await page.getByRole("button", { name: "New list" }).click();
@@ -167,8 +167,8 @@ test("a reply arrives at the top of the notifications while they are open", asyn
   browser,
   baseURL,
 }) => {
-  await signIn(context, "frangkli");
-  await open(page, "/frangkli");
+  await signIn(context, "remy");
+  await open(page, "/remy");
   const post = await postsOf(page).first().getAttribute("data-post");
   await open(page, "/notifications");
 
@@ -176,7 +176,7 @@ test("a reply arrives at the top of the notifications while they are open", asyn
   await signIn(other, "oskarnowak");
   const theirs = await other.newPage();
   const words = `hello from the tests ${Date.now()}`;
-  await open(theirs, `/frangkli/post/${post}`);
+  await open(theirs, `/remy/post/${post}`);
   await theirs.getByRole("textbox", { name: "Your reply" }).fill(words);
   await theirs.keyboard.press("Control+Enter");
 
@@ -200,7 +200,7 @@ test("another tab of a profile starts at its top, and coming back finds the old 
   page,
   context,
 }) => {
-  await signIn(context, "frangkli");
+  await signIn(context, "remy");
   await open(page, "/kofimensah");
   const tabs = page.getByRole("tablist");
   await postsOf(page).nth(7).scrollIntoViewIfNeeded();
@@ -223,7 +223,7 @@ test("another tab of a profile starts at its top, and coming back finds the old 
 });
 
 test("search suggests while you type, and marks what it found", async ({ page, context }) => {
-  await signIn(context, "frangkli");
+  await signIn(context, "remy");
   await open(page, "/");
   await page.keyboard.press("/");
   await expect(page).toHaveURL(/\/search$/);

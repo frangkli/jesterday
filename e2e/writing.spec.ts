@@ -10,7 +10,7 @@ const photo = (name: string) => path.join(import.meta.dirname, "../sample/photos
 /** Nobody else says exactly this. */
 const unique = (words: string) => `${words} ${Date.now().toString(36)}`;
 
-test.beforeEach(({ context }) => signIn(context, "frangkli"));
+test.beforeEach(({ context }) => signIn(context, "remy"));
 
 /** The composer in the feed, once the real one is there. */
 async function write(page: Page, words: string) {
@@ -264,7 +264,7 @@ test("the date sheet stays under the finger that pulls it, and goes on from ther
   baseURL,
 }) => {
   const phone = await browser.newContext({ ...devices["iPhone 15"], baseURL });
-  await signIn(phone, "frangkli");
+  await signIn(phone, "remy");
   const page = await phone.newPage();
   await open(page, "/");
   await page.getByRole("button", { name: "New post" }).tap();
@@ -320,11 +320,11 @@ test("a deleted post leaves a note on its day, and the others arrive", async ({
 }) => {
   const follower = await browser.newContext({ baseURL });
   await signIn(follower, "lenapark");
-  const { id } = await (await follower.request.get("/api/v1/people/frangkli")).json();
+  const { id } = await (await follower.request.get("/api/v1/people/remy")).json();
   const answer = await follower.request.put(`/api/v1/people/${id}/follow`, { data: { on: true } });
   expect(answer.ok()).toBe(true);
   const theirs = await follower.newPage();
-  const notes = theirs.getByText(/Frank Li posted but deleted/);
+  const notes = theirs.getByText(/Remy Castell posted but deleted/);
   await open(theirs, "/?feed=following");
   const notesBefore = await notes.count();
   const [kept, deleted] = [unique("This one arrives"), unique("This one doesn’t")];

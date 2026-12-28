@@ -43,13 +43,13 @@ test("the first person finds something on every page", async () => {
   const me = await world.db
     .selectFrom("users")
     .select("id")
-    .where("handle", "=", "frangkli")
+    .where("handle", "=", "remy")
     .executeTakeFirstOrThrow();
   const api = world.as(me.id);
   const found = {
     forYou: (await api.feeds.list({ name: "for-you" })).rows.length,
     following: (await api.feeds.list({ name: "following" })).rows.length,
-    posts: (await api.people.feed({ handle: "frangkli", tab: "posts" })).rows.length,
+    posts: (await api.people.feed({ handle: "remy", tab: "posts" })).rows.length,
     media: (await api.people.feed({ handle: "samwhitlock", tab: "media" })).rows.length,
     scheduled: (await api.scheduled.list()).length,
     notifications: (await api.notifications.list({})).items.length,

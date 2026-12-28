@@ -45,13 +45,13 @@ export interface SampleDeletion {
  * waiting to go out.
  */
 export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
-  frangkli: [
+  remy: [
     "the plant on the landing isn’t mine but i’ve watered it for two years, so it’s mine",
     {
       text: "learnt today that the light switch in the hall does do something. it’s the neighbour’s porch",
       replies: `
         danoye: how did you find out
-          frangkli: she waved
+          remy: she waved
         lenapark: nine years here and i have two of those. never found either`,
     },
     "called my dad to ask one question about the car. we’re on the second hour",
@@ -64,7 +64,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       replies: `
         joelpratt: it’s the skirting board. it’s always the skirting board
         inesfalk: where are you sitting now
-          frangkli: the floor. it’s better, honestly
+          remy: the floor. it’s better, honestly
         kofimensah: I’ve seen people give up on a flat over less.`,
     },
     "i have a jar of screws that came from something",
@@ -73,7 +73,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       text: "made the recipe without the one thing i didn’t have. it turns out that was the recipe",
       replies: `
         bealind: what was it
-          frangkli: the beans
+          remy: the beans
         bealind: of the bean soup`,
     },
     {
@@ -84,7 +84,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       replies: `
         priyavenn: a whole saturday sounds about right
         martaruiz: does it hold books though
-          frangkli: the ones on the left
+          remy: the ones on the left
         joelpratt: put a book under the left side`,
     },
     "nobody warns you that a quiet fridge is a broken fridge",
@@ -161,7 +161,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       replies: `
         hughpem: I taught standing up for thirty-eight years and my knees would like a word.
           martaruiz: book them in
-        frangkli: reading this lying down
+        remy: reading this lying down
         chiamakaobi: tailors sit like prawns. it’s tradition`,
     },
     "bought a lamp. drove it home with the seatbelt on",
@@ -258,7 +258,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       ago: "14h",
       waited: "86d",
       photos: ["cow", "fjord", "tents"],
-      tagged: ["frangkli", "elkevdb"],
+      tagged: ["remy", "elkevdb"],
       mine: "liked",
       likes: 301,
       replies: `
@@ -384,7 +384,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       replies: `
         rosadelgado: What was the book?
           kofimensah: ‘How to Be More Organised’.
-        frangkli: i have one from 2011. how sorry do i need to be
+        remy: i have one from 2011. how sorry do i need to be
           kofimensah: Bring biscuits.`,
     },
     {
@@ -904,7 +904,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       replies: `
         ruthabara: i’m not crying, i’m on duty
         kofimensah: That explains the biscuits.
-        frangkli: 51, unbelievable`,
+        remy: 51, unbelievable`,
     },
     "first night off in nine. i’m lying here wide awake like an owl with a mortgage",
   ],
@@ -984,7 +984,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       likes: 281,
       replies: `
         ravisubra: This is what it’s for.
-        frangkli: read this one twice`,
+        remy: read this one twice`,
     },
     "we have one microphone and nine opinions about where it goes",
     "сусідка знову принесла вареники. кажу «не треба», тримаю двері відчиненими",
@@ -1114,7 +1114,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       likes: 183,
       replies: `
         rosadelgado: It will arrive, Carmen. A month or so.
-        frangkli: looking forward to the table`,
+        remy: looking forward to the table`,
     },
     "Hoy lentejas. Mañana, las mismas lentejas, pero mejores.",
     "The neighbour’s parrot says my name better than the neighbour.",
@@ -1216,7 +1216,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
         danoye: welcome to the road trang
         kensato: おめでとうございます。指差し確認を忘れずに。
         ruthabara: stop when i put my arm out and we’ll get along fine
-        frangkli: this made my week, and it’s from a week ago
+        remy: this made my week, and it’s from a week ago
         bo_: 🚗`,
     },
     { text: "now that i can drive, everybody needs a lift to the airport", photos: ["hills"] },
@@ -1567,7 +1567,7 @@ export const POSTS: Record<string, (string | SamplePost | SampleDeletion)[]> = {
       likes: 212,
       replies: `
         priyavenn: both of mine did this. in turns
-        frangkli: he’s right to be suspicious`,
+        remy: he’s right to be suspicious`,
     },
     "no pets today. just a man who wanted to know if his plant was ill. it was",
   ],
@@ -1690,10 +1690,10 @@ interface SampleRepost {
 /** The ones that matter to the first person. More are drawn at random in scripts/seed.ts. */
 export const REPOSTS: SampleRepost[] = [
   { by: "priyavenn", of: "refund", ago: "5h", waited: "25d" },
-  { by: "frangkli", of: "neighbours", ago: "8d", waited: "31d" },
+  { by: "remy", of: "neighbours", ago: "8d", waited: "31d" },
   { by: "danoye", of: "mine-shelf", ago: "26h", waited: "12d" },
   { by: "inesfalk", of: "returned-1998", ago: "2d", waited: "30d", deleted: "live" },
-  { by: "frangkli", of: "middlemarch", in: "69d", waited: "69d" },
+  { by: "remy", of: "middlemarch", in: "69d", waited: "69d" },
 ];
 
 export const DRAFTS = [
@@ -1712,14 +1712,14 @@ interface SampleList {
 
 export const LISTS: SampleList[] = [
   {
-    owner: "frangkli",
+    owner: "remy",
     name: "Allotment people",
     description: "Vegetables, mostly",
     members: "yukitan winstonclarke bealind gwenllian",
     followers: "yukitan mcarmenfv",
   },
   {
-    owner: "frangkli",
+    owner: "remy",
     name: "Close by",
     description: "",
     private: true,
@@ -1731,7 +1731,7 @@ export const LISTS: SampleList[] = [
     name: "Reading group",
     description: "Fourteen members. Two readers.",
     members: "martaruiz danoye priyavenn hughpem alexkw noorhaddad joelpratt rosadelgado",
-    followers: "frangkli lenapark hughpem mcarmenfv samwhitlock",
+    followers: "remy lenapark hughpem mcarmenfv samwhitlock",
   },
   {
     owner: "aoifeb",
