@@ -65,7 +65,16 @@ services:
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
     ports: ["80:80", "443:443", "443:443/udp"]
-    configs: [{ source: caddy, target: /etc/caddy/Caddyfile }]
+    environment:
+      # Docker starts it anew when something changes here. It wouldn’t notice that in a file.
+      # While a new version starts, whoever comes by waits for it instead of getting an error.
+      CADDYFILE: |
+        ${APP_URL} {
+          reverse_proxy web:3000 {
+            lb_try_duration 30s
+          }
+        }
+    command: sh -c 'echo "$$CADDYFILE" > /etc/caddy/Caddyfile && exec caddy run --config /etc/caddy/Caddyfile'
     volumes: ["caddy:/data"]
     depends_on:
       web: { condition: service_healthy }
@@ -78,14 +87,6 @@ configs:
       CREATE ROLE site LOGIN PASSWORD :'password';
       ALTER DATABASE app OWNER TO site;
       SQL
-  caddy:
-    # While a new version starts, whoever comes by waits for it instead of getting an error.
-    content: |
-      ${APP_URL} {
-        reverse_proxy web:3000 {
-          lb_try_duration 30s
-        }
-      }
 
 volumes:
   postgres:

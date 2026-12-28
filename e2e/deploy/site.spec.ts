@@ -16,6 +16,7 @@ const TERMS = "https://our.example.org/terms";
 const run = promisify(execFile);
 let env: NodeJS.ProcessEnv;
 let folder: string;
+let settings: string;
 
 /** The example, filled in as someone would, and two settings that only a test needs. */
 async function fillIn(origin: string) {
@@ -38,9 +39,10 @@ PUBLISH_EVERY_MS=100
 
 /** The one command there is. */
 async function up() {
-  await run("deploy/up.sh", { env });
+  const { stdout } = await run("deploy/up.sh", { env });
   // Chromium drops what it loads whenever this machine gets a network, and Docker's take up to 2 s.
   await setTimeout(3000);
+  return stdout;
 }
 /** A line of docs/deploy.md, in the folder with the settings. */
 const shell = (line: string) => run("sh", ["-c", line], { env, cwd: folder });
@@ -50,7 +52,7 @@ const compose = async (...args: string[]) =>
 test.beforeAll(async ({ baseURL }) => {
   const { origin, port } = new URL(baseURL!);
   folder = await mkdtemp(path.join(tmpdir(), "settings-"));
-  const settings = path.join(folder, ".env");
+  settings = path.join(folder, ".env");
   await writeFile(settings, await fillIn(origin));
   const files = ["deploy/compose.yaml", "e2e/deploy/compose.yaml"];
   const name = process.env.COMPOSE_PROJECT_NAME ?? "jesterday-test";
@@ -158,6 +160,14 @@ test("someone signs in and posts a photo, which outlives the server until it is 
 
   await compose("stop", "web");
   expect(await compose("ps", "--all", "--format", "{{.Service}} {{.ExitCode}}")).toContain("web 0");
+});
+
+test("a changed address counts from the next start", async ({ page, baseURL }) => {
+  const other = baseURL!.replace("localhost", "other.localhost");
+  await writeFile(settings, await fillIn(other));
+  expect(await up()).toContain(`The site runs at ${other}\n`);
+  await page.goto(`${other}/health`);
+  await expect(page.getByText("ok")).toBeVisible();
 });
 
 test("wrong settings are named before anything starts", async () => {
