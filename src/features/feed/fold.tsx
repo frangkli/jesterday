@@ -44,6 +44,12 @@ export const useFold = (postId: string) => shown.useValue(() => folds.get(postId
 const LINE_MS = 7_000;
 const MENU_LEAVES_MS = 200;
 
+/** The post is back, so the keyboard can go on from it. */
+const focusPost = (postId: string) =>
+  document
+    .querySelector<HTMLElement>(`[data-row][data-post="${postId}"]`)
+    ?.focus({ preventScroll: true });
+
 /** Stands where a post was, long enough to change your mind. */
 export function FoldLine({ postId, fold }: { postId: string; fold: Fold }) {
   const undo = useRef<HTMLButtonElement>(null);
@@ -58,23 +64,23 @@ export function FoldLine({ postId, fold }: { postId: string; fold: Fold }) {
     return () => clearTimeout(timer);
   }, [postId, isHeld]);
 
+  // The menu wants to give the keyboard back to its button, which is gone by the time it closed.
   useEffect(() => {
-    if (isWaiting) return;
-    // The menu wants to give the keyboard back to its button, which is gone by the time it closed.
-    const timer = setTimeout(() => {
-      if (document.activeElement === document.body) undo.current?.focus({ preventScroll: true });
-    }, MENU_LEAVES_MS);
+    const goOn = (focus: () => void) =>
+      setTimeout(() => {
+        if (document.activeElement === document.body) focus();
+      }, MENU_LEAVES_MS);
+    // It leaves without having said anything when the server didn't get it.
+    if (isWaiting) return () => void goOn(() => focusPost(postId));
+    const timer = goOn(() => undo.current?.focus({ preventScroll: true }));
     return () => clearTimeout(timer);
-  }, [isWaiting]);
+  }, [postId, isWaiting]);
 
   useEffect(
     () => () => {
       if (!isUndone.current) return;
       set(postId);
-      // The post is back, so the keyboard can go on from it.
-      document
-        .querySelector<HTMLElement>(`[data-row][data-post="${postId}"]`)
-        ?.focus({ preventScroll: true });
+      focusPost(postId);
     },
     [postId],
   );
