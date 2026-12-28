@@ -6,7 +6,8 @@ import { ChevronLeftIcon, ChevronRightIcon } from "#/ui/icons.tsx";
 import { DialogBody, DialogButtons, SharedDialog } from "#/ui/shared-dialog.tsx";
 import { TextField } from "#/ui/text-field.tsx";
 
-import { isFilm, nameOf } from "./attachments.tsx";
+import { nameOf } from "./attachments.tsx";
+import { GifPicture } from "./gif-picture.tsx";
 
 export interface Describing {
   /** The one it opens with. */
@@ -74,12 +75,11 @@ export const DescribeDialog = ({ handle, media, onDescribe }: DescribeDialogProp
 const whole = "mx-auto max-h-[min(44cqh,420px)] max-w-full rounded-xl object-contain";
 
 function Preview({ one: { shown } }: { one: Attachment }) {
-  // Nobody has written captions for something that isn't posted yet.
-  // oxlint-disable jsx-a11y/media-has-caption
-  if (isFilm(shown))
-    return <video src={shown.url} autoPlay muted loop playsInline className={whole} />;
+  if (shown.kind === "gif") return <GifPicture gif={shown} className={whole} />;
   if (shown.kind === "video")
     return (
+      // Nobody has written captions for something that isn't posted yet.
+      // oxlint-disable-next-line jsx-a11y/media-has-caption
       <video
         src={shown.url}
         poster={shown.poster ?? undefined}
@@ -88,7 +88,6 @@ function Preview({ one: { shown } }: { one: Attachment }) {
         className={whole}
       />
     );
-  // oxlint-enable jsx-a11y/media-has-caption
   return (
     <img
       src={shown.url}

@@ -16,6 +16,8 @@ import { quick, settle } from "#/lib/motion.ts";
 import type { Attachment } from "#/state/draft.ts";
 import { PlayIcon, SmallCloseIcon } from "#/ui/icons.tsx";
 
+import { GifPicture } from "./gif-picture.tsx";
+
 const GAP = 3;
 /** One photo is shown whole, but never so tall that the button to post it leaves the screen. */
 const TALLEST = 266;
@@ -278,15 +280,8 @@ function Tile({
 
 const fill = "size-full rounded-[inherit] object-cover dark:brightness-92";
 
-/** GIFs from a search are silent videos. One from a file is a picture like any other. */
-export const isFilm = ({ kind, url }: Attachment["shown"]) =>
-  kind === "gif" && !/^blob:|\.gif$/.test(url);
-
-function Picture({ one: { shown, saved, alt } }: { one: Attachment }) {
-  if (isFilm(shown))
-    return (
-      <video src={shown.url} aria-label={alt} autoPlay muted loop playsInline className={fill} />
-    );
+function Picture({ one: { shown, saved } }: { one: Attachment }) {
+  if (shown.kind === "gif") return <GifPicture gif={shown} className={fill} />;
   return (
     <>
       <img src={shown.poster ?? shown.small} alt="" draggable={false} className={fill} />

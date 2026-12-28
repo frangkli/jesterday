@@ -15,6 +15,8 @@ import { Empty } from "#/ui/empty.tsx";
 import { SearchInput } from "#/ui/search-input.tsx";
 import { SharedDialog } from "#/ui/shared-dialog.tsx";
 
+import { Film } from "./gif-picture.tsx";
+
 /** KLIPY counts how often it is asked, so it isn't asked for every letter. */
 const REST_MS = 300;
 
@@ -108,12 +110,9 @@ function Gifs({ klipyKey, q, onPick }: GifsProps) {
               onClick={() => onPick(gif)}
               className="press absolute inset-0 rounded-[inherit] focus-visible:-outline-offset-2"
             >
-              <video
+              <Film
                 src={gif.preview.url}
-                autoPlay
-                muted
-                loop
-                playsInline
+                still={gif.still}
                 className="size-full rounded-[inherit] object-cover dark:brightness-92"
               />
             </button>
