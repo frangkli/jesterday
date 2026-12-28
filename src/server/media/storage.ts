@@ -38,15 +38,17 @@ export async function letGo(tx: Database, keys: readonly (string | null)[]) {
   return ours;
 }
 
-/** Deletes files that were let go. When that fails they stay written down, for the next clean-up. */
+/** Deletes files that were let go. What fails stays written down, for the next clean-up. */
 export async function removeFiles(db: Database, keys: readonly string[]) {
-  try {
-    for (let start = 0; start < keys.length; start += 20) {
-      const some = keys.slice(start, start + 20);
-      await Promise.all(some.map((key) => storage().remove(key)));
-      await db.deleteFrom("leftToDelete").where("key", "in", some).execute();
-    }
-  } catch (error) {
-    console.error("[media] files could not be deleted yet:", error);
+  const remove = async (key: string) => {
+    await storage().remove(key);
+    await db.deleteFrom("leftToDelete").where("key", "=", key).execute();
+  };
+  for (let start = 0; start < keys.length; start += 20) {
+    const tries = await Promise.allSettled(keys.slice(start, start + 20).map(remove));
+    const failed = tries.filter((one) => one.status === "rejected");
+    if (failed[0]) console.error("[media] files could not be deleted yet:", failed[0].reason);
+    // One file that can't be deleted must not keep the others. When all of them fail, storage is away.
+    if (failed.length === tries.length) return;
   }
 }

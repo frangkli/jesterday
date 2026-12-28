@@ -1,16 +1,16 @@
 import { readdir, readFile } from "node:fs/promises";
 
 import { sql } from "kysely";
-import { afterAll, beforeAll, expect, test } from "vite-plus/test";
+import { afterAll, beforeAll, expect, test, vi } from "vite-plus/test";
 
 import type { Media } from "#/shared/contract.ts";
 import { newId } from "#/shared/id.ts";
 
 import { createWorld, type World } from "../../../test/world.ts";
 import { cleanUp } from "./clean-up.ts";
-import { realType, typeOf } from "./file.ts";
+import { newKey, realType, typeOf } from "./file.ts";
 import { allowedBytes, receive } from "./folder.ts";
-import { storage } from "./storage.ts";
+import { letGo, storage } from "./storage.ts";
 
 const photo = new Uint8Array(await readFile("sample/photos/birds.webp"));
 let world: World;
@@ -150,6 +150,27 @@ test("uploads nobody used for a day are cleaned up, but not those in a draft", a
   await cleanUp(world.db);
   const kept = [left, drafted, fresh].map(({ media }) => storage().has(keyOf(media.url)));
   expect(await Promise.all(kept)).toEqual([false, true, true]);
+});
+
+test("a file that can never be deleted doesn’t keep the others", async () => {
+  const keys = Array.from({ length: 50 }, () => newKey("image/webp"));
+  await letGo(world.db, keys);
+  const error = vi.spyOn(console, "error").mockReturnValue();
+  const remove = vi.spyOn(storage(), "remove").mockImplementation(async (key) => {
+    if (key === keys[0]) throw new Error("Not this one");
+  });
+  await cleanUp(world.db);
+  expect(await world.db.selectFrom("leftToDelete").select("key").execute()).toEqual([
+    { key: keys[0] },
+  ]);
+
+  // Nobody waits long for storage that is away.
+  remove.mockClear().mockRejectedValue(new Error("The bucket is away"));
+  await letGo(world.db, keys);
+  await cleanUp(world.db);
+  expect(remove).toHaveBeenCalledTimes(20);
+  remove.mockRestore();
+  error.mockRestore();
 });
 
 test("a GIF from KLIPY is posted from where it is, and nothing from anywhere else", async () => {
