@@ -7,7 +7,10 @@ export const placeOf = {
 };
 
 export const Name = ({ children }: { children: string }) => (
-  <h1 dir="auto" className="line-clamp-2 text-22 font-strong wrap-anywhere max-[359px]:text-18">
+  <h1
+    dir="auto"
+    className="line-clamp-2 text-left text-22 font-strong wrap-anywhere max-narrow:text-18"
+  >
     {children}
   </h1>
 );

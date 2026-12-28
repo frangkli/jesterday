@@ -63,7 +63,12 @@ export function WritingField({
         className,
       )}
     >
-      <div ref={copy} dir="auto" aria-hidden className="pointer-events-none text-transparent">
+      <div
+        ref={copy}
+        dir="auto"
+        aria-hidden
+        className="pointer-events-none text-transparent [unicode-bidi:plaintext]"
+      >
         <Marks>{value}</Marks>{" "}
       </div>
       <textarea

@@ -55,25 +55,33 @@ interface EntityLinkProps {
   after: string;
 }
 
+/** Has a direction of its own: in a line of Arabic, "@kofi" would otherwise read "kofi@". */
 function EntityLink({ entity, after }: EntityLinkProps) {
   const { type, text, value } = entity;
   switch (type) {
     case "mention":
       return (
-        <Link to="/$handle" params={{ handle: value }} preload={false} className={linkClass}>
+        <Link
+          dir="auto"
+          to="/$handle"
+          params={{ handle: value }}
+          preload={false}
+          className={linkClass}
+        >
           {text}
         </Link>
       );
     case "hashtag":
     case "cashtag":
       return (
-        <Link to="/search" search={{ q: text }} preload={false} className={linkClass}>
+        <Link dir="auto" to="/search" search={{ q: text }} preload={false} className={linkClass}>
           {text}
         </Link>
       );
     case "url":
       return (
         <a
+          dir="auto"
           href={value}
           target="_blank"
           rel="noreferrer nofollow ugc"
@@ -106,7 +114,11 @@ export function PostText({ children, className }: { children: string; className?
   return (
     <p
       dir="auto"
-      className={cn("text-15 text-pretty wrap-break-word whitespace-pre-wrap text-ink", className)}
+      className={cn(
+        // Every line has a direction of its own, as while it was being written.
+        "text-15 text-pretty wrap-break-word whitespace-pre-wrap text-ink [unicode-bidi:plaintext]",
+        className,
+      )}
     >
       <RichText>{children}</RichText>
     </p>

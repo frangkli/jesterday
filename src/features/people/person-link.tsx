@@ -54,8 +54,9 @@ export function PersonName({ person, className, ...props }: PersonNameProps) {
         to="/$handle"
         params={{ handle: person.handle }}
         preload={false}
+        dir="auto"
         className={cn(
-          "truncate rounded-[3px] font-strong text-ink decoration-ink/30 underline-offset-2 hover:underline",
+          "truncate rounded-[3px] text-left font-strong text-ink decoration-ink/30 underline-offset-2 hover:underline",
           className,
         )}
         {...props}

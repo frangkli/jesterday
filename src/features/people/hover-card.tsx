@@ -85,7 +85,7 @@ function Contents({ profile }: { profile: Profile }) {
         to="/$handle"
         params={{ handle }}
         dir="auto"
-        className="mt-2.5 block text-15 font-strong wrap-anywhere underline-offset-2 hover:underline"
+        className="mt-2.5 block text-left text-15 font-strong wrap-anywhere underline-offset-2 hover:underline"
       >
         {name}
       </Link>

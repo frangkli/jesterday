@@ -100,7 +100,7 @@ function Joined() {
                 params={{ listId: list.id }}
                 className="min-w-0 grow rounded-lg px-2 py-2"
               >
-                <span dir="auto" className="block truncate text-15 font-medium">
+                <span dir="auto" className="block truncate text-left text-15 font-medium">
                   {list.name}
                 </span>
                 <span className="block truncate text-14 text-ink-2">By {list.owner.name}</span>

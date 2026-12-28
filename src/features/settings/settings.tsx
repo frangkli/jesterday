@@ -76,7 +76,7 @@ function You() {
     <div className="flex items-center gap-3 py-2">
       <Avatar person={person} size={40} />
       <span className="min-w-0 grow">
-        <span dir="auto" className="block truncate text-15 font-medium">
+        <span dir="auto" className="block truncate text-left text-15 font-medium">
           {person.name}
         </span>
         <span className="block truncate text-14 text-ink-3">@{person.handle}</span>
