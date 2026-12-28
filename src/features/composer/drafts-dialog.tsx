@@ -6,15 +6,15 @@ import type { ReactNode } from "react";
 import { settle } from "#/lib/motion.ts";
 import { plural } from "#/lib/plural.ts";
 import { draftsQuery } from "#/lib/queries.ts";
-import { toast } from "#/lib/toast.ts";
 import type { DraftBody, Media } from "#/shared/contract.ts";
 import {
   onDeviceQuery,
   useDeleteAccountDraft,
+  useDeleteDeviceDraft,
   useOpenAccountDraft,
 } from "#/state/account-drafts.ts";
 import { useCompose } from "#/state/compose.tsx";
-import { forgetDraft, openDraft, toBody } from "#/state/draft.ts";
+import { openDraft, toBody } from "#/state/draft.ts";
 import { AutoHeight } from "#/ui/auto-height.tsx";
 import { IconButton } from "#/ui/button.tsx";
 import type { DialogHandle } from "#/ui/dialog-handle.ts";
@@ -47,21 +47,18 @@ interface Item {
 
 function useItems(): Item[] | undefined {
   const { data: inAccount, isError } = useQuery(draftsQuery);
-  const { data: onDevice, refetch } = useQuery(onDeviceQuery);
+  const { data: onDevice } = useQuery(onDeviceQuery);
   const openAccountDraft = useOpenAccountDraft();
   const deleteAccountDraft = useDeleteAccountDraft();
+  const deleteDeviceDraft = useDeleteDeviceDraft();
   if (!onDevice || (!inAccount && !isError)) return undefined;
-  const here = onDevice.map(({ at, draft }): Item => ({
-    id: draft.id,
-    at: new Date(at).toISOString(),
-    body: toBody(draft),
+  const here = onDevice.map((kept): Item => ({
+    id: kept.draft.id,
+    at: new Date(kept.at).toISOString(),
+    body: toBody(kept.draft),
     isOnlyHere: true,
-    open: () => openDraft(draft),
-    remove: async () => {
-      forgetDraft(draft.id);
-      await refetch();
-      toast("Draft deleted");
-    },
+    open: () => openDraft(kept.draft),
+    remove: () => deleteDeviceDraft(kept),
   }));
   const ids = new Set(here.map(({ id }) => id));
   const elsewhere = (inAccount ?? [])

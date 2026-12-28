@@ -14,6 +14,8 @@ import {
   type Draft,
   forgetDraft,
   fromAccount,
+  keepAgain,
+  type Kept,
   keptBy,
   leftBehind,
   openDraft,
@@ -86,6 +88,20 @@ export const onDeviceQuery = {
   networkMode: "always",
   staleTime: 0,
 } as const;
+
+export function useDeleteDeviceDraft() {
+  const client = useQueryClient();
+  const refresh = () => client.invalidateQueries({ queryKey: onDeviceQuery.queryKey });
+  return (kept: Kept) => {
+    forgetDraft(kept.draft.id);
+    void refresh();
+    const undo = () => {
+      keepAgain(kept);
+      void refresh();
+    };
+    toast("Draft deleted", { label: "Undo", onClick: undo });
+  };
+}
 
 /** A post to quote. Null when it is gone, or not out yet. */
 export async function findQuotable(client: QueryClient, id: string) {

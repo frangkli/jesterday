@@ -143,8 +143,17 @@ test("two tabs each have a draft of their own", async ({ page, context }) => {
   await second.reload();
   await expect(page.getByRole("textbox", { name: "Write a post" })).toHaveValue(mine);
   await expect(second.getByRole("textbox", { name: "Write a post" })).toHaveValue(theirs);
-  // What a closed tab leaves behind goes to the next one that is opened.
+  // What a closed tab leaves behind can be deleted, and that can be undone.
   await second.close();
+  await open(page, "/scheduled");
+  await page.getByRole("button", { name: "Drafts" }).click();
+  const left = page.getByRole("dialog", { name: "Drafts" }).getByRole("button", { name: theirs });
+  await expect(left).toContainText("Only on this device");
+  await left.locator("..").getByRole("button", { name: "Delete this draft" }).click();
+  await expect(left).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(left).toBeVisible();
+  // Then it goes to the next tab that is opened.
   const third = await context.newPage();
   await open(third, "/");
   await expect(third.getByRole("textbox", { name: "Write a post" })).toHaveValue(theirs);

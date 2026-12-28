@@ -193,7 +193,7 @@ function unlock(name: string) {
   locks.delete(name);
 }
 
-interface Kept {
+export interface Kept {
   at: number;
   draft: Draft;
 }
@@ -325,6 +325,10 @@ export function forgetDraft(id: string) {
   deviceStorage.remove(nameOf(id));
   unlock(nameOf(id));
 }
+
+/** For Undo: back where `forgetDraft` took it from. */
+export const keepAgain = (kept: Kept) =>
+  deviceStorage.write(nameOf(kept.draft.id), JSON.stringify(kept));
 
 /** Goes on with what was being written before a reload, or was left behind when a tab closed. */
 export async function restoreDrafts(personId: string) {
