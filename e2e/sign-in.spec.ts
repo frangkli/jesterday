@@ -3,7 +3,7 @@ import { type BrowserContext, expect, type Page, test as base } from "@playwrigh
 import { startClerk, tokenFor } from "../test/clerk.ts";
 import { startApp } from "./app.ts";
 import { RIGHT_CODE, standInForClerk } from "./clerk.ts";
-import { complaintsOf, postsOf } from "./people.ts";
+import { complaintsOf, open, postsOf } from "./people.ts";
 import { place } from "./place.ts";
 
 const ORIGIN = `http://localhost:${place.otherPort}`;
@@ -58,7 +58,7 @@ test("someone new gets in with a code, chooses a handle and is back where they w
   clerk,
 }) => {
   const complaints = complaintsOf(page);
-  await page.goto("/martaruiz");
+  await open(page, "/martaruiz");
   await postsOf(page).first().getByRole("button", { name: /^Like/ }).click();
   await expect(page).toHaveURL("/sign-in?next=%2Fmartaruiz");
 
@@ -96,8 +96,7 @@ test("someone known is back at the same post, and stays signed in with an old co
   clerk,
 }) => {
   await makeProfile(context, clerk, "known_one");
-  await page.goto("/martaruiz");
-  await expect(page.getByRole("region", { name: "Notifications" })).toBeAttached();
+  await open(page, "/martaruiz");
   const id = await postsOf(page).nth(4).getAttribute("data-post");
   const same = page.locator(`article[data-post="${id}"]`);
   await same.evaluate((row) => row.scrollIntoView({ block: "center" }));
