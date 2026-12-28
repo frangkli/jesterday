@@ -495,11 +495,14 @@
 
   /*
    * A post in a list, picked out by the keyboard. It is filled instead of framed, and the lines
-   * above and below it step back, so it reads as one row and not as a box around one.
+   * above and below it step back, so it reads as one row and not as a box around one. The fill alone
+   * is easy to miss, so it has the line of a chosen tab, down its side.
    */
   .row:focus-visible {
     outline: none;
-    background: var(--fill);
+    background:
+      linear-gradient(var(--ink), var(--ink)) left / 2px calc(100% - 24px) no-repeat,
+      var(--fill);
   }
   .row:focus-visible::after,
   .row:has(+ .row:focus-visible)::after,
