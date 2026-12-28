@@ -1,3 +1,4 @@
+import { sql } from "kysely";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 import { newId } from "#/shared/id.ts";
@@ -59,6 +60,26 @@ describe("likes and saves", () => {
     const down = Array.from({ length: 15 }, (_, n) => 39 - n);
     expect(announced).toEqual([...up, ...down]);
     await world.expectRightCounts();
+  });
+
+  test("stop after a thousand in a day", async () => {
+    const like = () => world.as(bob).posts.like({ id: post, on: true });
+    await sql`
+      WITH liked AS (
+        INSERT INTO posts (id, author_id, kind, due_at, published_at)
+        SELECT 'liked' || n, ${ann}, 'post', now(), now() FROM generate_series(1, 1000) n RETURNING id
+      ), told AS (
+        INSERT INTO notifications (id, user_id, kind, actor_id, post_id)
+        SELECT id, ${ann}, 'like', ${bob}, id FROM liked
+      )
+      INSERT INTO likes (user_id, post_id) SELECT ${bob}, id FROM liked`.execute(world.db);
+    await expect(like()).rejects.toMatchObject({
+      status: 429,
+      message: "That’s a lot of likes. Try again tomorrow.",
+    });
+    await sql`UPDATE notifications SET created_at = now() - interval '25 hours'`.execute(world.db);
+    await sql`UPDATE likes SET created_at = now() - interval '25 hours'`.execute(world.db);
+    expect(await like()).toMatchObject({ likes: 1 });
   });
 });
 

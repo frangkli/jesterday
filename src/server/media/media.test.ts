@@ -56,6 +56,8 @@ test("an upload arrives whole, and a player can ask for a part of it", async () 
   const whole = await read(media.url);
   expect(whole.status).toBe(200);
   expect(whole.headers.get("content-type")).toBe("image/webp");
+  // What is under a key never changes.
+  expect(whole.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
   expect(new Uint8Array(await whole.arrayBuffer())).toEqual(photo);
 
   const cases: [range: string, status: number, answer: string, bytes: Uint8Array][] = [
@@ -93,6 +95,18 @@ test("what was not announced is refused, and leaves nothing behind", async () =>
   const other = await start({});
   await expect(send(put.replace(keyOf(put), keyOf(other.put)), photo)).rejects.toThrow("refused");
   expect(await files()).toEqual(before);
+});
+
+test("an address to upload to is good for 15 minutes", async () => {
+  const { put } = await start({});
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now");
+  const isGoodAfter = (minutes: number) => {
+    clock.mockReturnValue(now + minutes * 60_000);
+    return allowedBytes(keyOf(put), new URL(put, "http://here")) !== null;
+  };
+  expect([14, 16].map(isGoodAfter)).toEqual([true, false]);
+  clock.mockRestore();
 });
 
 test("sending a file again changes nothing", async () => {
