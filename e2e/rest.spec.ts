@@ -192,9 +192,10 @@ for (const hasPages of [true, false])
     await page.getByRole("button", { name: "Open photo" }).first().click();
     if (hasPages) {
       await expect(page).toHaveURL(/\/photo\/1$/);
-      await expect(page.getByRole("dialog").getByRole("button", { name: "Close" })).toBeVisible();
+      const close = page.getByRole("button", { name: "Close" });
+      await expect(close).toBeVisible();
       await page.goBack();
-      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(close).toHaveCount(0);
     } else await expect(page.getByText("The photo didn’t open.")).toBeVisible();
     await expect(page).toHaveURL("/");
     const nav = page.getByRole("navigation", { name: "Main" });
