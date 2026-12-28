@@ -27,7 +27,11 @@ export default defineConfig({
   plugins: process.env.VITEST
     ? [react({ compiler: true })]
     : [
-        nitro({ serverEntry: "./src/server/nitro.ts", compressPublicAssets: true }),
+        nitro({
+          serverEntry: "./src/server/nitro.ts",
+          compressPublicAssets: true,
+          sourcemap: true,
+        }),
         tanstackStart(),
         react({ compiler: true }),
         tailwindcss(),

@@ -11,6 +11,9 @@ for (const log of [process.stdout, process.stderr])
     if (error.code === "EPIPE") process.exit(1);
   });
 
+// The log names our own files then, and not the built ones. The app loads after this.
+process.setSourceMapsEnabled(true);
+
 export default defineServerEntry({
   // Set explicitly: the default is off when CI is set, and Railway's image sets CI=true at run time.
   gracefulShutdown: { gracefulTimeout: 25 },
