@@ -41,14 +41,16 @@ interface NewUpload {
 export const saveUpload = (db: Database, upload: Insertable<DB["media"]>) =>
   transact(db, async (tx) => {
     const { ownerId, bytes } = upload;
-    const theirs = sql<{
-      at: Date;
-    }>`SELECT bytes, created_at AS at FROM media WHERE owner_id = ${ownerId}`;
-    const pace = { most: UPLOADS_PER_HOUR, minutes: 60, again: "in an hour" };
-    await checkPace(tx, ownerId, "uploads", theirs, pace);
+    await checkPace(
+      tx,
+      ownerId,
+      "uploads",
+      sql`SELECT created_at AS at FROM media WHERE owner_id = ${ownerId}`,
+      { most: UPLOADS_PER_HOUR, minutes: 60, again: "in an hour" },
+    );
     const { rows } = await sql<{ isOver: boolean }>`
-      SELECT sum(bytes) + ${bytes} > ${BYTES_PER_DAY} AS is_over FROM (${theirs}) upload
-      WHERE at > now() - interval '1 day'`.execute(tx);
+      SELECT sum(bytes) + ${bytes} > ${BYTES_PER_DAY} AS is_over FROM media
+      WHERE owner_id = ${ownerId} AND created_at > now() - interval '1 day'`.execute(tx);
     if (rows[0]?.isOver) throw tooMuch("uploads", "tomorrow");
     await tx.insertInto("media").values(upload).execute();
   });
