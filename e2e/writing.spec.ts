@@ -105,8 +105,12 @@ test("a poll goes out with its answers", async ({ page }) => {
   await page.getByRole("button", { name: "Add a poll" }).click();
   const button = page.getByRole("button", { name: "Post", exact: true });
   await expect(button).toBeDisabled();
-  await page.getByRole("textbox", { name: "Answer 1" }).fill("Tea");
-  await page.getByRole("textbox", { name: "Answer 2" }).fill("Coffee");
+  await expect(page.getByRole("textbox", { name: "Answer 1" })).toBeFocused();
+  await page.keyboard.type("Tea");
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByText("A poll needs two answers")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Answer 2" })).toBeFocused();
+  await page.keyboard.type("Coffee");
   await page.getByRole("button", { name: "Add an answer" }).click();
   await page.keyboard.type("Neither");
   await button.click();

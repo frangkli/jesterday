@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { Quote } from "#/features/feed/post.tsx";
 import { useClock } from "#/lib/clock.ts";
@@ -21,10 +22,12 @@ import { useMe } from "#/lib/me.ts";
 import { quick, settle } from "#/lib/motion.ts";
 import { toast } from "#/lib/toast.ts";
 import { LIMITS } from "#/shared/limits.ts";
+import { isBlank } from "#/shared/text.ts";
 import { hasAllFiles, uploadsOf } from "#/state/account-drafts.ts";
 import { useCompose } from "#/state/compose.tsx";
 import {
   canPost,
+  type DraftPart,
   dueOf,
   isEmpty,
   isEmptyPart,
@@ -146,8 +149,28 @@ export function Composer({
     return () => clearTimeout(timer);
   }, [sentFor]);
 
+  const answerOf = (key: string | undefined) =>
+    root.current?.querySelector<HTMLElement>(`[data-answer="${key}"]`);
+
+  /** Post can't be pressed then, but the keys for it can. */
+  const askForPoll = ({ key, text, poll }: DraftPart) => {
+    if (!poll) return;
+    const empty = poll.answers.filter((answer) => isBlank(answer.text));
+    if (isBlank(text)) {
+      toast("A poll needs a question", undefined, "note");
+      fieldOf(key)?.focus();
+    } else if (poll.answers.length - empty.length < 2) {
+      toast("A poll needs two answers", undefined, "note");
+      answerOf(empty[0]?.key)?.focus();
+    }
+  };
+
   const submit = async () => {
-    if (paused || isWaiting || !canPost(draft)) return;
+    if (paused || isWaiting) return;
+    if (!canPost(draft)) {
+      for (const one of parts) askForPoll(one);
+      return;
+    }
     if (!hasAllFiles(draft)) {
       setWaiting(true);
       await uploadsOf(draft);
@@ -365,8 +388,11 @@ export function Composer({
                   aria-pressed={part.poll !== null}
                   disabled={part.media.length > 0 || (hasPoll && !part.poll) || isWaiting}
                   onClick={() => {
-                    updatePart(part.key, { poll: part.poll ? null : newPoll() });
-                    fieldOf()?.focus();
+                    const poll = part.poll ? null : newPoll();
+                    // At once, so the keyboard can go on to the answers.
+                    flushSync(() => updatePart(part.key, { poll }));
+                    if (poll && !isBlank(part.text)) answerOf(poll.answers[0]?.key)?.focus();
+                    else fieldOf()?.focus();
                   }}
                   className="aria-pressed:bg-fill aria-pressed:text-ink"
                 >
