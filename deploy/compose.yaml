@@ -9,7 +9,8 @@ x-service: &service
 x-site: &site
   <<: *service
   image: jesterday
-  build: ..
+  pull_policy: never # There is none to pull. It is built here.
+  build: { context: .., labels: { version: "${VERSION:-}" } }
   read_only: true
   cap_drop: [ALL]
   env_file: .env

@@ -59,7 +59,7 @@ Start it:
 
 The first time takes a few minutes. It builds the site, looks at your settings, prepares the database, starts everything and gets a certificate for HTTPS. If a setting is missing or wrong, it says which one and stops.
 
-The site is at your domain now. It starts again by itself after a crash or a restart of the server. Go on with [checking it](#checking-it).
+At the end it says where the site runs. The site starts again by itself after a crash or a restart of the server. Go on with [checking it](#checking-it).
 
 **What runs.** Postgres with the database, the site itself, and [Caddy](https://caddyserver.com), which takes care of HTTPS. Only Caddy can be reached from outside. The posts, the photos and the certificates are in three Docker volumes. `docker compose down` leaves these alone, and `docker compose down --volumes` deletes them.
 
@@ -120,7 +120,7 @@ If the domain doesn’t answer, the reason is usually in `docker compose logs ca
 
 **A newer version** changes the database first, while the old one still runs. If that fails, the database stays as it was and the old version goes on. Otherwise the new one takes over. On a server, a page that is asked for in that moment takes about 3 seconds longer. Make a backup before.
 
-**Going back** works without touching the database. What the newer version added to it stays there, unused. `git switch main` leads forward again.
+**Going back** works without touching the database. After an upgrade, the last line of `up.sh` says which version ran before, and the command that brings it back. What the newer version added to it stays there, unused. `git switch main` leads forward again.
 
 **Space.** The log keeps the last 100 MB of each part. Old versions stay on the disk until you run `docker image prune` and `docker builder prune`.
 
