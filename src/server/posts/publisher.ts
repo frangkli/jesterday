@@ -11,8 +11,8 @@ const TOO_LATE_MS = 120_000;
 let lastRound = 0;
 
 /**
- * True once this process has published what was due, and as long as it and all others together do so.
- * False means that posts don't go out. Which ones and why is in the log.
+ * Whether posts go out on time: no post is late, whichever process should have sent it, and this one
+ * looked for them a moment ago. When that is false, the log says which post it is and why.
  */
 export async function isPublishing() {
   const late = await db()
