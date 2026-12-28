@@ -13,7 +13,7 @@ export function Toaster() {
     <Toast.Provider limit={1} toastManager={manager}>
       <Toast.Portal>
         {/* Centred on the feed, not on the window. */}
-        <Toast.Viewport className="page-grid pointer-events-none fixed inset-x-0 bottom-[max(24px,env(safe-area-inset-bottom))] z-50 h-12 max-tablet:bottom-[calc(88px+env(safe-area-inset-bottom))]">
+        <Toast.Viewport className="page-grid pointer-events-none fixed inset-x-0 bottom-[max(--spacing(6),env(safe-area-inset-bottom))] z-50 h-12 max-tablet:bottom-[calc(--spacing(22)+env(safe-area-inset-bottom))]">
           <div className="relative flex justify-center tablet:col-start-2">
             <Toasts />
           </div>
@@ -50,7 +50,7 @@ function Toasts() {
         <Rolling name={words} hold="center">
           <span
             className={cn(
-              "flex max-w-[calc(100vw-24px)] items-center",
+              "flex max-w-[calc(100vw---spacing(6))] items-center",
               shown.data?.wait ? "w-105 gap-1 py-2.5 pl-4" : "h-12 gap-2.5 pl-4",
               shown.actionProps ? "pr-1.5" : "pr-4",
             )}

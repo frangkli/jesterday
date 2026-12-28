@@ -44,7 +44,7 @@ function usePassing(from: Date, to: Date) {
 
 /** The day it was written, the words, and the day people read them. Under each other on a phone. */
 const columns =
-  "grid grid-cols-[112px_minmax(0,1fr)_112px] items-baseline gap-x-4 max-tablet:grid-cols-2 max-tablet:gap-y-1";
+  "grid grid-cols-[--spacing(28)_minmax(0,1fr)_--spacing(28)] items-baseline gap-x-4 max-tablet:grid-cols-2 max-tablet:gap-y-1";
 const wordsCell = "max-tablet:order-1 max-tablet:col-span-2";
 const largeText = "text-22 tracking-[-0.018em] max-tablet:text-18";
 const dateText = "text-22 tracking-[-0.018em] max-tablet:text-15 max-tablet:tracking-normal";
@@ -60,7 +60,7 @@ export function Welcome({ arrivals }: { arrivals: Arrival[] }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-236 flex-col px-6 max-tablet:px-5">
       <header className="flex h-19 shrink-0 items-center justify-between max-tablet:h-16">
-        <Wordmark className="h-[26px] w-auto" />
+        <Wordmark className="h-6.5 w-auto" />
         <Link
           to="/sign-in"
           className="press hit flex h-9 items-center rounded-lg bg-solid px-3.5 text-14 font-medium text-on-solid shadow-solid select-none hover:bg-solid-hover max-tablet:h-10"
@@ -68,7 +68,7 @@ export function Welcome({ arrivals }: { arrivals: Arrival[] }) {
           Join or sign in
         </Link>
       </header>
-      <h1 className="mt-[clamp(28px,10vh,104px)] text-40 font-strong text-balance max-tablet:text-28">
+      <h1 className="mt-[clamp(--spacing(7),10vh,--spacing(26))] text-40 font-strong text-balance max-tablet:text-28">
         Write something today. People read it in a month.
       </h1>
       <div aria-hidden className={cn(columns, "mt-10 pb-2.5 text-14 text-ink-3 max-tablet:mt-7")}>
@@ -119,7 +119,11 @@ function ArrivedLine({ arrival, delay }: { arrival: Arrival; delay: number }) {
           {text}
         </span>{" "}
         <span className="ml-1 text-15 tracking-normal whitespace-nowrap text-ink-3 hover-fade group-hover/line:text-ink group-hover/line:duration-0">
-          <Avatar person={author} size={20} className="mr-1.5 inline-block! align-[-5px]" />
+          <Avatar
+            person={author}
+            size={20}
+            className="mr-1.5 inline-block! align-[--spacing(-1.25)]"
+          />
           {author.name}
         </span>
       </span>
@@ -201,7 +205,7 @@ function YourLine() {
             className="col-start-1 row-start-1 w-full min-w-0 resize-none overflow-hidden bg-transparent wrap-anywhere outline-none"
           />
         </div>
-        <div className="mt-1 flex h-9 items-center gap-4 text-14/4.5 text-ink-3 max-tablet:mt-1.5 max-tablet:h-11">
+        <div className="mt-1 flex min-h-9 items-center gap-4 text-14/[1.125rem] text-ink-3 max-tablet:mt-1.5 max-tablet:min-h-11">
           <p id="your-line" className="text-pretty">
             {hasWords
               ? "Nobody can see it until then, and you can’t change it."

@@ -25,7 +25,7 @@ export function PhoneBar() {
     <div
       // It would stand on top of the keyboard, over what someone is writing about.
       inert={isKeyboardOpen}
-      className="phone-bar pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center gap-2 bg-linear-to-t from-page from-30% to-transparent px-4 pt-8 pb-[max(12px,env(safe-area-inset-bottom))] transition-transform duration-260 ease-out inert:translate-y-full inert:duration-0 tablet:hidden"
+      className="phone-bar pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center gap-2 bg-linear-to-t from-page from-30% to-transparent px-4 pt-8 pb-[max(--spacing(3),env(safe-area-inset-bottom))] transition-transform duration-260 ease-out inert:translate-y-full inert:duration-0 tablet:hidden"
     >
       <nav
         aria-label="Main"
@@ -64,7 +64,7 @@ export function PhoneBar() {
               {label === "Scheduled" && count > 0 && (
                 <Count
                   value={count}
-                  className="absolute top-1.5 left-[calc(50%+13px)] text-11 font-medium"
+                  className="absolute top-1.5 left-[calc(50%+--spacing(3.25))] text-11 font-medium"
                 />
               )}
             </Link>

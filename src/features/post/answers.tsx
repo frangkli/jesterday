@@ -113,7 +113,7 @@ function AnswersBar({ post, sort, onSort }: AnswersProps) {
     <Glide value={{ kind }}>
       {(now) =>
         now.kind === "bar" && (
-          <div className="flex h-11 items-center text-14 text-ink-2 max-tablet:px-4">
+          <div className="flex min-h-11 flex-wrap items-center text-14 whitespace-nowrap text-ink-2 max-tablet:px-4">
             {canSort && (
               <Menu
                 alignOffset={-10}
@@ -131,7 +131,7 @@ function AnswersBar({ post, sort, onSort }: AnswersProps) {
                 <MenuChoice value={sort} onChange={onSort} options={SORTS} closeOnClick />
               </Menu>
             )}
-            <span className="ml-auto flex gap-4 text-13 text-ink-3">
+            <span className="ml-auto flex flex-wrap gap-x-4 text-13 text-ink-3">
               {counts.views > 0 && (
                 <span>
                   <Count value={counts.views} /> {counts.views === 1 ? "view" : "views"}

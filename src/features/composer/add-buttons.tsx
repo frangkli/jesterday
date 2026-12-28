@@ -24,7 +24,7 @@ export function AddButtons({ media, disabled, onFiles, onGif, children }: AddBut
   const hasRoom =
     media.length < LIMITS.mediaPerPart && media.every(({ shown }) => shown.kind === "image");
   return (
-    <div className="flex shrink-0 max-[359px]:*:-mr-1">
+    <div className="flex shrink-0 max-narrow:*:-mr-1">
       <input
         ref={input}
         type="file"
@@ -53,7 +53,7 @@ export function AddButtons({ media, disabled, onFiles, onGif, children }: AddBut
             disabled={disabled || media.length > 0}
             onClick={onGif}
             // The narrowest phones have no room for a fourth one.
-            className="max-[359px]:hidden"
+            className="max-narrow:hidden"
           >
             <GifIcon />
           </IconButton>

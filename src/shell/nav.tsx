@@ -83,7 +83,7 @@ export function UnreadDot({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "absolute top-[9px] left-[calc(50%+2px)] size-2 rounded-full bg-liked shadow-[0_0_0_2px_var(--behind,var(--page))]",
+        "absolute top-2.25 left-[calc(50%+--spacing(0.5))] size-2 rounded-full bg-liked shadow-[0_0_0_2px_var(--behind,var(--page))]",
         className,
       )}
     />
@@ -107,7 +107,7 @@ export function Nav() {
         aria-label="jesterday, home"
         className="press flex h-13 items-center self-start rounded-md select-none max-wide:w-10 max-wide:justify-center max-wide:self-center"
       >
-        <Wordmark className="mt-1 h-[23px] w-auto max-wide:hidden" />
+        <Wordmark className="mt-1 h-5.75 w-auto max-wide:hidden" />
         <Mark className="wide:hidden" />
       </Link>
 

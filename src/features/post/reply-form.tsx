@@ -154,7 +154,7 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
         readOnly={isWaiting}
         placeholder={`Reply to ${first}`}
         label="Your reply"
-        room={isOnPage || media.length > 0 ? undefined : 60}
+        room={isOnPage || media.length > 0 ? undefined : 3.75}
         className={isOnPage ? "text-15 touch:text-16" : "text-16"}
       />
       <AnimatePresence initial={false}>
@@ -238,7 +238,7 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
         ) : (
           <AutoHeight>{body}</AutoHeight>
         )}
-        <div className="flex items-center p-1.5 max-tablet:border-t max-tablet:border-line max-tablet:py-2 max-tablet:pr-4 max-tablet:pb-[max(8px,var(--safe-bottom))]">
+        <div className="flex items-center p-1.5 max-tablet:border-t max-tablet:border-line max-tablet:py-2 max-tablet:pr-4 max-tablet:pb-[max(--spacing(2),var(--safe-bottom))]">
           {tools}
         </div>
         <DropHint show={isOver} />
@@ -279,7 +279,7 @@ function Answered({ post }: { post: PlainPost }) {
   const [part] = post.parts;
   return (
     <div inert className="relative flex gap-3 px-4 pt-1 pb-5 max-tablet:pt-2">
-      <span className="absolute top-12 -bottom-1 left-[35px] w-0.5 rounded-t-full bg-ring-strong" />
+      <span className="absolute top-12 -bottom-1 left-8.75 w-0.5 rounded-t-full bg-ring-strong" />
       <Avatar person={post.author} size={40} />
       <div className="min-w-0 grow">
         <PostHeader post={post} />

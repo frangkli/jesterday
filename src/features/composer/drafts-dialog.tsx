@@ -173,7 +173,7 @@ function DraftRow({ item: { at, body, isOnlyHere }, onOpen, onDelete }: DraftRow
         <IconButton
           label="Delete this draft"
           onClick={onDelete}
-          className="-mt-[7px] -mr-1.5 text-ink-3 hover:bg-liked-fill hover:text-liked"
+          className="-mt-1.75 -mr-1.5 text-ink-3 hover:bg-liked-fill hover:text-liked"
         >
           <TrashIcon />
         </IconButton>

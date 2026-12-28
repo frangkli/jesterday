@@ -128,7 +128,7 @@ function Frame({ notice, label, children, className }: FrameProps) {
             <m.span
               role="img"
               aria-label="New"
-              className="absolute top-[31px] left-[-4px] size-1.5 rounded-full bg-liked max-tablet:left-[5px]"
+              className="absolute top-7.75 -left-1 size-1.5 rounded-full bg-liked max-tablet:left-1.25"
               exit={{ opacity: 0 }}
               transition={{ duration: 0.6 }}
             />
@@ -168,7 +168,7 @@ function WentOut({ notice }: { notice: Notification }) {
         <CalendarIcon {...(isFresh ? {} : small)} />
       </span>
       <div className="min-w-0 grow">
-        <p className="flex items-baseline gap-1.5 text-15">
+        <p className="flex items-baseline gap-x-1.5 text-15 max-narrow:flex-wrap">
           <span className="font-strong">{title}</span>
           <Age at={at} className="shrink-0 text-14 text-ink-3" />
           {!isRepost && !isFresh && (
@@ -178,9 +178,10 @@ function WentOut({ notice }: { notice: Notification }) {
           )}
         </p>
         {!isRepost && isFresh && (
-          <p className="mt-0.5 mb-1.5 flex items-center gap-2.5 text-13 whitespace-nowrap text-ink-3">
+          <p className="mt-0.5 mb-1.5 flex items-center gap-2.5 text-13 whitespace-nowrap text-ink-3 max-narrow:gap-1.5">
             <span>
-              Written <Day at={post.writtenAt} />
+              <span className="max-narrow:sr-only">Written </span>
+              <Day at={post.writtenAt} />
             </span>
             <WaitLine over={1} className="grow">
               {formatWait(new Date(post.writtenAt), new Date(at), clock)}
@@ -245,8 +246,8 @@ function AnswerRow({
         <div className="flex items-center gap-1.5 text-15">
           <PersonName person={author} />
           <span className="shrink-0">{words}</span>
-          <Age at={notice.at} className="shrink-0 text-14 text-ink-3 max-[359px]:hidden" />
-          <ReplyActions post={post} className="-my-1.5 ml-auto pl-3 max-[359px]:pl-1" />
+          <Age at={notice.at} className="shrink-0 text-14 text-ink-3 max-narrow:hidden" />
+          <ReplyActions post={post} className="-my-1.5 ml-auto pl-3 max-narrow:pl-1" />
         </div>
         <PostBody post={post} />
       </div>
@@ -366,7 +367,7 @@ function Everyone({ notice: { kind, people, total, post } }: { notice: Notificat
       } as const)
     : ({ to: "/$handle/followers", params: { handle } } as const);
   return (
-    <ul className="grid grid-cols-2 gap-x-6 gap-y-1 pt-2.5 pb-1 max-[359px]:grid-cols-1">
+    <ul className="grid grid-cols-2 gap-x-6 gap-y-1 pt-2.5 pb-1 max-narrow:grid-cols-1">
       {people.map((person) => (
         <li key={person.id} className="flex h-8 min-w-0 items-center gap-2 text-14">
           <PersonAvatar person={person} size={28} />

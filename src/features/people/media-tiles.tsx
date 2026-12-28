@@ -72,7 +72,7 @@ function Tiles({ name, query, empty }: MediaTilesProps) {
   const lines = linesOf(shownIn(list.data.pages));
   if (lines.length === 0) return empty;
   return (
-    <div className="pt-3 max-tablet:pt-[3px]">
+    <div className="pt-3 max-tablet:pt-0.75">
       <Rows name={name} items={lines} keyOf={(line) => line[0]?.post.id ?? ""} row={TileLine} />
       <More query={list} skeleton={<Skeleton count={1} />} />
     </div>
@@ -90,7 +90,7 @@ function cornersOf(index: number, count: number) {
   );
 }
 
-const lineClass = "grid grid-cols-3 gap-[3px] pb-[3px]";
+const lineClass = "grid grid-cols-3 gap-0.75 pb-0.75";
 
 export const TileLine = ({ item: line }: { item: Tile[] }) => (
   <div className={lineClass}>
@@ -198,7 +198,7 @@ const badge =
   "pointer-events-none absolute right-1.5 bottom-1.5 flex h-5 items-center gap-1 rounded-[5px] bg-black/60 px-1.5 text-11 font-medium text-white tabular-nums";
 
 const Skeleton = ({ count = 3 }: { count?: number }) => (
-  <div role="status" aria-label="Loading photos" className="pt-3 max-tablet:pt-[3px]">
+  <div role="status" aria-label="Loading photos" className="pt-3 max-tablet:pt-0.75">
     {Array.from({ length: count }, (_, line) => (
       // oxlint-disable-next-line react/no-array-index-key -- identical placeholders
       <div key={line} className={lineClass}>

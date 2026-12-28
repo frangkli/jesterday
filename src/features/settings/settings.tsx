@@ -46,14 +46,14 @@ export function Settings() {
 }
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="pt-[30px] max-tablet:px-4 max-tablet:pt-6">
+  <section className="pt-7.5 max-tablet:px-4 max-tablet:pt-6">
     <h2 className="mb-1.5 text-14 font-strong">{title}</h2>
     {children}
   </section>
 );
 
 const rowClass =
-  "-mx-2 flex min-h-11 w-[calc(100%+16px)] items-center gap-4 rounded-lg px-2 text-15 select-none hover:bg-fill";
+  "-mx-2 flex min-h-11 w-[calc(100%+--spacing(4))] items-center gap-4 rounded-lg px-2 text-15 select-none hover:bg-fill";
 
 interface PlaceProps {
   to: LinkProps["to"];

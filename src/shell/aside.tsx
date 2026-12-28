@@ -39,11 +39,11 @@ const ROOM = [
   "",
   "",
   "",
-  "[@media(height<860px)]:hidden",
-  "[@media(height<900px)]:hidden",
-  "[@media(height<980px)]:hidden",
-  "[@media(height<1060px)]:hidden",
-  "[@media(height<1060px)]:hidden",
+  "[@media(height<53.75rem)]:hidden",
+  "[@media(height<56.25rem)]:hidden",
+  "[@media(height<61.25rem)]:hidden",
+  "[@media(height<66.25rem)]:hidden",
+  "[@media(height<66.25rem)]:hidden",
 ];
 /** Of the other lists. */
 const FEW = 3;

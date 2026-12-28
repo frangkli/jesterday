@@ -18,7 +18,7 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 /* Sizes for fingers. A phone on its side and a tablet are wide, and have no mouse either. */
 @custom-variant touch {
-  @media (pointer: coarse), (max-width: 719.98px) {
+  @media (pointer: coarse), (width < 45rem) {
     @slot;
   }
 }
@@ -164,6 +164,14 @@
     0 12px 24px -6px rgb(0 0 0 / 0.5), 0 28px 56px -12px rgb(0 0 0 / 0.55);
 }
 
+/*
+ * Every size is in rem, so whoever sets larger text in their browser gets a larger page, as if they
+ * had zoomed in. Names are in pixels at the usual size. On a phone the words grow and what is between
+ * them hardly does, or nothing would fit beside anything.
+ */
+@theme {
+  --spacing: min(0.25rem, max(4px, 1.25vw));
+}
 @theme inline {
   --font-sans: "Hanken Grotesk", -apple-system, "Segoe UI", sans-serif;
 
@@ -207,28 +215,28 @@
   --shadow-dialog: var(--shadow-dialog);
 
   --text-*: initial;
-  --text-11: 11px;
-  --text-11--line-height: 14px;
-  --text-13: 13px;
-  --text-13--line-height: 18px;
-  --text-14: 14px;
-  --text-14--line-height: 20px;
-  --text-15: 15px;
-  --text-15--line-height: 22px;
-  --text-16: 16px;
-  --text-16--line-height: 24px;
-  --text-18: 18px;
-  --text-18--line-height: 26px;
+  --text-11: 0.6875rem;
+  --text-11--line-height: 0.875rem;
+  --text-13: 0.8125rem;
+  --text-13--line-height: 1.125rem;
+  --text-14: 0.875rem;
+  --text-14--line-height: 1.25rem;
+  --text-15: 0.9375rem;
+  --text-15--line-height: 1.375rem;
+  --text-16: 1rem;
+  --text-16--line-height: 1.5rem;
+  --text-18: 1.125rem;
+  --text-18--line-height: 1.625rem;
   --text-18--letter-spacing: -0.012em;
-  --text-22: 22px;
-  --text-22--line-height: 28px;
+  --text-22: 1.375rem;
+  --text-22--line-height: 1.75rem;
   --text-22--letter-spacing: -0.018em;
   /* Only for the first words on the welcome page, and for a few words that have a page to themselves. */
-  --text-28: 28px;
-  --text-28--line-height: 36px;
+  --text-28: 1.75rem;
+  --text-28--line-height: 2.25rem;
   --text-28--letter-spacing: -0.022em;
-  --text-40: 40px;
-  --text-40--line-height: 46px;
+  --text-40: 2.5rem;
+  --text-40--line-height: 2.875rem;
   --text-40--letter-spacing: -0.03em;
 
   --font-weight-*: initial;
@@ -265,9 +273,10 @@
   );
 
   --breakpoint-*: initial;
-  --breakpoint-tablet: 720px;
-  --breakpoint-desk: 1096px;
-  --breakpoint-wide: 1260px;
+  --breakpoint-narrow: 22.5rem;
+  --breakpoint-tablet: 45rem;
+  --breakpoint-desk: 68.5rem;
+  --breakpoint-wide: 78.75rem;
 }
 
 /*
@@ -292,7 +301,7 @@
     scrollbar-color: var(--faint) transparent;
     -webkit-text-size-adjust: 100%;
   }
-  @media (min-width: 720px) {
+  @media (width >= 45rem) {
     html {
       scrollbar-gutter: stable;
     }
@@ -303,8 +312,8 @@
   }
   body {
     font-family: var(--font-sans);
-    font-size: 15px;
-    line-height: 22px;
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
     letter-spacing: -0.004em;
     color: var(--ink);
     background: var(--page);
@@ -358,26 +367,26 @@
     padding-left: round(down, max(var(--edge, 0px), (100% - var(--columns)) / 2), 1px);
     padding-right: var(--edge, 0px);
   }
-  @media (min-width: 720px) {
+  @media (width >= 45rem) {
     .page-grid {
-      --edge: 16px;
-      --columns: 684px;
-      grid-template-columns: 56px minmax(0, 600px);
-      column-gap: 28px;
+      --edge: 1rem;
+      --columns: 42.75rem;
+      grid-template-columns: 3.5rem minmax(0, 37.5rem);
+      column-gap: 1.75rem;
     }
   }
-  @media (min-width: 1096px) {
+  @media (width >= 68.5rem) {
     .page-grid {
-      --columns: 1040px;
-      grid-template-columns: 56px minmax(0, 600px) 288px;
-      column-gap: 48px;
+      --columns: 65rem;
+      grid-template-columns: 3.5rem minmax(0, 37.5rem) 18rem;
+      column-gap: 3rem;
     }
   }
-  @media (min-width: 1260px) {
+  @media (width >= 78.75rem) {
     .page-grid {
-      --columns: 1208px;
-      grid-template-columns: 208px 600px 288px;
-      column-gap: 56px;
+      --columns: 75.5rem;
+      grid-template-columns: 13rem 37.5rem 18rem;
+      column-gap: 3.5rem;
     }
   }
 

@@ -69,7 +69,7 @@ function Action({
       type="button"
       aria-label={label}
       className={cn(
-        "group/action relative flex h-8 items-center text-13 hover-fade outline-none select-none after:absolute after:-inset-x-[11px] after:-inset-y-1 touch:h-9 touch:min-[360px]:after:-inset-x-[13px]",
+        "group/action relative flex h-8 items-center text-13 hover-fade outline-none select-none after:absolute after:-inset-x-2.75 after:-inset-y-1 touch:h-9 touch:narrow:after:-inset-x-3.25",
         on ? tones[tone].on : "text-ink-3",
         !on && tones[tone].hover,
         className,
@@ -250,7 +250,7 @@ export function PostActions({ post, className }: { post: PlainPost; className?: 
   return (
     <div data-travels="actions" className={cn("flex items-center", className)}>
       {/* Each one starts a column, so the icons line up from post to post. */}
-      <div className="-ml-[1.5px] grid grid-cols-[repeat(3,80px)] justify-items-start max-tablet:grid-cols-[repeat(3,68px)] max-[359px]:grid-cols-[repeat(3,56px)]">
+      <div className="-ml-[1.5px] grid grid-cols-[repeat(3,--spacing(20))] justify-items-start max-tablet:grid-cols-[repeat(3,--spacing(17))] max-narrow:grid-cols-[repeat(3,--spacing(14))]">
         <ReplyAction post={post} hasCount />
         <RepostAction post={post} />
         <LikeAction post={post} />
@@ -271,7 +271,7 @@ export function PostActions({ post, className }: { post: PlainPost; className?: 
  */
 export function ReplyActions({ post, className }: { post: PlainPost; className?: string }) {
   return (
-    <div className={cn("-mr-0.5 flex shrink-0 items-center gap-5 max-[359px]:gap-3", className)}>
+    <div className={cn("-mr-0.5 flex shrink-0 items-center gap-5 max-narrow:gap-3", className)}>
       <ReplyAction post={post} />
       <span className="w-10">
         <LikeAction post={post} />

@@ -64,7 +64,7 @@ function PeoplePicker({ tagged, onChange }: Omit<TagDialogProps, "handle">) {
       </div>
       <ul
         aria-label="People"
-        className="h-[min(320px,50dvh)] grow overflow-y-auto overscroll-contain px-2.5 pb-2 max-tablet:px-1.5"
+        className="h-[min(--spacing(80),50dvh)] grow overflow-y-auto overscroll-contain px-2.5 pb-2 max-tablet:px-1.5"
       >
         {people.map((person) => {
           const isChosen = chosen.has(person.id);

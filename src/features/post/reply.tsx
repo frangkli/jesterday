@@ -180,9 +180,7 @@ function Place({ post, hasAnswers, goesOn, isApart }: PlaceProps) {
 
 /** From one photo to the next, on the middle of both. */
 export const ConversationLine = ({ className }: { className: string }) => (
-  <span
-    className={cn("absolute left-[31px] w-0.5 bg-ring-strong max-tablet:left-[35px]", className)}
-  />
+  <span className={cn("absolute left-7.75 w-0.5 bg-ring-strong max-tablet:left-8.75", className)} />
 );
 
 interface ReplyRowProps {
@@ -215,7 +213,7 @@ function ReplyRow({ post: cached, isJoined, isApart }: ReplyRowProps) {
             @{author.handle}
           </span>
           <PostAge post={post} at={publishedAt ?? writtenAt} />
-          <ReplyActions post={post} className="-my-1.5 ml-auto pl-3 max-[359px]:pl-1" />
+          <ReplyActions post={post} className="-my-1.5 ml-auto pl-3 max-narrow:pl-1" />
         </header>
         {isApart && replyTo?.author && <People words="Reply to" people={[replyTo.author]} />}
         <PostBody post={post} />

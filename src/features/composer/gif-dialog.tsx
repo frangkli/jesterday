@@ -74,7 +74,7 @@ function Picker({ klipyKey, onPick }: PickerProps) {
           aria-label="Search KLIPY"
         />
       </div>
-      <div className="h-[min(460px,60dvh)] overflow-y-auto overscroll-contain px-5 pb-5 max-tablet:px-4">
+      <div className="h-[min(--spacing(115),60dvh)] overflow-y-auto overscroll-contain px-5 pb-5 max-tablet:px-4">
         <Pages name={q} failed="The GIFs didn’t load" skeleton={<Skeleton />}>
           <Gifs klipyKey={klipyKey} q={q} onPick={(gif) => void pick(gif)} />
         </Pages>

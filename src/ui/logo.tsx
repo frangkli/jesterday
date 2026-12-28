@@ -36,13 +36,11 @@ export function Mark({ className }: { className?: string }) {
   return (
     <svg
       aria-hidden
-      width={6}
-      height={23}
       viewBox="0.96 0 5.74 22"
       fill="none"
       stroke="currentColor"
       strokeWidth={2.3}
-      className={cn("shrink-0", className)}
+      className={cn("h-5.75 w-1.5 shrink-0", className)}
     >
       <circle cx="4.85" cy="2.1" r="1.6" fill="currentColor" stroke="none" />
       <path d={J} />

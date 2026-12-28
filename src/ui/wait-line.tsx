@@ -25,7 +25,7 @@ export function WaitLine({ over, draws = false, children, className }: WaitLineP
     >
       <span className="h-2 w-px shrink-0 bg-ink" />
       <span className="wait-line-track" />
-      <span className="shrink-0 px-2.5">{children}</span>
+      <span className="shrink-0 px-2.5 max-narrow:px-1.5">{children}</span>
       <span className="wait-line-track" />
       <span className="wait-line-mark h-3.5 w-0.5 shrink-0 rounded-full bg-ink" />
     </span>

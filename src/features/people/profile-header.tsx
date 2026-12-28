@@ -93,7 +93,7 @@ export function ProfileHeader({ handle }: { handle: string }) {
               {relation?.followsYou && <FollowsYou />}
             </p>
           </div>
-          <div className="-mr-2 flex items-center gap-1">
+          <div className="-mr-2 flex flex-wrap items-center justify-end gap-1">
             {isMine ? (
               <EditProfileButton />
             ) : (
@@ -165,7 +165,7 @@ function Bar({ profile, isMine, isPast }: BarProps) {
                   {name}
                 </span>
                 {posts > 0 && (
-                  <span className="shrink-0 text-13 text-ink-3 tabular-nums max-[359px]:hidden">
+                  <span className="shrink-0 text-13 text-ink-3 tabular-nums max-narrow:hidden">
                     {formatCount(posts)} {posts === 1 ? "post" : "posts"}
                   </span>
                 )}
@@ -270,7 +270,7 @@ function ProfileTabs({ profile, isMine }: { profile: Profile; isMine: boolean })
   return (
     <div
       data-profile-tabs
-      className="sticky top-[calc(52px+env(safe-area-inset-top))] z-20 -mx-3 mt-2 bg-page px-3 before:absolute before:inset-x-3 before:-top-0.5 before:h-0.75 before:bg-page max-tablet:mx-0 max-tablet:px-4 max-tablet:before:inset-x-4"
+      className="sticky top-[calc(--spacing(13)+env(safe-area-inset-top))] z-20 -mx-3 mt-2 bg-page px-3 before:absolute before:inset-x-3 before:-top-0.5 before:h-0.75 before:bg-page max-tablet:mx-0 max-tablet:px-4 max-tablet:before:inset-x-4"
     >
       <Tabs
         value={tab.value}

@@ -5,11 +5,11 @@ import { Wordmark } from "#/ui/logo.tsx";
 
 /** The narrow page for signing in and for the first steps after it. */
 export const AccountFrame = ({ end, children }: { end?: ReactNode; children: ReactNode }) => (
-  <main className="min-h-dvh overflow-x-clip pt-[clamp(20px,12vh,136px)] pb-16">
+  <main className="min-h-dvh overflow-x-clip pt-[clamp(--spacing(5),12vh,--spacing(34))] pb-16">
     <div className="mx-auto max-w-100 px-6 max-tablet:px-5">
       <div className="mb-10 flex items-center justify-between text-14 text-ink-3">
         <Link to="/" aria-label="jesterday, home" className="rounded-md">
-          <Wordmark className="h-[23px] w-auto text-ink" />
+          <Wordmark className="h-5.75 w-auto text-ink" />
         </Link>
         {end}
       </div>

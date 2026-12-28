@@ -1,5 +1,7 @@
 import type { ReactNode, SVGProps } from "react";
 
+import { cn } from "#/lib/cn.ts";
+
 /**
  * One drawn set. Three grids, one 1.5px line on all of them, so an 18px heart under a post
  * and a 20px house in the navigation have the same weight. Icons that come in pairs share one
@@ -9,19 +11,26 @@ interface IconProps extends Omit<SVGProps<SVGSVGElement>, "children"> {
   filled?: boolean;
 }
 
-function icon(size: 12 | 16 | 18 | 20, draw: (filled: boolean) => ReactNode) {
-  return function Icon({ filled = false, ...props }: IconProps) {
+/** Grows with the words beside it. Weighs nothing, so a size on the icon itself comes first. */
+const sizes = {
+  12: "[:where(&)]:size-3",
+  16: "[:where(&)]:size-4",
+  18: "[:where(&)]:size-4.5",
+  20: "[:where(&)]:size-5",
+} as const;
+
+function icon(size: keyof typeof sizes, draw: (filled: boolean) => ReactNode) {
+  return function Icon({ filled = false, className, ...props }: IconProps) {
     return (
       <svg
         aria-hidden
-        width={size}
-        height={size}
         viewBox={`0 0 ${size} ${size}`}
         fill={filled ? "currentColor" : "none"}
         stroke="currentColor"
         strokeWidth={1.5}
         strokeLinecap="round"
         strokeLinejoin="round"
+        className={cn(sizes[size], className)}
         {...props}
       >
         {draw(filled)}

@@ -26,7 +26,7 @@ interface WritingFieldProps {
   readOnly?: boolean;
   /** Finds the field by the post it answers. */
   "data-reply-field"?: string;
-  /** How tall it is at least, in pixels. */
+  /** How tall it is at least, in rem. */
   room?: number;
   className?: string;
 }
@@ -56,7 +56,7 @@ export function WritingField({
     <m.div
       initial={false}
       // In step with whatever opens below it, so together they are one movement.
-      animate={{ minHeight: `${room}px` }}
+      animate={{ minHeight: `${room}rem` }}
       transition={isStill ? { duration: 0 } : settle}
       className={cn(
         "grid min-w-0 grid-cols-[minmax(0,1fr)] wrap-anywhere whitespace-pre-wrap *:col-start-1 *:row-start-1",

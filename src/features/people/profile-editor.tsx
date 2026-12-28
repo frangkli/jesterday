@@ -123,7 +123,7 @@ function Editor({ handle, onDone }: { handle: string; onDone: () => void }) {
             onChoose={(file) => void choose("wide", file)}
             onRemove={() => setBanner(null)}
           />
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 max-narrow:flex-wrap">
             <Avatar person={{ name: fields.name || before.name, avatar: shownAvatar }} size={80} />
             <FileButton onChoose={(file) => void choose("round", file)}>
               {shownAvatar ? "Change photo" : "Add a photo"}
@@ -271,7 +271,7 @@ const PictureInput = ({ onChoose, label }: { onChoose: (file: File) => void; lab
 );
 
 const FileButton = ({ onChoose, children }: FileButtonProps) => (
-  <span className="press relative inline-flex h-8 items-center rounded-lg bg-raised px-3 text-14 font-medium shadow-control select-none hover:bg-[color-mix(in_srgb,var(--raised),var(--ink)_4%)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus max-tablet:h-10">
+  <span className="press relative inline-flex h-8 items-center rounded-lg bg-raised px-3 text-14 font-medium whitespace-nowrap shadow-control select-none hover:bg-[color-mix(in_srgb,var(--raised),var(--ink)_4%)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus max-tablet:h-10">
     {children}
     <PictureInput onChoose={onChoose} label={children} />
   </span>

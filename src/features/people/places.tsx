@@ -1,7 +1,7 @@
 /** Where things are, also while a profile is on its way. */
 export const placeOf = {
   banner:
-    "mt-4 aspect-3/1 w-full rounded-xl max-tablet:-mx-4 max-tablet:mt-0 max-tablet:w-[calc(100%+32px)] max-tablet:rounded-none",
+    "mt-4 aspect-3/1 w-full rounded-xl max-tablet:-mx-4 max-tablet:mt-0 max-tablet:w-[calc(100%+--spacing(8))] max-tablet:rounded-none",
   who: "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 pt-5 max-tablet:grid-cols-[1fr_auto] max-tablet:pt-4",
   name: "min-w-0 max-tablet:order-1 max-tablet:col-span-2 max-tablet:mt-3",
 };

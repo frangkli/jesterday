@@ -3,6 +3,7 @@ import { type CSSProperties, useState } from "react";
 
 import { cn } from "#/lib/cn.ts";
 import { useLayer } from "#/lib/layers.ts";
+import { scaled } from "#/lib/use-media.ts";
 import { IconButton } from "#/ui/button.tsx";
 import { CloseIcon } from "#/ui/icons.tsx";
 
@@ -14,7 +15,7 @@ const WIDE = 1200;
 /** As wide as it is kept, or as the screen allows. */
 function widthOf(ratio: number) {
   if (ratio === 1) return Math.min(ROUND, innerWidth - 48);
-  return innerWidth < 720 ? innerWidth : Math.min(WIDE, innerWidth - 176);
+  return innerWidth < scaled(720) ? innerWidth : Math.min(WIDE, innerWidth - 176);
 }
 
 interface Home extends CSSProperties {
@@ -86,7 +87,7 @@ function Photo({ src, label, shape }: ProfilePhotoProps) {
         render={
           <IconButton
             label="Close"
-            className="absolute! top-[calc(env(safe-area-inset-top)+16px)] right-4 group-data-ending-style/viewer:opacity-0 group-data-starting-style/viewer:opacity-0 max-tablet:top-[calc(env(safe-area-inset-top)+4px)] max-tablet:right-1.5"
+            className="absolute! top-[calc(env(safe-area-inset-top)+--spacing(4))] right-4 group-data-ending-style/viewer:opacity-0 group-data-starting-style/viewer:opacity-0 max-tablet:top-[calc(env(safe-area-inset-top)+--spacing(1))] max-tablet:right-1.5"
           >
             <CloseIcon />
           </IconButton>

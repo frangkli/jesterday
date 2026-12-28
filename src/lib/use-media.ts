@@ -17,9 +17,13 @@ function media(text: string) {
 }
 
 /** The one-column layout, with the bar at the bottom. */
-export const useIsPhone = media("(max-width: 719.98px)");
+export const useIsPhone = media("(width < 45rem)");
 /** Too narrow for a time as well as a date beside the tools. */
-export const useIsNarrow = media("(max-width: 359.98px)");
+export const useIsNarrow = media("(width < 22.5rem)");
+
+/** Pixels at the usual size of text, for whoever set a larger one in their browser. */
+export const scaled = (px: number) =>
+  (px / 16) * parseFloat(getComputedStyle(document.documentElement).fontSize);
 
 /** True when there is no mouse, so opening a menu shouldn't also bring up the keyboard. */
 export const isTouch = () => matchMedia("(pointer: coarse)").matches;

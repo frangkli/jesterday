@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactElement, type RefObject } from "
 
 import { MOD } from "#/lib/keys.ts";
 import { useLayer } from "#/lib/layers.ts";
-import { isTouch, useIsPhone } from "#/lib/use-media.ts";
+import { isTouch, scaled, useIsPhone } from "#/lib/use-media.ts";
 import { useVisibleArea } from "#/lib/use-visible-area.ts";
 import { useFloating } from "#/ui/surface.tsx";
 import { Tooltip } from "#/ui/tooltip.tsx";
@@ -62,7 +62,7 @@ export function DateMenu({
   const [before, setBefore] = useState(value);
   const [wasOpen, setWasOpen] = useState(open);
   const [place, setPlace] = useState<Place | null>(null);
-  const popup = useFloating("flex max-h-[calc(100dvh-24px)] w-75 flex-col overflow-hidden");
+  const popup = useFloating("flex max-h-[calc(100dvh---spacing(6))] w-75 flex-col overflow-hidden");
   useLayer(open, () => onOpenChange(false));
 
   if (open !== wasOpen) {
@@ -81,10 +81,11 @@ export function DateMenu({
     const { top, bottom } = anchor.current.getBoundingClientRect();
     const roomBelow = innerHeight - bottom - below.side - MARGIN;
     const roomAbove = top - above.side - MARGIN;
+    const tallest = scaled(TALLEST);
     const fits =
-      Math.max(roomBelow, roomAbove) >= TALLEST ||
-      (mayCover && innerHeight >= TALLEST + 2 * MARGIN);
-    const side = roomBelow >= TALLEST || roomBelow >= roomAbove ? "bottom" : "top";
+      Math.max(roomBelow, roomAbove) >= tallest ||
+      (mayCover && innerHeight >= tallest + 2 * MARGIN);
+    const side = roomBelow >= tallest || roomBelow >= roomAbove ? "bottom" : "top";
     // oxlint-disable-next-line react/set-state-in-effect -- it depends on where things are on screen
     setPlace(isPhone || !fits ? "sheet" : side);
   }, [open, anchor, below.side, above.side, mayCover, isPhone]);
@@ -160,7 +161,7 @@ export function DateMenu({
           <Drawer.Backdrop className="scrim fixed inset-0 z-50 bg-scrim opacity-[calc(1-var(--drawer-swipe-progress))] transition-opacity duration-360 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0 data-swiping:duration-0" />
           <Drawer.Viewport
             style={visible}
-            className="fixed inset-x-0 z-50 flex items-end justify-center p-2 pt-[max(8px,env(safe-area-inset-top))] pb-[max(8px,var(--safe-bottom))]"
+            className="fixed inset-x-0 z-50 flex items-end justify-center p-2 pt-[max(--spacing(2),env(safe-area-inset-top))] pb-[max(--spacing(2),var(--safe-bottom))]"
           >
             <Drawer.Popup
               initialFocus={initialFocus}

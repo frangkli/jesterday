@@ -97,7 +97,7 @@ interface GridProps {
 function Grid({ media, children }: GridProps) {
   const only = media.length === 1 ? media[0] : undefined;
   return (
-    <div className={cn("grid gap-[3px] select-none", layouts[media.length])}>
+    <div className={cn("grid gap-0.75 select-none", layouts[media.length])}>
       {media.map((item, index) => (
         <div
           key={item.id}

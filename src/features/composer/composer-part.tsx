@@ -18,7 +18,7 @@ interface ComposerPartProps {
   index: number;
   count: number;
   placeholder: string;
-  /** How tall the text is at least, in pixels. */
+  /** How tall the text is at least, in rem. */
   room: number;
   autoFocus: boolean;
   readOnly: boolean;

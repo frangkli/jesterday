@@ -20,6 +20,7 @@ import { cn } from "#/lib/cn.ts";
 import { photo as spring, settle } from "#/lib/motion.ts";
 import { usePending } from "#/lib/posts.ts";
 import { postQuery } from "#/lib/queries.ts";
+import { scaled } from "#/lib/use-media.ts";
 import type { Media, Post } from "#/shared/contract.ts";
 import { Avatar } from "#/ui/avatar.tsx";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "#/ui/icons.tsx";
@@ -45,8 +46,8 @@ interface Room {
 }
 
 function measure(): Room {
-  const size = innerWidth < 720 ? "narrow" : innerWidth < 1096 ? "medium" : "wide";
-  return { width: innerWidth - (size === "wide" ? PANEL : 0), height: innerHeight, size };
+  const size = innerWidth < scaled(720) ? "narrow" : innerWidth < scaled(1096) ? "medium" : "wide";
+  return { width: innerWidth - (size === "wide" ? scaled(PANEL) : 0), height: innerHeight, size };
 }
 
 function useRoom() {
@@ -244,7 +245,7 @@ function Stage({ showing, returnTo, onStep, onClose, onLanded, onReturnFocus }: 
             label="Close"
             onClick={onClose}
             className={cn(
-              "top-[calc(env(safe-area-inset-top)+16px)] left-4 max-tablet:top-[calc(env(safe-area-inset-top)+4px)] max-tablet:left-1.5",
+              "top-[calc(env(safe-area-inset-top)+--spacing(4))] left-4 max-tablet:top-[calc(env(safe-area-inset-top)+--spacing(1))] max-tablet:left-1.5",
               isClose && "bg-page/80 text-ink backdrop-blur-md hover:bg-page!",
             )}
           >
@@ -269,7 +270,7 @@ function Stage({ showing, returnTo, onStep, onClose, onLanded, onReturnFocus }: 
                   disabled={index === photos.length - 1}
                   onClick={() => step(1)}
                   className="top-1/2 -translate-y-1/2 max-tablet:hidden"
-                  style={{ left: room.width - 56 }}
+                  style={{ left: room.width - scaled(56) }}
                 >
                   <ChevronRightIcon className="size-5" strokeWidth={1.25} />
                 </StageButton>
@@ -298,7 +299,7 @@ function Stage({ showing, returnTo, onStep, onClose, onLanded, onReturnFocus }: 
             exit={{ opacity: 0, transition: { duration: 0.12 } }}
             transition={{ x: settle, opacity: { duration: 0.2 } }}
             className="absolute inset-y-0 right-0 overflow-y-auto overscroll-contain border-l border-line bg-page px-5 pb-8"
-            style={{ width: PANEL }}
+            style={{ width: scaled(PANEL) }}
           >
             <PostBesidePhoto post={post} />
           </m.aside>
@@ -374,7 +375,7 @@ function Caption({ post: cached, children }: { post: Post; children: ReactNode }
   const post = usePending(cached);
   const { author, parts } = post;
   return (
-    <div className="absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+12px)] mx-auto flex h-11 max-w-150 items-center justify-between gap-6 px-4 text-14">
+    <div className="absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+--spacing(3))] mx-auto flex h-11 max-w-150 items-center justify-between gap-6 px-4 text-14">
       <Link
         {...postLink(post)}
         className="press hit flex min-w-0 items-center gap-2 rounded-[3px] text-ink-2 hover:text-ink"

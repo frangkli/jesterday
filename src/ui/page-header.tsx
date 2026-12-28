@@ -64,7 +64,7 @@ export function TitleHeader({ title, back, end }: TitleHeaderProps) {
           aria-label="jesterday, home"
           className="press hit ml-auto flex h-9 shrink-0 items-center rounded-md pl-4 tablet:hidden"
         >
-          <Wordmark className="mt-1 h-[21px] w-auto" />
+          <Wordmark className="mt-1 h-5.25 w-auto" />
         </Link>
       )}
     </PageHeader>

@@ -231,7 +231,7 @@ function WaitingRow({ item }: { item: ScheduledItem }) {
             label={isLost ? "Remove it" : isRepost ? "Cancel this repost" : "Delete this post"}
             data-delete
             onClick={remove}
-            className="-mt-[7px] -mr-[11px] self-start text-ink-3 hover:bg-liked-fill hover:text-liked"
+            className="-mt-1.75 -mr-2.75 self-start text-ink-3 hover:bg-liked-fill hover:text-liked"
           >
             <TrashIcon />
           </IconButton>

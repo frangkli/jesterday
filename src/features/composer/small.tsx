@@ -67,7 +67,7 @@ interface RailProps {
 
 /** Holds the parts of a post together, as in the feed: a line, with a dot at each part. */
 export function Rail({ index, count, isUnderPhoto }: RailProps) {
-  const left = isUnderPhoto ? "-left-[25px]" : "-left-[9px]";
+  const left = isUnderPhoto ? "-left-6.25" : "-left-2.25";
   const hasDot = index > 0 || !isUnderPhoto;
   return (
     <>
@@ -85,8 +85,8 @@ export function Rail({ index, count, isUnderPhoto }: RailProps) {
         <span
           className={cn(
             "absolute size-1.5 rounded-full bg-faint",
-            isUnderPhoto ? "-left-[27px]" : "-left-[11px]",
-            index > 0 ? "top-[25px]" : "top-[9px]",
+            isUnderPhoto ? "-left-6.75" : "-left-2.75",
+            index > 0 ? "top-6.25" : "top-2.25",
           )}
         />
       )}

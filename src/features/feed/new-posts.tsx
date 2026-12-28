@@ -168,7 +168,7 @@ export function NewButton({ onPress, ...words }: NewButtonProps) {
   return (
     <span
       role="status"
-      className="pointer-events-none absolute inset-x-0 top-[calc(100%+10px)] flex justify-center"
+      className="pointer-events-none absolute inset-x-0 top-[calc(100%+--spacing(2.5))] flex justify-center"
     >
       <AnimatePresence>
         {words.count > 0 && (

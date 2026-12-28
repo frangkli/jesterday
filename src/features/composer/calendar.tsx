@@ -114,7 +114,7 @@ export function Calendar({ value, range, onSelect, onDone, busy }: CalendarProps
 
   return (
     <div>
-      <div className="sticky top-0 z-1 flex h-11 items-center bg-floating pr-[3px] pl-1.5 max-tablet:h-12">
+      <div className="sticky top-0 z-1 flex h-11 items-center bg-floating pr-0.75 pl-1.5 max-tablet:h-12">
         <button
           type="button"
           onClick={() => setChoosingMonth(!choosingMonth)}

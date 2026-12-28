@@ -30,7 +30,7 @@ export function FeedSkeleton({ count = 5, hasPhotos = true }: FeedSkeletonProps)
         >
           <span className="skeleton size-10 rounded-full" />
           <span className="grow">
-            <TextLine width="136px" />
+            <TextLine width="8.5rem" />
             <TextLine width={WIDTHS[index % WIDTHS.length] ?? ""} />
             {hasPhotos && index % WIDTHS.length === 1 && (
               <span className="skeleton mt-2.5 mb-1.5 block h-60 rounded-xl" />

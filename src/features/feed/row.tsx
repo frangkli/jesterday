@@ -68,7 +68,7 @@ export function Row({ children, post, label, className }: RowProps) {
       }}
       className={cn(
         // How far a strip of photos may go beyond the text: as wide as the header, or as the phone.
-        "[--bleed-left:52px] max-tablet:[--bleed-left:68px] max-tablet:[--bleed-right:16px]",
+        "[--bleed-left:--spacing(13)] max-tablet:[--bleed-left:--spacing(17)] max-tablet:[--bleed-right:--spacing(4)]",
         "row scroll-mt-16 scroll-mb-24 rounded-xl max-tablet:rounded-none",
         rowFrame,
         className,

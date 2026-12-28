@@ -63,7 +63,7 @@ function Conversation({ post: cached, above, sort }: ConversationProps) {
       <div
         {...(isReply && STARTS_HERE)}
         // Below the header, and with room to scroll up that far, however few replies it has.
-        className={isReply ? "min-h-[calc(100dvh-52px)] scroll-mt-13" : undefined}
+        className={isReply ? "min-h-[calc(100dvh---spacing(13))] scroll-mt-13" : undefined}
       >
         {isReply && <ScriptOnce>{START_HERE}</ScriptOnce>}
         <MainPost post={post} />

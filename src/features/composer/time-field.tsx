@@ -60,7 +60,7 @@ export function TimeField({ value, text, onText, onChange, onDone, outOfRange }:
       aria-label="Time it goes out"
       aria-invalid={isWrong || outOfRange}
       autoComplete="off"
-      className="field h-8 w-21 px-2.5 text-14 text-ink tabular-nums max-tablet:w-27 touch:h-11 touch:text-16"
+      className="field h-8 w-[5.25rem] px-2.5 text-14 text-ink tabular-nums max-tablet:w-[6.75rem] touch:h-11 touch:text-16"
     />
   );
 }

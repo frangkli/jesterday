@@ -63,8 +63,8 @@ import { useQuote } from "./use-quote.ts";
 
 /** Until the box in the feed has closed and settled after posting. */
 const CLOSE_MS = 480;
-/** Of what is being written, in pixels. */
-const LINE = 24;
+/** Of what is being written, in rem. */
+const LINE = 1.5;
 
 /** Below a long text, a part that is just opening would stay under the edge of the screen. */
 function keepInSight(field: HTMLElement | null) {
@@ -449,7 +449,7 @@ export function Composer({
           {note}
           {left}
         </div>
-        <div className="flex items-center gap-2 border-t border-line py-2 pr-4 pb-[max(8px,var(--safe-bottom))] pl-[5.5px]">
+        <div className="flex items-center gap-x-2 border-t border-line py-2 pr-4 pb-[max(--spacing(2),var(--safe-bottom))] pl-[5.5px] max-narrow:flex-wrap">
           {tools}
         </div>
         {dialogs}

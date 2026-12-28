@@ -40,18 +40,18 @@ export function PendingProfile() {
             <span className="skeleton size-20 rounded-full" />
           )}
           <div className={placeOf.name}>
-            {person ? <Name>{person.name}</Name> : <Bar className="my-[11px] h-3.5 w-40" />}
+            {person ? <Name>{person.name}</Name> : <Bar className="my-2.75 h-3.5 w-40" />}
             <p className="text-15 text-ink-3">@{handle}</p>
           </div>
-          <span className="skeleton mr-8 h-8 w-21 rounded-lg" />
+          <span className="skeleton mr-8 h-8 w-[5.25rem] rounded-lg" />
         </div>
-        <Bar className="mt-[22px] w-64 max-w-full" />
-        <div className="mt-[17px] flex justify-between">
+        <Bar className="mt-5.5 w-64 max-w-full" />
+        <div className="mt-4.25 flex justify-between">
           <Bar className="w-24" />
           <Bar className="w-28" />
         </div>
-        <Bar className="mt-[17px] w-52" />
-        <div className="mt-[13px] flex h-13 items-center gap-6 border-b border-line">
+        <Bar className="mt-4.25 w-52" />
+        <div className="mt-3.25 flex h-13 items-center gap-6 border-b border-line">
           {["w-10", "w-12", "w-14", "w-11"].map((width) => (
             <Bar key={width} className={width} />
           ))}

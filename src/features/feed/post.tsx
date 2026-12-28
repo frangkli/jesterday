@@ -38,7 +38,7 @@ export function PostHeader({ post }: { post: PlainPost }) {
   // Few posts wait this long, and it is what this site is about.
   const longWait = formatLongWait(new Date(writtenAt), new Date(publishedAt ?? dueAt), useClock());
   return (
-    <header className="flex items-baseline gap-1.5 text-15">
+    <header className="flex items-baseline gap-x-1.5 text-15 max-narrow:flex-wrap">
       <PersonName person={author} data-travels="name" />
       <span className="min-w-0 shrink-[3] truncate text-14 text-ink-3 max-tablet:hidden">
         @{author.handle}
@@ -145,13 +145,13 @@ export function PostBody({ post, isWhole = false, hasMedia = true }: PostBodyPro
             {(!isLast || hasMore) && (
               <span
                 className={cn(
-                  "absolute -bottom-[27px] -left-[33px] w-0.5 bg-ring-strong",
-                  index === 0 ? "top-(--line-start,24px) rounded-t-full" : "top-[11px]",
+                  "absolute -bottom-6.75 -left-8.25 w-0.5 bg-ring-strong",
+                  index === 0 ? "top-(--line-start,--spacing(6)) rounded-t-full" : "top-2.75",
                 )}
               />
             )}
             {index > 0 && (
-              <span className="absolute top-2 -left-[35px] size-1.5 rounded-full bg-faint" />
+              <span className="absolute top-2 -left-8.75 size-1.5 rounded-full bg-faint" />
             )}
             <PartBody post={post} part={part} hasMedia={hasMedia}>
               {isLast && !hasMore && quote}
@@ -164,7 +164,7 @@ export function PostBody({ post, isWhole = false, hasMedia = true }: PostBodyPro
           {...postLink(post)}
           className="relative self-start rounded-[3px] text-14 text-ink-3 decoration-ink/30 underline-offset-2 hover:underline"
         >
-          <span className="absolute top-[7px] -left-[35px] size-1.5 rounded-full bg-faint" />
+          <span className="absolute top-1.75 -left-8.75 size-1.5 rounded-full bg-faint" />
           Show all {post.partCount} parts
         </Link>
       )}
@@ -333,7 +333,7 @@ export function Quote({ quote }: { quote: PlainPost | Gone }) {
       {...postLink(quote)}
       className="press mt-2.5 mb-1.5 block rounded-xl px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--ring)] hover:bg-fill active:scale-100!"
     >
-      <span className="flex items-baseline gap-2 text-14">
+      <span className="flex items-baseline gap-x-2 text-14 max-narrow:flex-wrap">
         <Avatar person={author} size={20} className="self-center" />
         <span className="truncate font-strong">{author.name}</span>
         <Age at={publishedAt ?? dueAt} className="-ml-0.5 shrink-0 text-ink-3" />

@@ -85,7 +85,7 @@ function Joined() {
   const box = useRef<HTMLUListElement>(null);
   if (lists.length === 0 || !me) return null;
   return (
-    <section className="pt-[30px]">
+    <section className="pt-7.5">
       <h2 className="mb-1 text-14 font-strong max-tablet:px-4">Lists you’re in</h2>
       <Gliding box={box}>
         <ul ref={box} className="max-tablet:px-2">

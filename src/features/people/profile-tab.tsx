@@ -5,9 +5,6 @@ import type { ProfileTab as ProfileTabName } from "#/lib/queries.ts";
 
 import { ProfileFeed } from "./profile-feed.tsx";
 
-/** The bar with the name and the one with the tabs, which stay at the top. */
-const BARS = 104;
-
 const isTabOf = (handle: string, pathname: string) =>
   new RegExp(`^/${handle}(/(replies|reposts|media|likes))?$`).test(pathname);
 
@@ -24,12 +21,14 @@ export function ProfileTab({ tab }: { tab: ProfileTabName }) {
   const box = useRef<HTMLDivElement>(null);
   // Another tab starts at its first post. When the tabs are still in sight, nothing moves.
   useLayoutEffect(() => {
-    const top = (box.current?.getBoundingClientRect().top ?? 0) - BARS;
-    if (top < 0 && isSwitching(router, handle)) scrollBy({ top, behavior: "instant" });
+    if (!box.current || !isSwitching(router, handle)) return;
+    const bars = parseFloat(getComputedStyle(box.current).scrollMarginTop);
+    const top = box.current.getBoundingClientRect().top - bars;
+    if (top < 0) scrollBy({ top, behavior: "instant" });
   }, [router, handle]);
   return (
-    // Always tall enough for the tabs to stay at the top, however little is in it.
-    <div ref={box} className="min-h-[calc(100dvh-104px)]">
+    // Below the bar with the name and the one with the tabs, and always tall enough for both to stay at the top.
+    <div ref={box} className="min-h-[calc(100dvh-(--spacing(26)))] scroll-mt-26">
       <ProfileFeed handle={handle} tab={tab} />
     </div>
   );

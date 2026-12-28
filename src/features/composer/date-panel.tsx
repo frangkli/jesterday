@@ -293,7 +293,7 @@ export function DatePanel({
                   id={listId}
                   role="listbox"
                   aria-label="When it goes out"
-                  className="p-1 [--row:36px] max-tablet:[--row:44px]"
+                  className="p-1 [--row:--spacing(9)] max-tablet:[--row:--spacing(11)]"
                 >
                   {/* The row below rides along on this edge, so the panel never has a gap in it. */}
                   <div
@@ -342,7 +342,7 @@ export function DatePanel({
                   />
                   {/* Stays in sight when the panel is too short for the whole month. */}
                   <div className="sticky bottom-0 z-1 border-t border-line bg-floating px-3.5">
-                    <div className="flex h-13 items-center justify-between max-tablet:h-17">
+                    <div className="flex min-h-13 flex-wrap items-center justify-between gap-2 py-2 max-tablet:min-h-17">
                       <TimeField
                         value={value}
                         text={timeText}

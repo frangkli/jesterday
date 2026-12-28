@@ -31,7 +31,7 @@ interface SectionProps {
 }
 
 const Section = ({ title, end, children }: SectionProps) => (
-  <section className="pt-[30px] max-tablet:pt-5 max-tablet:first:pt-2">
+  <section className="pt-7.5 max-tablet:pt-5 max-tablet:first:pt-2">
     <div className="mb-1 flex items-baseline justify-between max-tablet:px-4">
       <h2 className="text-14 font-strong">{title}</h2>
       {end}

@@ -90,7 +90,7 @@ export function SharedDialog<Payload>({
           <Dialog.Viewport
             style={isPhone ? visible : undefined}
             // A size of its own, so what is in it can be measured by the room above the keyboard.
-            className="[container-type:size] fixed inset-x-0 z-30 flex items-end pt-[max(12px,env(safe-area-inset-top))] tablet:inset-0 tablet:items-center tablet:justify-center tablet:p-4"
+            className="[container-type:size] fixed inset-x-0 z-30 flex items-end pt-[max(--spacing(3),env(safe-area-inset-top))] tablet:inset-0 tablet:items-center tablet:justify-center tablet:p-4"
           >
             <Dialog.Popup
               ref={popup}

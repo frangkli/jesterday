@@ -11,12 +11,15 @@ export interface AvatarProps {
   style?: CSSProperties;
 }
 
+/** In the unit of every other distance, so a photo grows with the words beside it. */
+const spaced = (px: number) => `calc(var(--spacing) * ${px / 4})`;
+
 export function Avatar({ person: { name, avatar }, size, className, style }: AvatarProps) {
   const letter = (
     <span
       aria-hidden
       className="flex size-full items-center justify-center rounded-full bg-share font-medium text-ink-2"
-      style={{ fontSize: size * 0.42 }}
+      style={{ fontSize: spaced(size * 0.42) }}
     >
       {/* A name can start with an emoji, which is more than one character. */}
       {Array.from(name)[0]?.toUpperCase()}
@@ -25,7 +28,7 @@ export function Avatar({ person: { name, avatar }, size, className, style }: Ava
   return (
     <span
       className={cn("photo-edge relative block shrink-0 rounded-full select-none", className)}
-      style={{ width: size, height: size, ...style }}
+      style={{ width: spaced(size), height: spaced(size), ...style }}
     >
       {avatar ? (
         <Picture
@@ -48,7 +51,7 @@ export function Avatar({ person: { name, avatar }, size, className, style }: Ava
  */
 export function bite(x: number, y: number, radius: number): CSSProperties {
   return {
-    maskImage: `radial-gradient(circle at ${x}px ${y}px, transparent ${radius}px, black ${radius + 0.5}px)`,
+    maskImage: `radial-gradient(circle at ${spaced(x)} ${spaced(y)}, transparent ${spaced(radius)}, black ${spaced(radius + 0.5)})`,
   };
 }
 
@@ -64,7 +67,7 @@ export function AvatarStack({ people }: { people: (AvatarProps["person"] & { id:
           person={person}
           size={size}
           style={{
-            marginLeft: index === 0 ? 0 : step - size,
+            marginLeft: index === 0 ? 0 : spaced(step - size),
             ...(index < people.length - 1 && bite(step + size / 2, size / 2, size / 2 + 1.5)),
           }}
         />

@@ -41,10 +41,10 @@ export function MainPost({ post, hasMedia = true }: MainPostProps) {
       </div>
       <div
         className={cn(
-          "mt-3 max-tablet:[--bleed-left:16px] max-tablet:[--bleed-right:16px]",
+          "mt-3 max-tablet:[--bleed-left:--spacing(4)] max-tablet:[--bleed-right:--spacing(4)]",
           // Several parts hang on a line under the photo, as in the feed.
           partCount > 1
-            ? "pl-13 [--bleed-left:52px] [--line-start:-6px] max-tablet:[--bleed-left:68px]"
+            ? "pl-13 [--bleed-left:--spacing(13)] [--line-start:--spacing(-1.5)] max-tablet:[--bleed-left:--spacing(17)]"
             : isFewWords(post)
               ? "[&_p[dir]]:text-28 max-tablet:[&_p[dir]]:text-22"
               : "[&_p[dir]]:text-18",

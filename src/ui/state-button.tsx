@@ -36,7 +36,7 @@ export function StateButton({ isOn, start, now, stop, about, onPress }: StateBut
       onPointerLeave={() => setPressed(false)}
       onBlur={() => setPressed(false)}
       className={cn(
-        "group/state w-21",
+        "group/state w-[5.25rem]",
         offersStop &&
           "hover:bg-liked-fill! hover:text-liked! focus-visible:bg-liked-fill focus-visible:text-liked",
       )}

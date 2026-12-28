@@ -129,8 +129,12 @@ function Results({ q, tab }: SearchPageProps) {
           )}
         />
         {tagged && me && (
-          <Button size={32} className="ml-auto" onClick={() => compose.open({ text: `${q} ` })}>
-            Post<span className="-ml-1 max-[380px]:hidden">with this tag</span>
+          <Button
+            size={32}
+            className="ml-auto shrink-0"
+            onClick={() => compose.open({ text: `${q} ` })}
+          >
+            Post<span className="-ml-1 max-[23.75rem]:hidden">with this tag</span>
           </Button>
         )}
       </div>
@@ -166,7 +170,7 @@ function Top({ q }: { q: string }) {
   return (
     <>
       {people.length > 0 && (
-        <section className="border-b border-line pt-[30px] pb-3 max-tablet:mx-4 max-tablet:pt-5">
+        <section className="border-b border-line pt-7.5 pb-3 max-tablet:mx-4 max-tablet:pt-5">
           <div className="mb-1 flex items-baseline justify-between">
             <h2 className="text-14 font-strong">People</h2>
             <Link

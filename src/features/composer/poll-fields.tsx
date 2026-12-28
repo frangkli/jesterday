@@ -80,7 +80,7 @@ export function PollFields({ poll, onChange }: PollFieldsProps) {
           </m.div>
         ))}
       </AnimatePresence>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between whitespace-nowrap">
         {answers.length < LIMITS.pollOptions && (
           <button
             type="button"

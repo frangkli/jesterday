@@ -54,7 +54,7 @@ export function ScheduleControl({
     <div
       ref={frame}
       className={cn(
-        "flex h-9 min-w-0 rounded-[10px] p-[3px] transition-[background-color,padding] duration-200 ease-soft max-tablet:h-12 max-tablet:rounded-[14px] max-tablet:p-1",
+        "flex h-9 min-w-0 rounded-[10px] p-0.75 transition-[background-color,padding] duration-200 ease-soft max-tablet:h-12 max-tablet:rounded-[14px] max-tablet:p-1",
         resting ? "pr-0" : "bg-fill",
       )}
     >
@@ -100,7 +100,7 @@ export function ScheduleControl({
             disabled={!canPost || isWaiting}
             onClick={onPost}
             className={cn(
-              "press hit ml-0.5 rounded-[7px] px-3 text-14 font-medium select-none max-tablet:rounded-[10px] max-tablet:px-4.5 max-tablet:text-15 max-[359px]:px-3.5",
+              "press hit ml-0.5 rounded-[7px] px-3 text-14 font-medium select-none max-tablet:rounded-[10px] max-tablet:px-4.5 max-tablet:text-15 max-narrow:px-3.5",
               canPost && !isWaiting
                 ? "bg-solid text-on-solid shadow-solid hover:bg-solid-hover"
                 : "bg-transparent text-ink-3/70",

@@ -214,6 +214,23 @@ for (const hasPages of [true, false])
     await expect(page.getByRole("heading", { level: 1, name: "Saved" })).toBeVisible();
   });
 
+test("larger text set in the browser reaches every word, and fits on a phone", async ({
+  context,
+  page,
+}) => {
+  await signIn(context, "remy");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const browser = await context.newCDPSession(page);
+  await browser.send("Page.setFontSizes", { fontSizes: { standard: 32 } });
+  for (const address of ["/", "/kofimensah", "/notifications", "/search?q=bus", "/settings"]) {
+    await open(page, address);
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width, address).toBe(390);
+  }
+  await open(page, "/kofimensah");
+  await expect(postsOf(page).first().locator("p[dir]").first()).toHaveCSS("font-size", "30px");
+});
+
 test("someone who only reads is sent little script", async ({ page }) => {
   await open(page, "/martaruiz");
   const link = postsOf(page).first().locator('a[href*="/post/"]').first();
