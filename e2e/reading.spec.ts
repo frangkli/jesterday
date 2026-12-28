@@ -426,18 +426,35 @@ test("your answer to a reply stands under it, and someone else’s is counted th
   await open(page, `/martaruiz/post/${id}`);
   const replies = page.getByRole("region", { name: "Replies" });
   const rows = replies.locator("article[data-row]");
-  await rowOf(page, reply)
-    .getByRole("button", { name: /^Reply/ })
-    .click();
+  const more = replies.getByRole("button", { name: "1 more reply" });
   const dialog = page.getByRole("dialog", { name: "Reply" });
-  await dialog.getByRole("textbox", { name: "Your reply" }).fill("Mine");
+  const say = async (to: string, words: string) => {
+    await rowOf(page, to)
+      .getByRole("button", { name: /^Reply/ })
+      .click();
+    await dialog.getByRole("textbox", { name: "Your reply" }).fill(words);
+    await dialog.getByRole("button", { name: "Reply now" }).click();
+  };
+
+  // It gets there, and only the answer is lost. Sent again, it is still one.
+  await page.route(
+    "**/replies",
+    async (route) => {
+      await route.fetch();
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await say(reply, "Mine");
+  await expect(more).toBeVisible();
+  await page.getByRole("button", { name: "Open", exact: true }).click();
   await dialog.getByRole("button", { name: "Reply now" }).click();
   await expect(rows).toHaveCount(2);
   await expect(rows.last()).toContainText("Mine");
-  await expect(replies.getByText(/more repl/)).toHaveCount(0);
+  await expect(more).toHaveCount(0);
 
   await answer(reply, theirs, "Theirs");
-  await replies.getByRole("button", { name: "1 more reply" }).click();
+  await more.click();
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(1)).toContainText("Mine");
   await expect(rows.last()).toContainText("Theirs");
@@ -448,6 +465,15 @@ test("your answer to a reply stands under it, and someone else’s is counted th
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(rows).toHaveCount(2);
   await expect(rows.last()).toContainText("Theirs");
+  await expect(replies.getByText("This post was deleted")).toHaveCount(0);
+
+  // What you said to something that is deleted stays, and so does its place.
+  await say(theirs, "Mine to that");
+  await expect(rows).toHaveCount(3);
+  await send(marta.request, "DELETE", `/posts/${theirs}`);
+  await expect(replies.getByText("This post was deleted")).toBeVisible();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.last()).toContainText("Mine to that");
   await marta.close();
 });
 

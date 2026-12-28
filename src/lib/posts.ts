@@ -462,6 +462,8 @@ export interface NewReply {
   media: Media[];
   /** Its writer closed the preview of the link in it. */
   noLink: boolean;
+  /** How many answers there are with this one. */
+  replies: number;
 }
 
 /** An answer of yours, for showing it where it belongs until the page is loaded again. */
@@ -469,7 +471,7 @@ export interface SentReply {
   /** What it answers. */
   to: string;
   reply: Post | Gone;
-  /** Only while it is on its way: how many answers there are with this one. */
+  /** Only while it is on its way. */
   replies?: number;
 }
 
@@ -509,7 +511,7 @@ export function useReply() {
     send((change, client) => {
       const author = readMe(client)?.person;
       if (!author) return;
-      const replies = post.counts.replies + 1;
+      const { replies, ...body } = written;
       change(
         { kind: "reply", to: post.id, reply: toPost(post, written, author), replies },
         {
@@ -517,9 +519,9 @@ export function useReply() {
           scope: { id: `reply ${post.id}` },
           mutationFn: () =>
             api.posts.reply({
-              ...written,
+              ...body,
               postId: post.id,
-              media: written.media.map(({ id, alt }) => ({ id, alt })),
+              media: body.media.map(({ id, alt }) => ({ id, alt })),
             }),
           onSuccess: (reply) => {
             client.setQueryData(sentQuery.queryKey, (sent = []) => [

@@ -51,10 +51,19 @@ function useHasLeft(post: Post | Gone) {
 /** What you answered since the site was opened, anywhere. */
 export const SentReplies = createContext<SentReply[]>([]);
 
-interface Shown {
+interface PlaceProps {
   post: Post | Gone;
+  /** Whether there are answers to it, here or a press away. */
+  hasAnswers: boolean;
+  /** Whether the line goes on to something else. */
+  goesOn: boolean;
   /** Says whom it answers, when that isn't right above it. */
   isApart: boolean;
+}
+
+interface Shown extends PlaceProps {
+  /** How many answers to it aren't shown. */
+  unseen: number;
 }
 
 interface Chain {
@@ -65,58 +74,63 @@ interface Chain {
 }
 
 const isDeleted = (post: Post | Gone) => isGone(post) && post.gone === "deleted";
+// Live events keep the numbers of every post current, so a new answer shows up here as well.
+const answersTo = (post: Post | Gone) => (isGone(post) ? 0 : post.counts.replies);
 
 function useChain({ post: first, below, more }: ReplyItem): Chain {
-  const chain = [first, ...below].map((post): Shown => ({ post, isApart: false }));
-  const has = (id: string) => chain.some(({ post }) => post.id === id);
-  // Live events keep the numbers of every post current, so a new answer shows up here as well.
-  const answers = new Map<string, number>();
-  const count = (post: Post | Gone) => answers.set(post.id, isGone(post) ? 0 : post.counts.replies);
-  for (const { post } of chain) count(post);
+  const links = [first, ...below].map((post, index, all) => ({
+    post,
+    to: all[index - 1]?.id,
+    answers: answersTo(post),
+  }));
+  const find = (id: string) => links.find(({ post }) => post.id === id);
   for (const { to, reply, replies = 0 } of use(SentReplies)) {
-    if (!has(to) || has(reply.id)) continue;
-    answers.set(to, Math.max(answers.get(to) ?? 0, replies));
-    chain.push({ post: reply, isApart: chain.at(-1)?.post.id !== to });
-    count(reply);
+    const answered = find(to);
+    if (!answered || find(reply.id)) continue;
+    answered.answers = Math.max(answered.answers, replies);
+    links.push({ post: reply, to, answers: answersTo(reply) });
   }
-  if (isGone(first)) return { chain, more };
-  const all = [...answers.values()].reduce((sum, number) => sum + number, 0);
-  const shown = chain.slice(1).filter(({ post }) => !isDeleted(post)).length;
-  return { chain, more: Math.max(0, all - shown) };
-}
 
-/** Whether something is shown after this one. */
-const isFollowed = ({ chain, more }: Chain, index: number) =>
-  more > 0 || chain.slice(index + 1).some(({ post }) => !isDeleted(post));
+  const seen = (id: string) => links.filter(({ post, to }) => to === id && !isDeleted(post)).length;
+  const unseen = links.map(({ post, answers }) => Math.max(0, answers - seen(post.id)));
+  // Only the server knows how many there are to a deleted one.
+  if (!isGone(first)) more = unseen.reduce((sum, number) => sum + number, 0);
+  const chain = links.map(({ post, to }, index) => ({
+    post,
+    hasAnswers: seen(post.id) > 0 || (index === 0 && more > 0),
+    goesOn: more > 0 || links.slice(index + 1).some((next) => !isDeleted(next.post)),
+    isApart: index > 0 && to !== links[index - 1]?.post.id,
+    unseen: unseen[index] ?? 0,
+  }));
+  return { chain, more };
+}
 
 /** A reply and what follows it, held together by a line between their photos. */
 export function Reply({ item }: { item: ReplyItem }) {
-  const chain = useChain(item);
+  const { chain, more } = useChain(item);
+  const [first] = chain;
   // What answers a hidden reply goes along with it.
   const kind = useHasLeft(item.post) ? "nothing" : "answers";
   return (
     <>
-      <Place post={item.post} hasAnswers={kind === "answers" && isFollowed(chain, 0)} />
-      <Glide value={{ kind, chain }}>
-        {(shown) => shown.kind === "answers" && <Below {...shown.chain} />}
+      {first && <Place {...first} />}
+      <Glide value={{ kind, chain, more }}>
+        {(shown) => shown.kind === "answers" && <Below {...shown} />}
       </Glide>
     </>
   );
 }
 
 function Below({ chain, more }: Chain) {
+  const isOpen = opened.has(chain[0]?.post.id ?? "");
   return (
     <>
-      {chain.slice(1).map(({ post, isApart }, index) => (
-        <MakesRoom key={post.id} post={post}>
-          <Place
-            post={post}
-            hasAnswers={isFollowed({ chain, more }, index + 1)}
-            isApart={isApart}
-          />
+      {chain.slice(1).map((shown) => (
+        <MakesRoom key={shown.post.id} post={shown.post}>
+          <Place {...shown} />
         </MakesRoom>
       ))}
-      <Glide value={{ kind: more > 0 ? "more" : "nothing", chain, more }}>
+      <Glide value={{ kind: more > 0 || isOpen ? "more" : "nothing", chain, more }}>
         {(shown) => shown.kind === "more" && <MoreAnswers {...shown} />}
       </Glide>
     </>
@@ -136,20 +150,11 @@ function MakesRoom({ post, children }: { post: Post | Gone; children: ReactNode 
   return <div ref={box}>{children}</div>;
 }
 
-interface PlaceProps {
-  post: Post | Gone;
-  /** Whether there are answers to it, here or a press away. */
-  hasAnswers: boolean;
-  /** Whether the line goes on to something else. */
-  goesOn?: boolean;
-  isApart?: boolean;
-}
-
 /**
  * Where a reply is, or was. A deleted one keeps its place while there are answers under it, so that
  * those make sense. Otherwise it closes, and one that was put away here leaves a line for a moment.
  */
-function Place({ post, hasAnswers, goesOn = false, isApart = false }: PlaceProps) {
+function Place({ post, hasAnswers, goesOn, isApart }: PlaceProps) {
   const isJoined = hasAnswers || goesOn;
   const isLeaving = useIsDeleting(post.id);
   const isClosing = useIsClosing(isGone(post) ? "" : post.author.id, true);
@@ -323,31 +328,30 @@ function HiddenList({ id }: { id: string }) {
 /** The answers that aren't shown yet, which open in place. */
 function MoreAnswers({ chain, more }: Chain) {
   const client = useQueryClient();
-  const posts = chain.map(({ post }) => post);
-  const shownTo = (id: string) =>
-    posts.filter((post) => !isGone(post) && post.replyTo?.id === id).length;
-  // The last one first, because its answers go on where the line ends.
-  const askable = posts
-    .filter((post) => isGone(post) || post.counts.replies > shownTo(post.id))
+  const queryOf = (id: string) => repliesQuery(id, "relevant");
+  // What was asked for stays, also when the only answer that counts is deleted: there can be some
+  // under it. The last one comes first, because its answers go on where the line ends.
+  const askable = chain
+    .filter(
+      ({ post, unseen }) =>
+        isGone(post) || unseen > 0 || client.getQueryData(queryOf(post.id).queryKey),
+    )
+    .map(({ post }) => post.id)
     .toReversed();
 
   return (
     <OpensInPlace
-      name={posts[0]?.id ?? ""}
+      name={chain[0]?.post.id ?? ""}
       words={plural(more, "more reply", "more replies")}
-      load={() =>
-        Promise.all(
-          askable.map(({ id }) => client.fetchInfiniteQuery(repliesQuery(id, "relevant"))),
-        )
-      }
+      load={() => Promise.all(askable.map((id) => client.fetchInfiniteQuery(queryOf(id))))}
     >
-      {askable.map(({ id }, index) => (
+      {askable.map((id, index) => (
         // One of them can get its first answer later, and is fetched then.
         <Suspense key={id}>
           <AnswersTo
             id={id}
-            shown={posts}
-            follows={id === posts.at(-1)?.id}
+            shown={chain}
+            follows={id === chain.at(-1)?.post.id}
             isLast={index === askable.length - 1}
           />
         </Suspense>
@@ -369,7 +373,7 @@ const MoreRow = ({ children }: { children: ReactNode }) => (
 interface AnswersToProps {
   id: string;
   /** What is on the page already. */
-  shown: (Post | Gone)[];
+  shown: Shown[];
   /** Whether it is right above, so the first answer goes on from it. */
   follows: boolean;
   /** Whether the line ends with these. */
@@ -380,7 +384,7 @@ function AnswersTo({ id, shown, follows, isLast }: AnswersToProps) {
   const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useSuspenseInfiniteQuery(
     repliesQuery(id, "relevant"),
   );
-  const known = new Set(shown.map((post) => post.id));
+  const known = new Set(shown.map(({ post }) => post.id));
   const items = data.pages.flatMap((page) => page.items).filter(({ post }) => !known.has(post.id));
   return (
     <>
@@ -421,9 +425,8 @@ function AnswerTo({ item, goesOn, isApart }: AnswerToProps) {
       {chain.map((shown, index) => (
         <MakesRoom key={shown.post.id} post={shown.post}>
           <Place
-            post={shown.post}
-            hasAnswers={isFollowed({ chain, more }, index)}
-            goesOn={goesOn}
+            {...shown}
+            goesOn={goesOn || shown.goesOn}
             isApart={index === 0 ? isApart : shown.isApart}
           />
         </MakesRoom>
