@@ -250,7 +250,7 @@ export function PostActions({ post, className }: { post: PlainPost; className?: 
   return (
     <div data-travels="actions" className={cn("flex items-center", className)}>
       {/* Each one starts a column, so the icons line up from post to post. */}
-      <div className="-ml-[1.5px] grid grid-cols-[repeat(3,--spacing(20))] justify-items-start max-tablet:grid-cols-[repeat(3,--spacing(17))] max-narrow:grid-cols-[repeat(3,--spacing(14))]">
+      <div className="-ml-[1.5px] grid grid-cols-[repeat(3,--spacing(20))] justify-items-start max-tablet:grid-cols-[repeat(3,--spacing(17))] max-narrow:grid-cols-[repeat(3,minmax(--spacing(12),max-content))] max-narrow:gap-x-2">
         <ReplyAction post={post} hasCount />
         <RepostAction post={post} />
         <LikeAction post={post} />

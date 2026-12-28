@@ -81,7 +81,7 @@ export function Horizon({ marks, pointed = null, onPoint, onChoose }: HorizonPro
               // Where they stand close, only every third has a name. The first one makes way for today.
               places[index]! < 2 * ROOM && "hidden",
               !startsQuarter && "max-tablet:hidden",
-              !isJanuary && "max-narrow:hidden",
+              !isJanuary && "max-[17.5rem]:hidden",
               !startsQuarter && places[index]! - (places[index - 1] ?? 0) < ROOM && "hidden",
             )}
           >
