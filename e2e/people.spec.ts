@@ -83,7 +83,12 @@ test("what someone changed is not thrown away by a slip, not even by Back", asyn
 
   // Cropping a photo is a step of its own, and leaving it ends only that.
   const photo = dialog.getByLabel("Change photo");
-  for (const leave of [() => page.keyboard.press("Escape"), () => page.goBack()]) {
+  const ways = [
+    () => page.keyboard.press("Escape"),
+    () => dialog.getByRole("button", { name: "Close" }).press("Escape"),
+    () => page.goBack(),
+  ];
+  for (const leave of ways) {
     await photo.setInputFiles(PHOTO);
     await expect(dialog.getByRole("group", { name: /^Position of the picture/ })).toBeFocused();
     await leave();

@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
-import { type FormEvent, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useEffectEvent, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { Pages } from "#/features/feed/feed.tsx";
@@ -110,10 +110,10 @@ function Editor({ handle, onDone }: { handle: string; onDone: () => void }) {
     cropping?.field.focus({ preventScroll: true });
   };
   useLayer(cropping !== null, stopCropping);
-  const crop = useRef<HTMLDivElement>(null);
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key !== "Escape" || !(event.target instanceof Node)) return;
-    if (!cropping || !crop.current?.contains(event.target)) return;
+    if (event.key !== "Escape" || !cropping) return;
+    // The question whether to discard everything can lie over it, and goes first.
+    if (document.activeElement?.closest("[role=alertdialog]")) return;
     event.stopPropagation();
     stopCropping();
   });
@@ -220,10 +220,7 @@ function Editor({ handle, onDone }: { handle: string; onDone: () => void }) {
             animate={{ x: "0%" }}
             exit={{ x: "100%" }}
             transition={slide}
-            ref={crop}
-            // Takes the keyboard from a click beside everything, so that Escape is still for this.
-            tabIndex={-1}
-            className="absolute inset-0 flex flex-col bg-floating outline-none"
+            className="absolute inset-0 flex flex-col bg-floating"
           >
             <PhotoCrop
               {...cropping}
