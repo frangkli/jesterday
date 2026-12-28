@@ -77,9 +77,7 @@ export function HandleStep({
         className={cn("mt-2 h-5 text-14", isWrong ? "text-liked" : "text-ink-3")}
       >
         {check.words ??
-          (check.isFree
-            ? "Nobody has it yet."
-            : error && explain(error, "That didn’t get saved. Check your connection."))}
+          (check.isFree ? "Nobody has it yet." : error && explain(error, "That didn’t get saved."))}
       </p>
       <Button
         type="submit"

@@ -72,7 +72,7 @@ export function ListForm({ list, onDone }: { list: List | undefined; onDone: () 
         </Switch>
         {error && (
           <p role="alert" className="text-14 text-liked">
-            {explain(error, "That didn’t get saved. Check your connection.")}
+            {explain(error, "That didn’t get saved.")}
           </p>
         )}
       </DialogBody>

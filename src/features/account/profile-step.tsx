@@ -21,7 +21,7 @@ type Chosen = { url: string; file: File; id: Promise<string> } | null;
 const explainUpload = (error: Error) =>
   error instanceof DOMException
     ? "That photo can’t be used. Try another one."
-    : explain(error, "The photo didn’t get through. Check your connection.");
+    : explain(error, "The photo didn’t get through.");
 
 /** The name and photo people see. Both may already be there, from X. */
 export function ProfileStep({ person, onDone }: { person: PersonCard; onDone: () => void }) {
@@ -65,7 +65,7 @@ export function ProfileStep({ person, onDone }: { person: PersonCard; onDone: ()
   const avatar = chosen === undefined ? person.avatar : (chosen?.url ?? null);
   const problem =
     (upload.error && explainUpload(upload.error)) ??
-    (save.error && explain(save.error, "That didn’t get saved. Check your connection."));
+    (save.error && explain(save.error, "That didn’t get saved."));
   return (
     <form onSubmit={submit}>
       <StepTitle title="Your name and photo">So people know it’s you.</StepTitle>

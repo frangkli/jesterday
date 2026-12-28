@@ -112,14 +112,14 @@ export function useDeleteAccountDraft() {
     try {
       await api.drafts.remove({ id });
       const undo = async () => {
-        await api.drafts.save({ id, body }).catch(() => {
-          toast("The draft didn’t come back. Check your connection.", undefined, "note");
+        await api.drafts.save({ id, body }).catch((error: unknown) => {
+          toast(explain(error, "The draft didn’t come back."), undefined, "note");
         });
         await refresh();
       };
       toast("Draft deleted", { label: "Undo", onClick: () => void undo() });
     } catch (error) {
-      toast(explain(error, "The draft is still there. Check your connection."), undefined, "note");
+      toast(explain(error, "The draft is still there."), undefined, "note");
       await refresh();
     }
   };

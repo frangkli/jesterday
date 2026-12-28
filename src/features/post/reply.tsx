@@ -25,6 +25,7 @@ import { useIsClosing } from "#/lib/people.ts";
 import { plural } from "#/lib/plural.ts";
 import { type SentReply, useHidReply, useIsDeleting, usePending } from "#/lib/posts.ts";
 import { hiddenRepliesQuery, repliesQuery } from "#/lib/queries.ts";
+import { explain } from "#/lib/query-client.ts";
 import { toast } from "#/lib/toast.ts";
 import type { Gone, Post } from "#/shared/contract.ts";
 import { Button } from "#/ui/button.tsx";
@@ -260,8 +261,8 @@ function OpensInPlace({ name, words, load, children }: OpensInPlaceProps) {
       opened.add(name);
       from.current = box.current?.offsetHeight ?? 0;
       setOpen(true);
-    } catch {
-      toast("The replies didn’t load. Check your connection.", undefined, "note");
+    } catch (error) {
+      toast(explain(error, "The replies didn’t load."), undefined, "note");
     }
     setLoading(false);
   };

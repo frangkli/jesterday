@@ -122,7 +122,7 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
       },
       onError: (error) => {
         bringBackReply(post.id, sent);
-        const words = explain(error, "Your reply didn’t go out. Check your connection.");
+        const words = explain(error, "Your reply didn’t go out.");
         const open = { label: "Open", onClick: () => setAnswering(post) };
         // Not needed while the box is still there.
         toast(words, isOnPage && field.current ? undefined : open, "note");

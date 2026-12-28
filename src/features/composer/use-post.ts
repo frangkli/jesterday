@@ -31,9 +31,7 @@ export function usePost() {
     const back: Draft = isTaken ? { ...draft, id: newId(), account: null } : draft;
     if (isTaken) forgetDraft(draft.id);
     bringBack(back);
-    const words = isTaken
-      ? error.message
-      : explain(error, "Your post didn’t get scheduled. Check your connection.");
+    const words = isTaken ? error.message : explain(error, "Your post didn’t get scheduled.");
     const open = () => {
       openDraft(back);
       compose.open();

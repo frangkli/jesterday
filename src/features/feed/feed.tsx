@@ -19,6 +19,7 @@ import {
 
 import type { ShownRow } from "#/lib/cache.ts";
 import { isSelective } from "#/lib/queries.ts";
+import { whyFailed } from "#/lib/query-client.ts";
 import { useBackOnline, useIsOffline } from "#/lib/use-online.ts";
 import type { FeedPage } from "#/shared/contract.ts";
 import { Button } from "#/ui/button.tsx";
@@ -100,7 +101,7 @@ export const Pages = ({ name, failed, skeleton, children }: PagesProps) => (
 
 const FailedWords = createContext("");
 
-function Failed({ reset }: ErrorComponentProps) {
+function Failed({ error, reset }: ErrorComponentProps) {
   const queries = useQueryErrorResetBoundary();
   const tryAgain = () => {
     queries.reset();
@@ -111,7 +112,7 @@ function Failed({ reset }: ErrorComponentProps) {
   if (useIsOffline()) return <Offline />;
   return (
     <Empty title={title} action={{ label: "Try again", onClick: tryAgain }}>
-      Check your connection. Anything you’ve scheduled is safe and will still go out.
+      {whyFailed(error)} Anything you’ve scheduled is safe and will still go out.
     </Empty>
   );
 }

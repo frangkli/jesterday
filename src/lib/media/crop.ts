@@ -1,3 +1,5 @@
+import { ORPCError } from "@orpc/client";
+
 import type { Media } from "#/shared/contract.ts";
 
 import { api } from "../api.ts";
@@ -55,7 +57,8 @@ async function send(address: string, file: Blob) {
     headers: { "content-type": file.type },
     body: file,
   });
-  if (!answer.ok) throw new Error(`The upload got ${answer.status}`);
+  // Whatever keeps the files is a part of our server to everyone else.
+  if (!answer.ok) throw new ORPCError("BAD_GATEWAY");
 }
 
 /** Twice as wide as lists show it, for sharp screens. */

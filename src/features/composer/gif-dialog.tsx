@@ -59,7 +59,7 @@ function Picker({ klipyKey, onPick }: PickerProps) {
       reportPick(klipyKey, gif, q);
       onPick({ key: newId(), shown: saved, saved, alt: title });
     } catch (error) {
-      toast(explain(error, "The GIF didn’t get added. Check your connection."), undefined, "note");
+      toast(explain(error, "The GIF didn’t get added."), undefined, "note");
     }
   };
 

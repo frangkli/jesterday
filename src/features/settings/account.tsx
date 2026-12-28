@@ -72,7 +72,7 @@ function Delete() {
         autoComplete="off"
         autoCapitalize="none"
         spellCheck={false}
-        problem={error && explain(error, "Your account is still there. Check your connection.")}
+        problem={error && explain(error, "Your account is still there.")}
         className="mt-4 max-w-80"
       />
       <Button

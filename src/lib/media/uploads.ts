@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/client";
 import { useSyncExternalStore } from "react";
 
 import { api } from "#/lib/api.ts";
@@ -118,15 +119,19 @@ async function getReady(
   return { file: video, small: still, about: { ...about, kind } };
 }
 
-/** `fetch` can't say how much of a file has gone out. */
+/**
+ * `fetch` can't say how much of a file has gone out. Whatever keeps the files is a part of our server
+ * to everyone else, so what it refuses is our failure.
+ */
 const put = (address: string, file: Blob, signal: AbortSignal, onSent: (bytes: number) => void) =>
   new Promise<void>((resolve, reject) => {
     const request = new XMLHttpRequest();
     const fail = () => reject(new Error("The upload was interrupted"));
+    const refuse = () => reject(new ORPCError("BAD_GATEWAY"));
     request.open("PUT", address);
     request.setRequestHeader("content-type", file.type);
     request.upload.addEventListener("progress", ({ loaded }) => onSent(loaded));
-    request.addEventListener("load", () => (request.status < 300 ? resolve() : fail()));
+    request.addEventListener("load", () => (request.status < 300 ? resolve() : refuse()));
     request.addEventListener("error", fail);
     request.addEventListener("abort", fail);
     signal.addEventListener("abort", () => request.abort(), { once: true });
@@ -214,7 +219,7 @@ export function startUpload(key: string, file: File, shown: Media, onChange: OnC
     } catch (error) {
       if (abort.signal.aborted) return;
       change(key, { hasFailed: true });
-      const words = `${FAILED[shown.kind]} didn’t upload. Check your connection and try again.`;
+      const words = `${FAILED[shown.kind]} didn’t upload.`;
       const text = error instanceof UnusableFile ? error.message : explain(error, words);
       toast(text, undefined, "note");
     }

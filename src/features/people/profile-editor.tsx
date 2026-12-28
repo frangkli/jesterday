@@ -177,7 +177,7 @@ function Editor({ handle, onDone }: { handle: string; onDone: () => void }) {
             role="alert"
             className="border-t border-line px-5 py-3 text-14 text-liked max-tablet:px-4"
           >
-            {explain(save.error, "That didn’t get saved. Check your connection.")}
+            {explain(save.error, "That didn’t get saved.")}
           </p>
         )}
         <DialogButtons>

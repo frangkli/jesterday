@@ -15,9 +15,17 @@ declare module "@tanstack/react-query" {
 /** The server answered, and asking again would get the same answer. */
 export const isFinal = (error: unknown) => error instanceof ORPCError && error.status < 500;
 
-/** What to tell someone. The server's own words when it refused, otherwise ours. */
-export const explain = (error: unknown, fallback: string) =>
-  isFinal(error) && error instanceof ORPCError && error.message ? error.message : fallback;
+/** Whose fault it is that something failed, and what helps. Without any answer it is the connection. */
+export const whyFailed = (error: unknown) =>
+  error instanceof ORPCError
+    ? "It’s on our side. Try again in a moment."
+    : "Check your connection.";
+
+/** What to tell someone: the server's own words when it refused, otherwise what failed, and why. */
+export const explain = (error: unknown, failed: string) =>
+  isFinal(error) && error instanceof ORPCError && error.message
+    ? error.message
+    : `${failed} ${whyFailed(error)}`;
 
 export const createQueryClient = () =>
   new QueryClient({
@@ -39,8 +47,7 @@ export const createQueryClient = () =>
     },
     mutationCache: new MutationCache({
       onError: (error, _variables, _result, { meta }) => {
-        if (meta?.failed)
-          toast(explain(error, `${meta.failed} Check your connection.`), undefined, "note");
+        if (meta?.failed) toast(explain(error, meta.failed), undefined, "note");
       },
     }),
   });

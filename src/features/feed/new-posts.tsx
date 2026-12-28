@@ -11,6 +11,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { api, orpc } from "#/lib/api.ts";
 import { scrollBehavior, settle } from "#/lib/motion.ts";
 import { feedQuery, startAgain } from "#/lib/queries.ts";
+import { explain } from "#/lib/query-client.ts";
 import { toast } from "#/lib/toast.ts";
 import type { Person } from "#/shared/contract.ts";
 import { AvatarStack } from "#/ui/avatar.tsx";
@@ -46,8 +47,8 @@ async function refresh(client: QueryClient, name: string) {
     const first = await api.feeds.list({ name, since });
     goToTop();
     await startAgain(client, query, first);
-  } catch {
-    toast("The feed didn’t load. Check your connection.", undefined, "note");
+  } catch (error) {
+    toast(explain(error, "The feed didn’t load."), undefined, "note");
   }
 }
 
