@@ -115,6 +115,8 @@ export function Composer({
   const [tagger] = useState(() => createDialog<true>());
   const [gifs] = useState(() => createDialog<true>());
   const root = useRef<HTMLDivElement>(null);
+  /** Parts that were taken out and may come back, each with its place at that moment. */
+  const taken = useRef<{ part: DraftPart; index: number }[]>([]);
 
   const { parts, quote, tagged, sensitive } = draft;
   const part = parts.find(({ key }) => key === activeKey) ?? parts.at(-1)!;
@@ -230,6 +232,18 @@ export function Composer({
     setActiveKey(added.key);
   };
 
+  const bringBack = (one: (typeof taken.current)[number]) => {
+    // The places of those that went after it were counted without it.
+    const [, ...later] = taken.current.splice(taken.current.indexOf(one));
+    for (const other of later)
+      if (other.index < one.index) one.index -= 1;
+      else other.index += 1;
+    taken.current.push(...later);
+    const now = readDraft();
+    // Alone when the others were posted meanwhile.
+    updateDraft({ parts: isEmpty(now) ? [one.part] : now.parts.toSpliced(one.index, 0, one.part) });
+  };
+
   const removePart = (key: string) => {
     const index = parts.findIndex((one) => one.key === key);
     const removed = parts[index];
@@ -239,10 +253,9 @@ export function Composer({
     setActiveKey(next.key);
     focusAtEnd(fieldOf(next.key));
     if (isEmptyPart(removed)) return;
-    toast("Part removed", {
-      label: "Undo",
-      onClick: () => updateDraft({ parts: readDraft().parts.toSpliced(index, 0, removed) }),
-    });
+    const one = { part: removed, index };
+    taken.current.push(one);
+    toast("Part removed", { label: "Undo", onClick: () => bringBack(one) });
   };
 
   const onKeyDown = (event: KeyboardEvent) => {

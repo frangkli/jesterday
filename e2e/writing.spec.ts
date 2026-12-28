@@ -85,15 +85,17 @@ test("every part that was taken out can be brought back for a while", async ({ p
     await page.keyboard.type(words);
   }
   const parts = page.getByRole("textbox", { name: /^(Write a post|Part \d)$/ });
-  await expect(parts).toHaveCount(3);
-  await page.getByRole("button", { name: "Remove part 3" }).click();
-  await page.getByRole("button", { name: "Remove part 2" }).click();
-  await expect(parts).toHaveCount(1);
+  for (const left of [2, 1]) {
+    // With keys, because a second click in the same place would count as part of the first.
+    await page.getByRole("button", { name: "Remove part 2" }).press("Enter");
+    await expect(parts).toHaveCount(left);
+  }
+  // Each comes back to its own place, also when the first to go is the first to return.
   const undo = page.locator("[data-toast]").getByRole("button", { name: "Undo" });
   await expect(undo).toHaveCount(2);
-  await undo.first().click();
+  await undo.last().press("Enter");
   await expect(undo).toHaveCount(1);
-  await undo.click();
+  await undo.press("Enter");
   for (const [index, words] of ["one", "two", "three"].entries())
     await expect(parts.nth(index)).toHaveValue(words);
 });
