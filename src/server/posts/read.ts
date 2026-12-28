@@ -16,7 +16,7 @@ import type { Database } from "../db.ts";
 import { notFound } from "../errors.ts";
 import { mediaUrl } from "../media/url.ts";
 import { loadPeople, notBlocked, type Viewer } from "../people/read.ts";
-import type { StoredMedia, StoredPart } from "./parts.ts";
+import { cardKey, type StoredMedia, type StoredPart } from "./parts.ts";
 
 export const isGone = (post: Post | PlainPost | Gone): post is Gone => "gone" in post;
 
@@ -182,13 +182,16 @@ interface PollState {
   own: boolean;
 }
 
+/** Cards by key: the ones that everyone shares, and what the authors had when they wrote. */
 async function loadLinks(db: Database, rows: Row[]): Promise<Map<string, LinkCard>> {
-  const urls = [...new Set(rows.flatMap((row) => row.parts.flatMap((part) => part.link ?? [])))];
-  if (urls.length === 0) return new Map();
+  const keys = rows.flatMap(({ authorId, parts }) =>
+    parts.flatMap(({ link }) => (link ? [link, cardKey(authorId, link)] : [])),
+  );
+  if (keys.length === 0) return new Map();
   const cards = await db
     .selectFrom("linkCards")
     .select(["url", "card"])
-    .where("url", "in", urls)
+    .where("url", "in", [...new Set(keys)])
     .where("card", "is not", null)
     .execute();
   return new Map(cards.flatMap(({ url, card }) => (card ? [[url, card]] : [])));
@@ -228,6 +231,8 @@ export async function loadPosts(
     loadLinks(db, shown),
   ]);
 
+  const cardOf = (link: string | null, authorId: string) =>
+    link === null ? null : (links.get(link) ?? links.get(cardKey(authorId, link)) ?? null);
   const toPost = (row: Row, author: Person): PlainPost => {
     const own = row.authorId === viewer;
     const isOut = row.publishedAt !== null;
@@ -243,7 +248,7 @@ export async function loadPosts(
           part.poll && poll
             ? toPoll(part.poll, { closesAt: row.pollClosesAt, ...poll, own })
             : null,
-        link: part.link === null ? null : (links.get(part.link) ?? null),
+        link: cardOf(part.link, row.authorId),
       })),
       partCount: row.partCount,
       writtenAt: row.writtenAt.toISOString(),

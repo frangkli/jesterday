@@ -5,6 +5,7 @@ import { sql } from "kysely";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vite-plus/test";
 
 import { createWorld, type World } from "../../../test/world.ts";
+import { cardKey } from "../posts/parts.ts";
 import { previewLink, removeUnusedCards } from "./link.ts";
 import { parsePage } from "./page.ts";
 import { type Internet, isPublic, publicUrl } from "./public.ts";
@@ -113,12 +114,12 @@ test("an old card is made again, and stays when the page is gone", async () => {
   expect(newer!.image).not.toBe(card!.image);
   expect(await storage().has(card!.image!.slice(7))).toBe(false);
 
-  await sql`UPDATE link_cards SET fetched_at = now() - interval '8 days', url = 'http://old.example.org/gone' WHERE url = ${address}`.execute(
-    world.db,
-  );
-  expect(await preview("http://old.example.org/gone")).toEqual(newer);
+  const gone = "http://old.example.org/gone";
+  await sql`UPDATE link_cards SET fetched_at = now() - interval '8 days', url = ${cardKey(ann, gone)}
+    WHERE url = ${cardKey(ann, address)}`.execute(world.db);
+  expect(await preview(gone)).toEqual(newer);
   asked = [];
-  await preview("http://old.example.org/gone");
+  await preview(gone);
   expect(asked).toEqual([]);
 });
 
@@ -138,6 +139,37 @@ test("a preview goes with its picture after a week, unless a post shows it", asy
   await world.as(ann).posts.remove({ id });
   await removeUnusedCards(world.db);
   expect(await isThere()).toEqual([false, false]);
+});
+
+test("the card that everyone shares takes the place of what the writers had", async () => {
+  const address = "http://shared.example.org/tides";
+  await sql`DELETE FROM link_cards`.execute(world.db);
+  const card = JSON.stringify(await preview(address));
+  const add = (...keys: string[]) =>
+    world.db
+      .insertInto("linkCards")
+      .values(keys.map((url) => ({ url, card, fetchedAt: new Date(0) })))
+      .execute();
+  const left = async () =>
+    (await world.db.selectFrom("linkCards").select("url").orderBy("url").execute()).map(
+      ({ url }) => url,
+    );
+  const bob = await world.person("bobby");
+  const parts = sql<string>`jsonb_build_array(jsonb_build_object('link', ${address}::text))`;
+  const show = (id: string) =>
+    world.db.updateTable("posts").set({ parts }).where("id", "=", id).execute();
+
+  await sql`UPDATE link_cards SET fetched_at = '1970-01-01'`.execute(world.db);
+  await show(await world.post(ann, { waiting: true }));
+  await add(address, cardKey(bob, address));
+  await removeUnusedCards(world.db);
+  // Only a post that waits has this link, so nobody else may find a card for it.
+  expect(await left()).toEqual([cardKey(ann, address)]);
+
+  await show(await world.post(bob));
+  await add(address, cardKey(bob, address));
+  await removeUnusedCards(world.db);
+  expect(await left()).toEqual([address, cardKey(ann, address)].toSorted());
 });
 
 test("redirects are followed to other sites, but never inside", async () => {

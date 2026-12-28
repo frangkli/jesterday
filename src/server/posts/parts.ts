@@ -20,6 +20,14 @@ export interface StoredPart {
   link: string | null;
 }
 
+/**
+ * Where a preview is in `link_cards`. Everyone shares one once a post with that link is out. Until
+ * then each writer has their own: one that is there already would tell that somebody has a post
+ * waiting. No address has a space in front, so the two can't be mixed up.
+ */
+export const cardKey = (writer: string | null, address: string) =>
+  writer === null ? address : `${writer} ${address}`;
+
 /** For jsonb. Postgres refuses a zero character and half an emoji, which a cut-off text can end in. */
 export const toJson = (value: unknown) =>
   JSON.stringify(value, (_key, item: unknown) =>

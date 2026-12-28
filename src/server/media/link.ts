@@ -4,7 +4,7 @@ import { sql } from "kysely";
 import type { LinkCard } from "#/shared/contract.ts";
 
 import { type Database, transact } from "../db.ts";
-import { toJson } from "../posts/parts.ts";
+import { cardKey, toJson } from "../posts/parts.ts";
 import { readPage } from "./page.ts";
 import { copyPicture } from "./picture.ts";
 import { type Internet, publicUrl } from "./public.ts";
@@ -23,11 +23,16 @@ export async function previewLink(
   via?: Internet,
 ): Promise<LinkCard | null> {
   if (!publicUrl(address)) return null;
-  const known = await findCard(db, address);
-  if (known?.isFresh) return known.card;
+  const own = cardKey(viewer, address);
+  const known = await findCards(db, address, own);
+  const fresh = known.filter(({ isFresh }) => isFresh);
+  if (fresh.length > 0) return pickCard(fresh);
   countLookup(viewer);
-  return lookUp(db, address, via);
+  return (await lookUp(db, own, address, via)) ?? pickCard(known);
 }
+
+const pickCard = (known: { card: LinkCard | null }[]) =>
+  known.find(({ card }) => card !== null)?.card ?? null;
 
 let queue = Promise.resolve();
 
@@ -41,23 +46,24 @@ export function refreshLink(db: Database, address: string) {
 
 async function refresh(db: Database, address: string) {
   try {
-    const known = await findCard(db, address);
-    if (!known?.isFresh && publicUrl(address)) await lookUp(db, address);
+    const [known] = await findCards(db, address);
+    if (!known?.isFresh && publicUrl(address)) await lookUp(db, address, address);
   } catch (error) {
     console.error("[link]", error);
   }
 }
 
-async function findCard(db: Database, address: string) {
-  const row = await db
+async function findCards(db: Database, ...keys: string[]) {
+  const rows = await db
     .selectFrom("linkCards")
     .select(["card", "fetchedAt"])
-    .where("url", "=", address)
-    .executeTakeFirst();
-  if (!row) return null;
-  // Without a card we may only have come at a bad time.
-  const isFresh = Date.now() - row.fetchedAt.getTime() < (row.card ? KEEP : HOUR);
-  return { card: row.card, isFresh };
+    .where("url", "in", keys)
+    .execute();
+  return rows.map(({ card, fetchedAt }) => ({
+    card,
+    // Without a card we may only have come at a bad time.
+    isFresh: Date.now() - fetchedAt.getTime() < (card ? KEEP : HOUR),
+  }));
 }
 
 /** How many new previews each person asked for, in this minute and on this day. */
@@ -81,13 +87,14 @@ function countLookup(viewer: string) {
   }
 }
 
-async function lookUp(db: Database, address: string, via?: Internet) {
+/** Asks the page, and keeps what it says under `key`. */
+async function lookUp(db: Database, key: string, address: string, via?: Internet) {
   const card = await makeCard(address, via);
   const old = await transact(db, async (tx) => {
     const before = await tx
       .selectFrom("linkCards")
       .select("card")
-      .where("url", "=", address)
+      .where("url", "=", key)
       .forUpdate()
       .executeTakeFirst();
     // A page that doesn't answer today keeps the card it had. Ask again in an hour.
@@ -96,7 +103,7 @@ async function lookUp(db: Database, address: string, via?: Internet) {
     const row = { card: kept && toJson(kept), fetchedAt };
     await tx
       .insertInto("linkCards")
-      .values({ url: address, ...row })
+      .values({ url: key, ...row })
       .onConflict((conflict) => conflict.column("url").doUpdateSet(row))
       .execute();
     return { kept, picture: card ? before?.card?.image : null };
@@ -118,13 +125,19 @@ export async function removeUnusedCards(db: Database) {
   do {
     found = await transact(db, async (tx) => {
       const { rows } = await sql<{ url: string; picture: string | null }>`
-        SELECT url, card ->> 'image' AS picture FROM link_cards
+        -- What a writer had is no longer shown once there is a card for everyone.
+        SELECT url, card ->> 'image' AS picture
+        FROM link_cards, substring(url FROM '[^ ]+$') AS address
         WHERE fetched_at < now() - interval '7 days' AND NOT EXISTS (
           SELECT FROM posts
-          WHERE jsonb_path_query_array(parts, '$[*].link') ? link_cards.url
+          WHERE jsonb_path_query_array(parts, '$[*].link') ? address
             AND jsonb_path_exists(parts, '$[*].link ? (@ != null)')
+            AND CASE url WHEN address THEN published_at IS NOT NULL
+              ELSE url = author_id || ' ' || address AND (published_at IS NULL OR NOT EXISTS (
+                SELECT FROM link_cards shared WHERE shared.url = address AND shared.card IS NOT NULL
+              )) END
         )
-        LIMIT ${BATCH} FOR UPDATE SKIP LOCKED
+        LIMIT ${BATCH} FOR UPDATE OF link_cards SKIP LOCKED
       `.execute(tx);
       if (rows.length === 0) return 0;
       // Files first: when that fails, the rows are still there for the next try.

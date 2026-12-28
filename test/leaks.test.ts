@@ -13,15 +13,22 @@ import { createWorld, inDays, type World } from "./world.ts";
 // Nobody but its author may learn that a waiting post exists, from anything the API says. A new
 // route fails here until it is added to `reads` or `writes`.
 
-// Every page on the internet says the same, so that no test goes there.
+// No test here goes to the internet. The page only answers ann, so whoever sees what it says has it
+// from her.
+const PAGE = "https://quokka.org/page";
+const internet = vi.hoisted(() => ({ isUp: false }));
 vi.mock("#/server/media/page.ts", () => ({
-  readPage: () => ({
-    url: new URL("https://example.org/"),
-    title: "A page",
-    description: "Some words",
-    image: null,
-  }),
+  readPage: (address: string) =>
+    internet.isUp
+      ? { url: new URL(address), title: "Quokka news", description: "Some words", image: null }
+      : null,
 }));
+async function previewAsAnn() {
+  internet.isUp = true;
+  const card = await world.as(ann).media.link({ url: PAGE });
+  internet.isUp = false;
+  expect(card).toMatchObject({ title: "Quokka news" });
+}
 
 const SECRET = /quokka/i;
 /** These ask a thousand questions. */
@@ -29,7 +36,7 @@ const SLOW = { timeout: 60_000 };
 const parts = (photo: string) => [
   { text: "A quokka hums, @may #QuokkaDay", media: [{ id: photo, alt: "A quokka on a rock" }] },
   { text: "Which quokka?", poll: { options: ["Quokka one", "Quokka two"], minutes: 60 } },
-  { text: "More at https://quokka.example/page" },
+  { text: `More at ${PAGE}` },
 ];
 
 let world: World;
@@ -133,7 +140,7 @@ const reads = (api: Api, ids: string[]): Record<string, (() => Promise<unknown>)
     "lists.people": (["members", "followers"] as const).map(
       (what) => () => api.lists.people({ id: list, what }),
     ),
-    "media.link": [() => api.media.link({ url: "https://quokka.example/page" })],
+    "media.link": [() => api.media.link({ url: PAGE })],
   };
 };
 
@@ -238,7 +245,7 @@ test(
     await expect.poll(resyncs).toEqual([2, 2, 2, 2]);
 
     const before = await everyoneReads();
-    const { posts, drafts, media } = world.as(ann);
+    const { posts, drafts } = world.as(ann);
     const dueAt = inDays(30);
     await drafts.save({
       id: newId(),
@@ -251,7 +258,7 @@ test(
         tagged: [],
       },
     });
-    await media.link({ url: "https://quokka.example/page" });
+    await previewAsAnn();
     const tagged = [may];
     await posts.schedule({ id: planted.post, parts: parts(photos[0]!.id), dueAt, tagged });
     await posts.schedule({
@@ -370,4 +377,16 @@ test("using its id for something else says the same as for any other taken id", 
   ];
   for (const attempt of tries)
     expect(await said(attempt(waiting))).toEqual(await said(attempt(second)));
+});
+
+test("whoever writes the same link sees what the page says to them, and nothing of ann's card", async () => {
+  const text = `Look at ${PAGE}`;
+  await previewAsAnn();
+  const { post } = await world
+    .as(ann)
+    .posts.schedule({ id: newId(), parts: [{ text }], dueAt: inDays(30) });
+  expect(post).toMatchObject({ parts: [{ link: { title: "Quokka news" } }] });
+  const reply = await world.as(eve).posts.reply({ id: newId(), postId: original, text });
+  expect(reply.parts[0]!.link).toBeNull();
+  expect(await world.as(eve).media.link({ url: PAGE })).toBeNull();
 });
