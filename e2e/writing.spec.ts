@@ -77,6 +77,28 @@ test("a thread with photos, in the order they were put in", async ({ page }) => 
   await expect(page.getByRole("main").getByRole("button", { name: "Delete" })).toBeVisible();
 });
 
+test("a photo that is pulled away quickly stays in its row, and in its new place", async ({
+  page,
+}) => {
+  await open(page, "/");
+  await write(page, unique("Two photos"));
+  await page
+    .locator("[data-composer=inline] input[type=file]")
+    .setInputFiles([photo("door.webp"), photo("coffee.webp")]);
+  const photos = page.locator("[data-composer=inline] li[data-key]");
+  await expect(photos).toHaveCount(2);
+  const key = (await photos.first().getAttribute("data-key"))!;
+  await photos.first().hover();
+  await page.mouse.down();
+  await page.mouse.move(1270, 300, { steps: 4 });
+  // The one in hand doesn’t make the page wider.
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(1280);
+  await page.mouse.up();
+  await expect(photos.last()).toHaveAttribute("data-key", key);
+  await expect(page.locator(".cursor-grabbing")).toHaveCount(0);
+});
+
 test("a poll goes out with its answers", async ({ page }) => {
   await open(page, "/");
   const words = unique("Tea or coffee?");

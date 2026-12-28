@@ -191,7 +191,7 @@ function Tile({
     return () => element?.removeEventListener("touchmove", keepStill);
   }, []);
   useEffect(() => () => clearTimeout(holding.current), []);
-  // After every render: when it changes places with another one, the browser lets go of the finger.
+  // After every render: when it changes places with another one, the browser forgets whose finger it is.
   useLayoutEffect(() => {
     if (isHeld && start.current) button.current?.setPointerCapture(start.current.pointer);
   });
@@ -210,6 +210,7 @@ function Tile({
       finger: { x: event.clientX, y: event.clientY },
       tile: { x: place.x, y: place.y },
     };
+    event.currentTarget.setPointerCapture(event.pointerId);
     if (event.pointerType === "mouse") return;
     holding.current = setTimeout(() => {
       isPulled.current = true;

@@ -526,3 +526,31 @@ test("Back closes a menu and nothing else", async ({ page }) => {
   await page.goBack();
   await expect(page).toHaveURL(/\/saved$/);
 });
+
+test("a handle in a line of Arabic keeps its @ in front, in a post and in its quote", async ({
+  page,
+  context,
+}) => {
+  const quoteId = await goOut(context, unique("صباح الخير يا @kofimensah كيف حالك"));
+  const id = await goOut(context, unique("شكرا @kofimensah جدا"), { quoteId });
+  await open(page, `/remy/post/${id}`);
+  const starts = await page.evaluate(() => {
+    const found = document.createTreeWalker(document.querySelector("main")!, NodeFilter.SHOW_TEXT);
+    const lefts: number[][] = [];
+    while (found.nextNode()) {
+      const text = found.currentNode;
+      const at = text.textContent!.indexOf("@kofimensah");
+      if (at < 0) continue;
+      const leftOf = (index: number) => {
+        const range = document.createRange();
+        range.setStart(text, index);
+        range.setEnd(text, index + 1);
+        return range.getBoundingClientRect().left;
+      };
+      lefts.push([leftOf(at), leftOf(at + 1)]);
+    }
+    return lefts;
+  });
+  expect(starts).toHaveLength(2);
+  for (const [sign, letter] of starts) expect(sign).toBeLessThan(letter!);
+});
