@@ -1,14 +1,29 @@
+import { sql } from "kysely";
+
 import { db } from "../db.ts";
 import { env } from "../env.ts";
 import { cleanUpHourly } from "../media/clean-up.ts";
 import { BATCH, publishDue } from "./publish.ts";
 import { tellSome } from "./tell.ts";
 
-/** Longer than one round may take, however much the database makes us wait. */
-const TOO_LATE_MS = 60_000;
-let lastRound = Date.now();
-/** False when posts have not gone out for a while, whatever the reason. */
-export const isPublishing = () => Date.now() - lastRound < TOO_LATE_MS;
+/** Longer than one round may take, and than a post that failed is left alone. */
+const TOO_LATE_MS = 120_000;
+let lastRound = 0;
+
+/**
+ * True once this process has published what was due, and as long as it and all others together do so.
+ * False means that posts don't go out. Which ones and why is in the log.
+ */
+export async function isPublishing() {
+  const late = await db()
+    .selectFrom("posts")
+    .select("id")
+    .where("publishedAt", "is", null)
+    .where("dueAt", "<", sql<Date>`now() - make_interval(secs => ${TOO_LATE_MS / 1000})`)
+    .limit(1)
+    .executeTakeFirst();
+  return !late && Date.now() - lastRound < TOO_LATE_MS;
+}
 
 /** Returns a function that stops the loop and resolves once the batch in progress has committed. */
 export function startPublisher() {
