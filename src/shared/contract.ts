@@ -714,7 +714,10 @@ export const contract = {
       )
       .output(page(PersonCard)),
     trends: get("/trends").output(z.array(Trend)),
-    /** For `#` while writing: tags that start like that, the most used first, at most eight. */
+    /**
+     * For `#` while writing: tags that start like that, the most used lately first, at most eight.
+     * `posts` only counts among the latest thousand uses of all of them.
+     */
     tags: get("/find-tags")
       .input(z.object({ q: z.string().check(z.maxLength(50)) }))
       .output(z.array(Trend)),
