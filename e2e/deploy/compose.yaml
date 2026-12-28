@@ -1,0 +1,10 @@
+# Changes to deploy/compose.yaml for a test: a port that is free, and our stand-in for Clerk.
+services:
+  web:
+    environment:
+      APP_URL: ${ORIGIN}
+      CLERK_API_URL: http://clerk:${CLERK_PORT}
+      PUBLISH_EVERY_MS: 100
+    extra_hosts: ["clerk:host-gateway"]
+  caddy:
+    ports: !override ["127.0.0.1:${PORT}:443"]

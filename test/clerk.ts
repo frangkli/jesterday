@@ -33,7 +33,7 @@ export function tokenFor(account: string, more: { azp: string; exp?: number }) {
 }
 
 /** Answers what our server asks Clerk. Give `env` to the server. */
-export async function startClerk() {
+export async function startClerk(host = "127.0.0.1") {
   const state = { isDown: false, deleted: [] as string[] };
   const server = http.createServer((request, response) => {
     const answer = (status: number, body: unknown) =>
@@ -63,7 +63,7 @@ export async function startClerk() {
         ],
       });
   });
-  server.listen(0, "127.0.0.1");
+  server.listen(0, host);
   await once(server, "listening");
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("no port");

@@ -1,3 +1,5 @@
+
+
 import { defineConfig, devices } from "@playwright/test";
 
 import { place } from "./e2e/place.ts";
@@ -11,6 +13,7 @@ Object.assign(process.env, place.env);
 export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/setup.ts",
+  testIgnore: "**/e2e/deploy/**", // Has a config of its own.
   workers: 4,
   forbidOnly: Boolean(process.env.CI), // One `test.only` left behind would skip all others.
   use: {
