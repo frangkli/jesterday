@@ -107,7 +107,7 @@ function takeIn(client: QueryClient, event: LiveEvent, askFresh: () => void) {
     case "inbox":
       void refreshMe(client);
       void client.invalidateQueries({ queryKey: orpc.notifications.fresh.key() });
-      // Opened later, it is fetched again. While someone reads it, new ones wait, see `useNewNotices`.
+      // Opened later, it is fetched again. While someone reads it, new ones wait, see `NewNotices`.
       void client.invalidateQueries({
         queryKey: orpc.notifications.list.key(),
         refetchType: "none",

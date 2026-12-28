@@ -15,7 +15,7 @@ import { api, orpc } from "#/lib/api.ts";
 import { cn } from "#/lib/cn.ts";
 import { refreshMe, useMe } from "#/lib/me.ts";
 import { notificationsQuery, startAgain } from "#/lib/queries.ts";
-import { useIsAtTop } from "#/lib/use-is-at-top.ts";
+import { toast } from "#/lib/toast.ts";
 import type { Notification } from "#/shared/contract.ts";
 import { Empty } from "#/ui/empty.tsx";
 import { PageHeader } from "#/ui/page-header.tsx";
@@ -26,7 +26,6 @@ import { NoticeRow } from "./notice.tsx";
 type Tab = "all" | "mentions";
 
 export function Notifications({ tab }: { tab: Tab }) {
-  useMarkSeen();
   return (
     <>
       <PageHeader>
@@ -60,8 +59,11 @@ export function Notifications({ tab }: { tab: Tab }) {
   );
 }
 
-/** Whoever has the page in front of them knows, so the number goes from the bell and the tab. */
-function useMarkSeen() {
+/**
+ * Whoever has the page in front of them knows, so the number goes from the bell and the tab. Not
+ * before the list is there: the server marks in it what is new since the last time.
+ */
+function useMarkSeen(isThere: boolean) {
   const client = useQueryClient();
   const { unread } = useMe();
   const mark = useEffectEvent(() => {
@@ -72,52 +74,46 @@ function useMarkSeen() {
     );
   });
   useEffect(() => {
-    if (unread === 0) return;
+    if (unread === 0 || !isThere) return;
     mark();
     const onReturn = () => mark();
     document.addEventListener("visibilitychange", onReturn);
     return () => document.removeEventListener("visibilitychange", onReturn);
-  }, [unread]);
+  }, [unread, isThere]);
 }
 
-/** At the top, new ones just come in. Further down they wait behind a button, as in a feed. */
+/** New ones never push what someone is reading. They wait behind a button, as in a feed. */
 function NewNotices({ tab }: { tab: Tab }) {
   const client = useQueryClient();
   const query = notificationsQuery(tab);
-  const { data: asOf } = useInfiniteQuery({
+  const { data: asOf = "" } = useInfiniteQuery({
     ...query,
     enabled: false,
     select: ({ pages: [first] }) => first?.asOf,
   });
   const { data } = useQuery({
-    ...orpc.notifications.fresh.queryOptions({ input: { tab, since: asOf ?? "" } }),
-    enabled: asOf !== undefined,
+    ...orpc.notifications.fresh.queryOptions({ input: { tab, since: asOf } }),
+    enabled: asOf !== "",
     initialData: { count: 0, people: [] },
     initialDataUpdatedAt: asOf ? Date.parse(asOf) : 0,
   });
-  const show = useEffectEvent(async () => {
-    // When it fails they stay counted, and the next one that comes tries again.
-    const first = await api.notifications.list({ tab }).catch(() => null);
-    if (!first) return;
-    await startAgain(client, query, first);
-  });
-  const isAtTop = useIsAtTop();
-  const comesIn = isAtTop && data.count > 0;
-  useEffect(() => {
-    if (comesIn && asOf) void show();
-  }, [comesIn, asOf]);
-  return (
-    <NewButton
-      count={isAtTop ? 0 : data.count}
-      people={data.people}
-      // Being at the top is what brings them in.
-      onPress={goToTop}
-    />
-  );
+  const show = async () => {
+    try {
+      const first = await api.notifications.list({ tab });
+      // The server counts them as seen by now, because this page has been open.
+      for (const item of first.items) item.unread ||= item.at > asOf;
+      goToTop();
+      await startAgain(client, query, first);
+    } catch {
+      toast("Your notifications didn’t load. Check your connection.", undefined, "note");
+    }
+  };
+  return <NewButton count={data.count} people={data.people} onPress={() => void show()} />;
 }
 
 function Notices({ tab }: { tab: Tab }) {
   const list = useSuspenseInfiniteQuery(notificationsQuery(tab));
+  useMarkSeen(!list.isRefetching);
   const notices: Notification[] = list.data.pages.flatMap(({ items }) => items);
   if (notices.length === 0)
     return (
