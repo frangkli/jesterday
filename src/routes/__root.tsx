@@ -106,14 +106,30 @@ function WhenOpenable() {
   return null;
 }
 
+/** Once the page is alive. It can be read without any of this, so none of it may take it down. */
+function Openable() {
+  const isAlive = useHydrated();
+  const { person, setup, features } = useMe();
+  if (!isAlive) return null;
+  return (
+    <CatchBoundary getResetKey={() => "overlays"} errorComponent={Nothing}>
+      <Suspense>
+        <Overlays />
+        {person && <MemberOverlays />}
+        {features.signIn && (person || setup) && <KeepSession />}
+        <WhenOpenable />
+      </Suspense>
+    </CatchBoundary>
+  );
+}
+
 function Root() {
   const clock = Route.useLoaderData();
-  const isAlive = useHydrated();
   const { nonce } = useRouter().options.ssr ?? {};
-  const { person, setup, features } = useMe();
   useDeviceTheme();
   useEffect(followOtherTabs, []);
   useEffect(keepClicksSteady, []);
+  // Nothing here may change as the page comes alive, or all of it has to in one go.
   return (
     <CSPProvider nonce={nonce}>
       <FirstClock value={clock}>
@@ -125,17 +141,7 @@ function Root() {
                   <Outlet />
                 </div>
                 <TabTitle />
-                {isAlive && (
-                  // The page can be read without them, so they never take it down.
-                  <CatchBoundary getResetKey={() => "overlays"} errorComponent={Nothing}>
-                    <Suspense>
-                      <Overlays />
-                      {person && <MemberOverlays />}
-                      {features.signIn && (person || setup) && <KeepSession />}
-                      <WhenOpenable />
-                    </Suspense>
-                  </CatchBoundary>
-                )}
+                <Openable />
               </LightboxProvider>
             </ComposeProvider>
           </LazyMotion>
