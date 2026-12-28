@@ -10,7 +10,6 @@ x-site: &site
   <<: *service
   image: jesterday
   pull_policy: never # There is none to pull. It is built here.
-  build: { context: .., labels: { version: "${VERSION:-}" } }
   read_only: true
   cap_drop: [ALL]
   env_file: .env
@@ -47,6 +46,8 @@ services:
 
   web:
     <<: *site
+    # The only one that builds it. With two, the image was a new one each time, and the site restarted.
+    build: { context: .., labels: { version: "${VERSION:-}" } }
     volumes: ["media:/app/media"]
     stop_grace_period: 30s # More than the server's own 25 second limit.
     depends_on:
