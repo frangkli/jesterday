@@ -9,9 +9,13 @@ const answer = (port: number) =>
     () => null,
   );
 
+export async function requireFree(port: number) {
+  if (await answer(port)) throw new Error(`Port ${port} is taken. Choose others with E2E_PORT.`);
+}
+
 /** Starts the production build on a port and waits until it is healthy. */
 export async function startApp(port: number, env: Record<string, string>) {
-  if (await answer(port)) throw new Error(`Port ${port} is taken. Choose others with E2E_PORT.`);
+  await requireFree(port);
   const child = spawn(process.execPath, [".output/server/index.mjs"], {
     env: { ...process.env, CI: "", PORT: String(port), PUBLISH_EVERY_MS: "100", ...env },
     stdio: ["ignore", "ignore", "inherit"],

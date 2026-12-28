@@ -8,13 +8,15 @@ import { connect } from "#/server/db.ts";
 import { seed } from "../scripts/seed.ts";
 import { requireBuild } from "../test/build.ts";
 import { copy, createEmpty, drop } from "../test/postgres.ts";
-import { startApp } from "./app.ts";
+import { requireFree, startApp } from "./app.ts";
 import { place, placeOf } from "./place.ts";
 
 /** Starts a site for every worker, each with fresh sample data that no other test touches. */
 export default async function setup({ workers }: FullConfig) {
   requireBuild();
   const places = Array.from({ length: workers }, (_, worker) => placeOf(worker));
+  // Before anything is removed: whoever is there may be another test run, with these same databases.
+  await Promise.all(places.map(({ port }) => requireFree(port)));
   const clear = () =>
     Promise.all(
       places.flatMap(({ name, env }) => [
