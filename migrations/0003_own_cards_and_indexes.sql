@@ -7,3 +7,7 @@ WHERE url = link #>> '{}' AND published_at IS NULL AND deleted_at IS NULL AND NO
   WHERE jsonb_path_query_array(out.parts, '$[*].link') ? url
     AND jsonb_path_exists(out.parts, '$[*].link ? (@ != null)') AND out.published_at IS NOT NULL
 );
+
+-- For "Who to follow", and for tags while someone types: the other index can't look for a beginning.
+CREATE INDEX users_popular ON users (followers DESC, id);
+CREATE INDEX hashtags_start ON hashtags (tag text_pattern_ops);

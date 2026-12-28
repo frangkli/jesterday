@@ -103,10 +103,13 @@ async function pageOfReplies(
   const reader = await loadReader(db, viewer);
   const from = readCursor(cursor);
   const [, rankBefore, idBefore] = /^(\d+):(.{16})$/.exec(from?.id ?? "") ?? [];
-  // Taking off the few that came after is much faster than counting all that came before.
-  const likes = sql`(posts.likes - (
-    SELECT count(*) FROM likes WHERE post_id = posts.id AND created_at > clock.as_of
-  ))`;
+  // Taking off the few that came after is much faster than counting all that came before. Most
+  // replies have none, and on the first page nothing came after.
+  const likes = from
+    ? sql`(posts.likes - CASE posts.likes WHEN 0 THEN 0 ELSE (
+        SELECT count(*) FROM likes WHERE post_id = posts.id AND created_at > clock.as_of
+      ) END)`
+    : sql`posts.likes`;
   const time = sql`extract(epoch FROM published_at)`;
   const rank = {
     // The author, people you follow and you come first. After that newer is better, and each time
@@ -125,7 +128,7 @@ async function pageOfReplies(
   const underDeleted = sql`(
     WITH RECURSIVE answer AS (
       SELECT posts.id, posts.author_id, posts.quote_id, posts.published_at, posts.deleted_at
-      WHERE posts.deleted_at <= clock.as_of
+      WHERE posts.deleted_at <= posts.as_of
       UNION ALL
       SELECT below.id, below.author_id, below.quote_id, below.published_at, below.deleted_at
       FROM answer JOIN posts below ON below.parent_id = answer.id
@@ -136,18 +139,21 @@ async function pageOfReplies(
     ORDER BY answer.author_id = ${authorId} DESC, answer.published_at, answer.id
     LIMIT 1
   )`;
+  // In order first. Then all that comes after is only asked about one page, not thousands of replies.
   const { rows } = await sql<ReplyLine & { rank: string; asOf: string }>`
-    SELECT id, answer, answers, rank, ${exact("reply.asOf")} AS as_of FROM (
-      SELECT posts.id, answer.id AS answer, coalesce(answer.total, 0) AS answers,
-        ${rank} AS rank, clock.as_of
-      FROM (SELECT ${from?.at ?? sql`now()`}::timestamptz AS as_of) AS clock CROSS JOIN posts
-        LEFT JOIN LATERAL ${underDeleted} answer ON true
-      WHERE posts.parent_id = ${id} AND posts.published_at <= clock.as_of
-        AND posts.hidden_reply = ${only === "hidden"}
-        AND (${isWanted(reader, "posts")} OR answer.id IS NOT NULL)
-    ) AS reply
-    WHERE ${rankBefore ? sql`(rank, id) < (${rankBefore}::numeric, ${idBefore})` : sql`true`}
-    ORDER BY rank DESC, id DESC
+    SELECT posts.id, answer.id AS answer, coalesce(answer.total, 0) AS answers, rank,
+      ${exact("posts.asOf")} AS as_of
+    FROM (
+      SELECT * FROM (
+        SELECT id, author_id, quote_id, published_at, deleted_at, as_of, ${rank} AS rank
+        FROM (SELECT ${from?.at ?? sql`now()`}::timestamptz AS as_of) AS clock CROSS JOIN posts
+        WHERE parent_id = ${id} AND published_at <= as_of AND hidden_reply = ${only === "hidden"}
+      ) AS reply
+      WHERE ${rankBefore ? sql`(rank, id) < (${rankBefore}::numeric, ${idBefore})` : sql`true`}
+      ORDER BY rank DESC, id DESC
+    ) AS posts LEFT JOIN LATERAL ${underDeleted} answer ON true
+    WHERE ${isWanted(reader, "posts")} OR answer.id IS NOT NULL
+    ORDER BY rank DESC, posts.id DESC
     LIMIT ${PAGE + 1}
   `.execute(db);
   const shown = rows.slice(0, PAGE);

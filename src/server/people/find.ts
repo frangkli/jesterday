@@ -13,6 +13,9 @@ const PAGE = 30;
 
 /** People followed by those you followed last, the most often first. Then whoever is popular. */
 export async function suggestPeople(db: Database, viewer: Viewer): Promise<PersonCard[]> {
+  const isNew = sql`users.id IS DISTINCT FROM ${viewer} AND ${isWelcome({ viewer }, "users.id")}
+    AND NOT EXISTS (SELECT FROM follows WHERE follower_id = ${viewer} AND followed_id = users.id)`;
+  // Each part in its own order, or everyone there is would have to be sorted.
   const { rows } = await sql<{ id: string }>`
     WITH friend AS (
       SELECT followed_id AS id FROM follows WHERE follower_id = ${viewer}
@@ -20,13 +23,15 @@ export async function suggestPeople(db: Database, viewer: Viewer): Promise<Perso
     ), through AS (
       SELECT followed_id AS id, count(*) AS friends
       FROM follows WHERE follower_id IN (SELECT id FROM friend) GROUP BY followed_id
+    ), known AS (
+      SELECT users.id, friends, followers FROM through JOIN users ON users.id = through.id
+      WHERE ${isNew} ORDER BY friends DESC, followers DESC, users.id LIMIT ${SUGGESTED}
+    ), popular AS (
+      SELECT id, 0 AS friends, followers FROM users
+      WHERE ${isNew} ORDER BY followers DESC, id LIMIT ${SUGGESTED}
     )
-    SELECT users.id FROM users LEFT JOIN through ON through.id = users.id
-    WHERE users.id IS DISTINCT FROM ${viewer} AND ${isWelcome({ viewer }, "users.id")}
-      AND NOT EXISTS (
-        SELECT FROM follows WHERE follower_id = ${viewer} AND followed_id = users.id
-      )
-    ORDER BY coalesce(through.friends, 0) DESC, users.followers DESC, users.id
+    SELECT id FROM (TABLE known UNION ALL TABLE popular) person
+    GROUP BY id ORDER BY max(friends) DESC, max(followers) DESC, id
     LIMIT ${SUGGESTED}
   `.execute(db);
   return loadCards(
