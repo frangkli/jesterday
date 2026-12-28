@@ -80,13 +80,19 @@ function OwnMembers({ list }: { list: List }) {
   const words = useDeferredValue(typed.trim());
   const [changed, setChanged] = useState<ReadonlyMap<string, boolean>>(new Map());
   const query = listPeopleQuery(list.id, "members");
-  const { data, hasNextPage, isFetching, fetchNextPage } = useInfiniteQuery(query);
+  const { data, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } =
+    useInfiniteQuery(query);
 
   // To say who is in it already, all of them have to be here.
-  const needsMore = words !== "" && hasNextPage && !isFetching;
+  const needsMore = words !== "" && hasNextPage && !isFetching && !isFetchNextPageError;
   useEffect(() => {
     if (needsMore) void fetchNextPage();
   }, [needsMore, fetchNextPage]);
+  const type = (next: string) => {
+    setTyped(next);
+    // What failed is asked for again with the next letter, and not over and over.
+    if (isFetchNextPageError) void fetchNextPage();
+  };
 
   const members = new Set(data?.pages.flatMap(({ items }) => items.map(({ id }) => id)));
   const set = (person: PersonCard, on: boolean) => {
@@ -104,7 +110,7 @@ function OwnMembers({ list }: { list: List }) {
       <div className="py-3 max-tablet:px-4">
         <SearchInput
           value={typed}
-          onChange={setTyped}
+          onChange={type}
           placeholder="Add people by name or handle"
           aria-label="Add people"
         />

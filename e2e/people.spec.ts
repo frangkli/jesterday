@@ -161,6 +161,30 @@ test("a pinned list is a tab on Home, in the order you give it", async ({ page, 
   await expect(page.getByRole("link", { name })).toHaveCount(0);
 });
 
+test("when the rest of a list doesn’t come, it isn’t asked for over and over", async ({
+  page,
+  context,
+}) => {
+  await signIn(context, "remy");
+  await open(page, "/lists");
+  let asked = 0;
+  await page.route("**/lists/*/people/members*", (route) => {
+    if (!route.request().url().includes("cursor"))
+      return route.fulfill({ json: { items: [], next: "more" } });
+    asked++;
+    return route.fulfill({ status: 429, json: { message: "Not so fast" } });
+  });
+  const main = page.getByRole("main");
+  await main
+    .getByRole("link", { name: /Allotment people/ })
+    .first()
+    .click();
+  await main.getByRole("link", { name: /^\d+ (person|people)$/ }).click();
+  await page.getByRole("searchbox", { name: "Add people" }).fill("marta");
+  await expect(main.getByRole("button", { name: "Add Marta Ruiz" })).toBeVisible();
+  expect(asked).toBe(1);
+});
+
 test("a reply arrives at the top of the notifications while they are open", async ({
   page,
   context,
