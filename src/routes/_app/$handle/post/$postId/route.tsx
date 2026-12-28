@@ -2,7 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { peopleIn } from "#/features/post/people-in.ts";
 import { findPost } from "#/lib/cache.ts";
-import { loadWhole, orNotFound, title } from "#/lib/load.ts";
+import { loadWhole, orNotFound, title, withHandle } from "#/lib/load.ts";
 import { postQuery, profileQuery } from "#/lib/queries.ts";
 import { canonical, sharedPost, shareTags } from "#/lib/share.ts";
 import type { Post } from "#/shared/contract.ts";
@@ -28,7 +28,7 @@ export const Route = createFileRoute("/_app/$handle/post/$postId")({
       });
     const { post } = await orNotFound(queryClient.ensureQueryData(query));
     if (post.author.handle !== handle)
-      throw redirect({ href: location.href.replace(handle, post.author.handle), replace: true });
+      throw redirect({ href: withHandle(location.href, post.author.handle), replace: true });
     // For the side column, where they stand from the start. The replies take as long.
     await loadWhole(
       ...peopleIn(post, me.person).map((person) =>

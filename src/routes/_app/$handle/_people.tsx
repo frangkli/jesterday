@@ -3,7 +3,7 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { MissingPerson } from "#/features/errors/page-error.tsx";
 import { ConnectionsHeader } from "#/features/people/connections.tsx";
 import { PendingPeople } from "#/features/people/pending.tsx";
-import { orNotFound, title } from "#/lib/load.ts";
+import { orNotFound, title, withHandle } from "#/lib/load.ts";
 import { profileQuery } from "#/lib/queries.ts";
 
 /** Who follows someone, whom they follow, and which of them you know. */
@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_app/$handle/_people")({
       queryClient.ensureQueryData(profileQuery(params.handle)),
     );
     if (handle !== params.handle)
-      throw redirect({ href: location.href.replace(params.handle, handle), replace: true });
+      throw redirect({ href: withHandle(location.href, handle), replace: true });
     return { name };
   },
   head: ({ loaderData }) => ({

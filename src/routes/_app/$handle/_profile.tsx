@@ -3,7 +3,7 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { MissingPerson } from "#/features/errors/page-error.tsx";
 import { PendingProfile } from "#/features/people/pending.tsx";
 import { ProfileHeader } from "#/features/people/profile-header.tsx";
-import { orNotFound, title } from "#/lib/load.ts";
+import { orNotFound, title, withHandle } from "#/lib/load.ts";
 import { profileQuery } from "#/lib/queries.ts";
 import { canonical, sharedProfile, shareTags } from "#/lib/share.ts";
 
@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_app/$handle/_profile")({
     const { handle } = profile;
     // Handles are written one way, whichever way they were typed.
     if (handle !== params.handle)
-      throw redirect({ href: location.href.replace(params.handle, handle), replace: true });
+      throw redirect({ href: withHandle(location.href, handle), replace: true });
     return sharedProfile(profile);
   },
   head: ({ loaderData: shared, params: { handle } }) =>

@@ -88,12 +88,18 @@ test("a page of a post that waits or is gone says nothing about it", async ({ pa
 test("a post that is out tells other sites what it is", async ({ page, request }) => {
   await open(page, "/danoye");
   const link = postsOf(page).locator('a[href*="/danoye/post/"]').first();
-  const html = await (await request.get((await link.getAttribute("href"))!)).text();
+  const address = (await link.getAttribute("href"))!;
+  const html = await (await request.get(address)).text();
   expect(html).toMatch(/<meta property="og:title" content="Dan Oyelaran \(@danoye\)"/);
   expect(html).toMatch(/<meta property="og:description" content="[^"]*Written [^"]+"/);
   const picture = /<meta property="og:image" content="([^"]+)"/.exec(html)?.[1];
   const answer = await request.get(picture!);
   expect(answer.headers()["content-type"]).toMatch(/^image\//);
+  // However the handle was written, it leads to that one page.
+  for (const handle of ["%40danoye", "%44anOye", "somebody"]) {
+    const found = await request.get(address.replace("danoye", handle));
+    expect(new URL(found.url()).pathname).toBe(address);
+  }
 });
 
 test("signing out reaches the other tab", async ({ page, context }) => {

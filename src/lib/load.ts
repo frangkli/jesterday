@@ -47,6 +47,10 @@ export async function orNotFound<Answer>(query: Promise<Answer>): Promise<Answer
   }
 }
 
+/** The same address with someone's own handle in it, which comes first. It can be written in many ways. */
+export const withHandle = (href: string, handle: string) =>
+  href.replace(/^\/[^/?#]+/, `/${handle}`);
+
 /** The title of a tab: "Saved · jesterday" */
 export const title = (words: string) => ({ title: `${words} · jesterday` });
 
