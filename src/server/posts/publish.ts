@@ -168,7 +168,8 @@ async function countPosts(tx: Database, ids: string[]) {
 
 async function noticesFor(tx: Database, out: Due[], targets: Targets) {
   if (out.length === 0) return [];
-  // The words once for each post, and not for each of the thousand people whom a thread can name.
+  // In the order in which a post names them, because only the first are told. Its words are read once,
+  // and not again for each of the thousand people whom a long thread can name.
   const { rows: people } = await sql<{ postId: string; userId: string; how: string }>`
     WITH written AS MATERIALIZED (
       SELECT id, lower(parts::text) AS words FROM posts WHERE id = ANY(${out.map(({ id }) => id)})
