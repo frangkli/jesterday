@@ -7,6 +7,8 @@ import { expect, vi } from "vite-plus/test";
 import { createApi } from "#/shared/client.ts";
 import type { LiveEvent } from "#/shared/contract.ts";
 
+import { requireBuild } from "./build.ts";
+
 const children: ChildProcess[] = [];
 
 async function freePort() {
@@ -18,8 +20,9 @@ async function freePort() {
   return address.port;
 }
 
-/** Starts the production build on a free port and waits until it is healthy. Run `vp build` first. */
+/** Starts the production build on a free port and waits until it is healthy. */
 export async function startServer(env: Record<string, string>) {
+  requireBuild();
   const port = await freePort();
   const url = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, [".output/server/index.mjs"], {
