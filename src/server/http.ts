@@ -1,6 +1,8 @@
 import { Duplex } from "node:stream";
 import { constants, createBrotliCompress, createGzip, createZstdCompress } from "node:zlib";
 
+import { env } from "./env.ts";
+
 /**
  * Whether the page of another site sent this. Browsers leave out Sec-Fetch-Site on plain http, and
  * then Origin has to do.
@@ -25,13 +27,27 @@ const ENCODERS = {
   gzip: () => createGzip({ flush: constants.Z_SYNC_FLUSH }),
 };
 
-/** What every answer gets on its way out. Pages and data are sent smaller: photos are small already. */
+const YEAR_SECONDS = 31_536_000;
+
+/**
+ * What every answer gets on its way out. Pages and data are sent smaller: photos are small already.
+ * All headers are ours, because not everything that can stand in front of us adds any.
+ */
 export function finish(request: Request, response: Response) {
   const { headers, body } = response;
+  const type = headers.get("content-type") ?? "";
   headers.set("x-content-type-options", "nosniff");
   headers.set("referrer-policy", "strict-origin-when-cross-origin");
-  if (!body || !/^(text\/html|application\/json)\b/.test(headers.get("content-type") ?? ""))
-    return response;
+  // Browsers go straight to https from then on. Not on localhost, where other things run on http.
+  if (/^https:\/\/(?!localhost\b)/.test(env().APP_URL ?? ""))
+    headers.set("strict-transport-security", `max-age=${YEAR_SECONDS}`);
+  // It may be someone's waiting posts. A page may stay in their browser's memory for the Back button.
+  if (!headers.has("cache-control"))
+    headers.set(
+      "cache-control",
+      `private, ${type.startsWith("text/html") ? "no-cache" : "no-store"}`,
+    );
+  if (!body || !/^(text\/html|application\/json)\b/.test(type)) return response;
   headers.append("vary", "accept-encoding");
   const accepted = request.headers.get("accept-encoding")?.split(/[\s,;]+/) ?? [];
   const encoding = (["zstd", "br", "gzip"] as const).find((name) => accepted.includes(name));

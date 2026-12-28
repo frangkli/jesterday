@@ -20,7 +20,8 @@ let url: string;
 beforeAll(async () => {
   world = await createWorld();
   await seed(world.db);
-  ({ url } = await startServer({ DATABASE_URL: world.url, LOCAL_TOOLS: "true" }));
+  const APP_URL = "https://our.example.org";
+  ({ url } = await startServer({ DATABASE_URL: world.url, LOCAL_TOOLS: "true", APP_URL }));
 }, 60_000);
 afterAll(async () => {
   stopServers();
@@ -161,6 +162,30 @@ test("a page is small on the way, and kept by nobody once someone is signed in",
   expect(page.headers.get("content-security-policy")).toMatch(
     /^script-src 'nonce-[-\w]{36}' 'strict-dynamic';.* frame-ancestors 'none'$/,
   );
+});
+
+test("only photos, videos and what everyone gets alike may be kept on the way", async () => {
+  const cookie = await signIn("samwhitlock");
+  const { avatar } = (await apiWith(cookie).me.get()).person!;
+  const answers = {
+    "/api/v1/scheduled": "private, no-store",
+    "/api/v1/nothing": "private, no-store",
+    "/api/v1/live": "private, no-store",
+    "/health": "private, no-store",
+    "/media/nothing": "private, no-store",
+    "/scheduled": "private, no-store",
+    [avatar!]: "public, max-age=31536000, immutable",
+  };
+  const said = async (address: string, headers = {}) => {
+    const { headers: answer, body } = await fetch(new URL(address, url), { headers });
+    await body?.cancel();
+    expect(answer.get("strict-transport-security")).toBe("max-age=31536000");
+    return answer.get("cache-control");
+  };
+  for (const [address, keep] of Object.entries(answers))
+    expect([address, await said(address, { cookie })]).toEqual([address, keep]);
+  // Whoever has no account can go back to a page in no time.
+  expect(await said("/")).toBe("private, no-cache");
 });
 
 test("no address leads to a file that is not an upload", async () => {
