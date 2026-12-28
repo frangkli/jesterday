@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/client";
-import { useSyncExternalStore } from "react";
 
 import { api } from "#/lib/api.ts";
+import { createOutside } from "#/lib/outside.ts";
 import { explain } from "#/lib/query-client.ts";
 import { toast } from "#/lib/toast.ts";
 import type { Media } from "#/shared/contract.ts";
@@ -26,32 +26,22 @@ interface Job extends Upload {
 }
 
 const jobs = new Map<string, Job>();
-const listeners = new Set<() => void>();
+const uploads = createOutside();
 
 function change(key: string, changes: Partial<Job>) {
   const job = jobs.get(key);
   if (job) jobs.set(key, { ...job, ...changes });
-  for (const listener of listeners) listener();
+  uploads.changed();
 }
 
 function drop(key: string) {
   jobs.delete(key);
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
+  uploads.changed();
 }
 
 const read = (key: string): Upload | undefined => jobs.get(key);
 /** How far an upload is. Undefined once it is done. */
-export const useUpload = (key: string) =>
-  useSyncExternalStore(
-    subscribe,
-    () => read(key),
-    () => undefined,
-  );
+export const useUpload = (key: string) => uploads.useValue(() => read(key), undefined);
 
 /** Resolves once none of these is on its way, whether they made it or not. */
 export function settled(keys: string[]) {
@@ -62,7 +52,7 @@ export function settled(keys: string[]) {
       stop();
       resolve();
     };
-    stop = subscribe(check);
+    stop = uploads.subscribe(check);
     check();
   });
 }

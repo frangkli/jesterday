@@ -1,7 +1,6 @@
-import { useSyncExternalStore } from "react";
-
 import { type Clock, monthFromNow } from "#/lib/dates.ts";
 import { clampDue, dueRange, withTime } from "#/lib/days.ts";
+import { createOutside } from "#/lib/outside.ts";
 import { deviceStorage, tabStorage } from "#/lib/storage.ts";
 import type {
   Draft as AccountDraft,
@@ -236,20 +235,15 @@ let drafts: Draft[] = [newDraft()];
 /** Out of the composer, and on their way to the server. */
 let leaving: Draft[] = [];
 const current = () => drafts.at(-1)!;
-const listeners = new Set<() => void>();
+const shown = createOutside();
 
 function set(next: Draft[]) {
   drafts = next.length > 0 ? next : [newDraft()];
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
+  shown.changed();
 }
 
 /** The one post being written, wherever it is shown. */
-export const useDraft = () => useSyncExternalStore(subscribe, current, current);
+export const useDraft = () => shown.useValue(current, current());
 export const readDraft = current;
 
 function change(id: string, next: (draft: Draft) => Draft) {

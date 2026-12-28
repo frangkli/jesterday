@@ -1,4 +1,6 @@
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
+
+import { createOutside } from "#/lib/outside.ts";
 
 const FLIGHT_MS = 460;
 const CATCH_MS = 280;
@@ -7,25 +9,16 @@ const EDGE = { x: 10, y: 5 };
 
 /** How many are on their way. */
 let flying = 0;
-const listeners = new Set<() => void>();
+const sky = createOutside();
 
 function change(by: number) {
   flying += by;
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
+  sky.changed();
 }
 
 /** What it was before the date took off, until it lands. */
 export function useLanded(count: number) {
-  const isFlying = useSyncExternalStore(
-    subscribe,
-    () => flying > 0,
-    () => false,
-  );
+  const isFlying = sky.useValue(() => flying > 0, false);
   const [landed, setLanded] = useState(count);
   if (!isFlying && landed !== count) setLanded(count);
   return landed;

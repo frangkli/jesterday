@@ -1,6 +1,7 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 
 import { readCookie, writeCookie } from "#/lib/cookies.ts";
+import { createOutside } from "#/lib/outside.ts";
 
 export type Theme = "light" | "dark" | "system";
 
@@ -26,7 +27,7 @@ document.querySelector("meta[name=theme-color]").content=${JSON.stringify(COLORS
 document.cookie="time-zone="+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)+"; path=/; max-age=31536000; samesite=lax";
 })()`;
 
-const listeners = new Set<() => void>();
+const chosen = createOutside();
 
 function apply() {
   const choice = readTheme();
@@ -46,16 +47,11 @@ function apply() {
 export function setTheme(theme: Theme) {
   writeCookie("theme", theme);
   apply();
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
+  chosen.changed();
 }
 
 /** What was chosen, which can be to follow the device. */
-export const useTheme = () => useSyncExternalStore(subscribe, readTheme, readTheme);
+export const useTheme = () => chosen.useValue(readTheme, readTheme());
 
 /** Follows the device while the page is open. Mount once. */
 export function useDeviceTheme() {

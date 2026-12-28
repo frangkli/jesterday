@@ -1,7 +1,7 @@
 import type { AnyRouter, HistoryState, RouterHistory } from "@tanstack/react-router";
-import { useSyncExternalStore } from "react";
 
 import { pageKey } from "#/lib/layers.ts";
+import { createOutside } from "#/lib/outside.ts";
 
 /* The browser finds the old place again with its Back button. For Home and its tabs, so does going there. */
 
@@ -10,14 +10,14 @@ const HOME = "/";
 /** The entry in the history under which each home feed was read last, by address. */
 const entries = new Map<string, string>();
 let lastFeed: string | undefined;
-const listeners = new Set<() => void>();
+const last = createOutside();
 
 export function watchHomes(router: AnyRouter) {
   router.subscribe("onBeforeLoad", ({ fromLocation }) => {
     if (fromLocation?.pathname !== HOME) return;
     entries.set(fromLocation.href, pageKey(fromLocation));
     lastFeed = new URLSearchParams(fromLocation.searchStr).get("feed") ?? undefined;
-    for (const listener of listeners) listener();
+    last.changed();
   });
   const history: RouterHistory = router.history;
   for (const how of ["push", "replace"] as const) {
@@ -31,15 +31,5 @@ export function watchHomes(router: AnyRouter) {
   }
 }
 
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-};
-
 /** The home feed that someone left last, for the way back to it. Undefined is the one for you. */
-export const useLastFeed = () =>
-  useSyncExternalStore(
-    subscribe,
-    () => lastFeed,
-    () => undefined,
-  );
+export const useLastFeed = () => last.useValue(() => lastFeed, undefined);

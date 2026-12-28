@@ -1,6 +1,7 @@
-import { createContext, use, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, use, useEffect, useRef, useState } from "react";
 
 import { cn } from "#/lib/cn.ts";
+import { createOutside } from "#/lib/outside.ts";
 import { Button } from "#/ui/button.tsx";
 
 /**
@@ -19,26 +20,16 @@ export interface Fold {
 }
 
 const folds = new Map<string, Fold>();
-const listeners = new Set<() => void>();
+const shown = createOutside();
 
 /** For the post that someone put away. The others that go along with it say nothing. */
 export function foldPost(postId: string, fold?: Fold) {
   if (fold) folds.set(postId, fold);
   else folds.delete(postId);
-  for (const listener of listeners) listener();
+  shown.changed();
 }
 
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-}
-
-export const useFold = (postId: string) =>
-  useSyncExternalStore(
-    subscribe,
-    () => folds.get(postId),
-    () => undefined,
-  );
+export const useFold = (postId: string) => shown.useValue(() => folds.get(postId), undefined);
 
 const LINE_MS = 7_000;
 const MENU_LEAVES_MS = 200;
