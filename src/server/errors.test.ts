@@ -1,6 +1,8 @@
-import { ORPCError } from "@orpc/server";
+import { createRouterClient, implement, ORPCError } from "@orpc/server";
 import { sql } from "kysely";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+
+import { contract } from "#/shared/contract.ts";
 
 import { addPeople, useDatabase } from "../../test/scene.ts";
 import { hideFailure, notFound } from "./errors.ts";
@@ -29,7 +31,7 @@ async function told(act: () => Promise<unknown>) {
 test("a failure has a number that finds it in the log, with the route, the kind and the place", async () => {
   const answer = await told(() => sql`SELECT 1 FROM nothing`.execute(world.db));
   expect(answer).toMatchObject({ code: "INTERNAL_SERVER_ERROR", status: 500 });
-  const number = /number: ([0-9a-f]{8})$/.exec(answer!.message)?.[1];
+  const number = /number: (\d{8})$/.exec(answer!.message)?.[1];
   expect(log).toContain(
     `[api] posts.schedule failed, ${number}: error 42P01: relation "nothing" does not exist\n    at `,
   );
@@ -39,6 +41,11 @@ test("a failure has a number that finds it in the log, with the route, the kind 
   await told(() => Promise.reject(new TypeError("fetch failed", { cause })));
   expect(log).toContain("TypeError: fetch failed");
   expect(log).toContain("because of Error ECONNREFUSED: connect ECONNREFUSED");
+
+  const trends = implement(contract.search.trends).handler(() => [{ tag: "quokka", posts: 1.5 }]);
+  await told(() => createRouterClient({ trends }).trends());
+  expect(log).toContain('at [0,"posts"]: Invalid input: expected int');
+  expect(log).not.toContain("quokka");
 });
 
 test("nothing that people wrote gets into the log", async () => {

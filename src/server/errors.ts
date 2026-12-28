@@ -1,6 +1,6 @@
-import { randomBytes } from "node:crypto";
+import { randomInt } from "node:crypto";
 
-import { ORPCError } from "@orpc/server";
+import { ORPCError, ValidationError } from "@orpc/server";
 import pg from "pg";
 
 export const notFound = (what = "That") =>
@@ -17,9 +17,12 @@ function describe(error: unknown): string {
   if (!(error instanceof Error)) return `something of the type ${typeof error} was thrown`;
   const code = "code" in error ? ` ${String(error.code)}` : "";
   const isAboutValue = error instanceof pg.DatabaseError && error.code?.startsWith("22");
+  // An answer that isn't what the contract says: the places, without what is there.
+  const issues = error instanceof ValidationError ? error.issues : [];
   const steps = error.stack?.split("\n").filter((line) => /^ +at /.test(line)) ?? [];
   return [
     `${error.name}${code}: ${isAboutValue ? "a value was refused" : error.message}`,
+    ...issues.map(({ path, message }) => `    at ${JSON.stringify(path)}: ${message}`),
     ...steps,
     ...(error.cause === undefined ? [] : [`because of ${describe(error.cause)}`]),
   ].join("\n");
@@ -27,7 +30,7 @@ function describe(error: unknown): string {
 
 /** Logs what broke and returns what to say about it: a number that finds it in the log. */
 export function logFailure(what: string, error: unknown): string {
-  const number = randomBytes(4).toString("hex");
+  const number = randomInt(1e7, 1e8);
   console.error(`${what} failed, ${number}: ${describe(error)}`);
   return `Something went wrong on our side. If you tell us about it, add this number: ${number}`;
 }
