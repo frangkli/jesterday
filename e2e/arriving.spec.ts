@@ -14,7 +14,7 @@ test("the welcome page reads without a script, and comes alive without a complai
   const plain = await still.newPage();
   await plain.goto("/");
   await expect(plain).toHaveTitle("jesterday");
-  await expect(plain.getByRole("heading", { level: 1 })).toHaveText(/goes out in a month/);
+  await expect(plain.getByRole("heading", { level: 1 })).toHaveText(/People read it in a month/);
   await expect(plain.getByRole("listitem").nth(1)).toContainText(/^Written/);
   await still.close();
 

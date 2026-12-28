@@ -9,6 +9,7 @@ import { quick } from "#/lib/motion.ts";
 import { useTypedEarly } from "#/lib/typed-early.ts";
 import { isBlank, MAX_WEIGHT } from "#/shared/text.ts";
 import { useClock } from "#/state/clock.ts";
+import { Avatar } from "#/ui/avatar.tsx";
 import { Button } from "#/ui/button.tsx";
 import { Wordmark } from "#/ui/logo.tsx";
 import { PassingDays } from "#/ui/passing-days.tsx";
@@ -64,11 +65,11 @@ export function Welcome({ arrivals }: { arrivals: Arrival[] }) {
           to="/sign-in"
           className="press hit flex h-9 items-center rounded-lg bg-solid px-3.5 text-14 font-medium text-on-solid shadow-solid select-none hover:bg-solid-hover max-tablet:h-10"
         >
-          Sign in
+          Join or sign in
         </Link>
       </header>
-      <h1 className="mt-[clamp(28px,11vh,120px)] text-22 font-strong text-balance">
-        What you write here goes out in a month.
+      <h1 className="mt-[clamp(28px,10vh,104px)] text-40 font-strong text-balance max-tablet:text-28">
+        Write something today. People read it in a month.
       </h1>
       <div aria-hidden className={cn(columns, "mt-10 pb-2.5 text-14 text-ink-3 max-tablet:mt-7")}>
         <span>Written</span>
@@ -117,7 +118,8 @@ function ArrivedLine({ arrival, delay }: { arrival: Arrival; delay: number }) {
         >
           {text}
         </span>{" "}
-        <span className="text-15 tracking-normal text-ink-3 hover-fade group-hover/line:text-ink group-hover/line:duration-0">
+        <span className="ml-1 text-15 tracking-normal whitespace-nowrap text-ink-3 hover-fade group-hover/line:text-ink group-hover/line:duration-0">
+          <Avatar person={author} size={20} className="mr-1.5 inline-block! align-[-5px]" />
           {author.name}
         </span>
       </span>
@@ -154,7 +156,10 @@ function YourLine() {
 
   const post = (event?: FormEvent) => {
     event?.preventDefault();
-    if (!hasWords) return;
+    if (!hasWords) {
+      field.current?.focus();
+      return;
+    }
     keepWords(words.trim());
     void router.navigate({ to: "/sign-in" });
   };
@@ -206,7 +211,8 @@ function YourLine() {
             initial={false}
             animate={{ opacity: hasWords ? 1 : 0 }}
             transition={quick}
-            className={cn("ml-auto", !hasWords && "invisible")}
+            // On a phone nothing blinks in the line yet, so the button shows that this is a place to write.
+            className={cn("ml-auto", !hasWords && "invisible touch:visible touch:opacity-100!")}
           >
             <Button type="submit" variant="solid" className="max-tablet:h-11">
               Post

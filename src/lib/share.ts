@@ -26,7 +26,7 @@ export interface Shared {
 export const SITE: Shared = {
   type: "website",
   title: "jesterday",
-  words: "What you write here goes out in a month.",
+  words: "Write something today. People read it in a month.",
   picture: "/share.png",
   isWide: true,
 };

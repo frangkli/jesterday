@@ -172,7 +172,7 @@ test("signing out reaches every tab", async ({ page, context, clerk }) => {
   await page.waitForFunction(() => window.Clerk?.session);
   await page.getByRole("button", { name: "Your account" }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
-  await expect(heading(page, "What you write here goes out in a month.")).toBeVisible();
+  await expect(heading(page, "Write something today. People read it in a month.")).toBeVisible();
   await expect(other.getByRole("navigation").getByRole("link", { name: "Sign in" })).toBeVisible();
   await expect(other).toHaveURL("/martaruiz");
 });

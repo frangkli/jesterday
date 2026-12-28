@@ -22,7 +22,7 @@ const ABOUT = [
   },
   {
     title: "Both dates show",
-    words: "A post says when it went out, and on the right the day it was written.",
+    words: "A post says when it was written, and when people first saw it.",
   },
 ];
 
