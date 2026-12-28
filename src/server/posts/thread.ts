@@ -51,7 +51,7 @@ export async function listReplies(db: Database, viewer: Viewer, input: RepliesIn
   const { id } = input;
   const { authorId } = await findPostOrNote(db, viewer, id);
   const { replies, next } = await pageOfReplies(db, viewer, { ...input, authorId });
-  const answers = await answersUnder(db, authorId, replies);
+  const answers = await answersUnder(db, viewer, authorId, replies);
   const posts = await loadPosts(
     db,
     viewer,
@@ -167,8 +167,8 @@ async function pageOfReplies(
   };
 }
 
-/** Under each reply, the author's first answer to it, their first answer to that, and so on. */
-async function answersUnder(db: Database, authorId: string, replies: ReplyLine[]) {
+/** Under each reply the author's first answer to it, or else the viewer's, then the first to that, and so on. */
+async function answersUnder(db: Database, viewer: Viewer, authorId: string, replies: ReplyLine[]) {
   const answers = new Map<string, string[]>();
   if (replies.length === 0) return answers;
   const { rows } = await sql<{ reply: string; id: string }>`
@@ -179,9 +179,9 @@ async function answersUnder(db: Database, authorId: string, replies: ReplyLine[]
       UNION ALL
       SELECT thread.reply, answer.id, steps + 1 FROM thread CROSS JOIN LATERAL (
         SELECT posts.id FROM posts
-        WHERE parent_id = thread.id AND author_id = ${authorId} AND deleted_at IS NULL
-          AND NOT hidden_reply
-        ORDER BY published_at, posts.id LIMIT 1
+        WHERE parent_id = thread.id AND author_id IN (${authorId}, ${viewer ?? ""})
+          AND deleted_at IS NULL AND NOT hidden_reply
+        ORDER BY author_id = ${authorId} DESC, published_at, posts.id LIMIT 1
       ) AS answer
       WHERE steps < ${MAX_BELOW}
     )

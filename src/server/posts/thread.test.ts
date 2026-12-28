@@ -69,6 +69,15 @@ describe("replies", () => {
     expect(await texts(null, "recent")).toEqual(["two", "one > a1 > a2 +3"]);
   });
 
+  test("have your own answers under them, where the author has none", async () => {
+    const [one, two] = [await reply(bob, root, "one"), await reply(bob, root, "two")];
+    await reply(cat, one, "mine");
+    await reply(cat, two, "mine too");
+    await reply(ann, two, "a2");
+    expect(await texts(cat, "recent")).toEqual(["two > a2 +1", "one > mine"]);
+    expect(await texts(null, "recent")).toEqual(["two > a2 +1", "one +1"]);
+  });
+
   test("a deleted one keeps its place while someone answered it", async () => {
     const [lost, silent] = [await reply(bob, root, "lost"), await reply(bob, root, "silent")];
     const side = await reply(cat, lost, "side");

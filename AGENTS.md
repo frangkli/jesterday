@@ -41,11 +41,15 @@ From `src/shell` down to `src/lib` each folder may import the ones below it, and
 
 ### API and server
 
-- `/api/v1` only grows. Never rename, remove or tighten something in `src/shared/contract.ts`.
+- `/api/v1` only grows. Never rename, remove or tighten something in `src/shared/contract.ts`. A test compares it with `test/api.json` and says what old clients would miss. `vp run api` writes down what is new.
 - A new route needs an input in `test/routes.ts` and, if it reads or is about a post, a line in `test/leaks.test.ts`. Tests fail until it has them.
 - The reader's time zone says when a day begins: use `startOfDay` and `endOfDay` from `src/server/zone.ts` in queries.
 - Transactions go through `transact` in `src/server/db.ts`. Lock posts before people, newer posts before older ones, and people by id.
-- What reaches other people at once has a limit: `checkPace` in `src/server/pace.ts`.
+- What reaches other people at once has a limit: `checkPace` in `src/server/pace.ts`. Call it inside the transaction that does the thing, after locking posts, because it locks the person.
+- Telling very many people of a post goes through `left_to_tell` and `src/server/posts/tell.ts`, never inside the transaction that publishes it.
+- A stored file is let go with `letGo` inside the transaction and deleted with `removeFiles` after it. See `src/server/media/storage.ts`.
+- Log what fails with `logFailure` from `src/server/errors.ts`, never the error itself: Postgres puts the whole row in it, which can be a post that waits.
+- A migration must suit the version before it, which still runs while a new one starts. Never change an old one.
 - What fails goes into the log through `logFailure` in `src/server/errors.ts`, never as it is: Postgres repeats whole rows in its errors, and one can be a post that waits.
 - Something that several server processes must know goes through `announce` in `src/server/bus.ts`, inside the transaction.
 

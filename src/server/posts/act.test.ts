@@ -121,6 +121,9 @@ describe("replies", () => {
     ]);
     expect(two).toEqual(one);
     expect((await read(bob)).counts.replies).toBe(1);
+    // Later as well, when bob may not reply any more.
+    await world.db.updateTable("posts").set({ replyPolicy: "mentioned" }).execute();
+    expect((await world.as(bob).posts.reply(input)).id).toBe(one.id);
     await expect(world.as(ann).posts.reply(input)).rejects.toThrow("couldn’t be saved");
   });
 

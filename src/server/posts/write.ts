@@ -126,6 +126,8 @@ export async function replyTo(
   viewer: string,
   { id, postId, sensitive, ...part }: { id: string; postId: string; sensitive: boolean } & NewPart,
 ): Promise<Post> {
+  // Sent again, because the first answer got lost. What has changed since doesn't matter to it.
+  if (await isSaved(db, viewer, id, "reply")) return requirePost(db, viewer, id);
   const { canReply } = await requirePost(db, viewer, postId);
   if (!canReply) throw forbidden("You can’t reply to this post.");
   await checkFiles(db, viewer, [part]);

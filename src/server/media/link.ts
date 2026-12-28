@@ -1,10 +1,10 @@
-import { ORPCError } from "@orpc/server";
 import { sql } from "kysely";
 
 import type { LinkCard } from "#/shared/contract.ts";
 
 import { type Database, transact } from "../db.ts";
 import { logFailure } from "../errors.ts";
+import { tooMuch } from "../pace.ts";
 import { cardKey, toJson } from "../posts/parts.ts";
 import { readPage } from "./page.ts";
 import { copyPicture } from "./picture.ts";
@@ -80,10 +80,7 @@ function countLookup(viewer: string) {
     lookup.number = number;
     const count = (by.get(viewer) ?? 0) + 1;
     by.set(viewer, count);
-    if (count > most)
-      throw new ORPCError("TOO_MANY_REQUESTS", {
-        message: `That’s a lot of links. Try again ${again}.`,
-      });
+    if (count > most) throw tooMuch("links", again);
   }
 }
 
