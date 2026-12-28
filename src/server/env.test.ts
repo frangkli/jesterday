@@ -49,6 +49,8 @@ docs/deploy.md explains them.`,
 test.each([
   ["a database that isn’t Postgres", { DATABASE_URL: "mysql://root@db/app" }, "DATABASE_URL"],
   ["an address that browsers don’t trust", { APP_URL: "http://example.com" }, "APP_URL"],
+  ["the number of a server", { APP_URL: "https://203.0.113.5" }, "APP_URL"],
+  ["the longer kind of number", { APP_URL: "https://[2001:db8::1]:3000" }, "APP_URL"],
   ["an address inside another site", { APP_URL: "https://example.com/social" }, "APP_URL"],
   [
     "a public key that was cut off",

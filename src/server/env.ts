@@ -36,6 +36,10 @@ const settings = z.object({
     .refine((url) => !url.startsWith("http:") || isLocal(url), {
       error: "an address with https://, or browsers don’t keep people signed in",
     })
+    .refine((url) => isLocal(url) || !/^[\d.]+$|^\[/.test(new URL(url).hostname), {
+      error:
+        "an address with a domain, such as https://example.com. Clerk doesn’t work without one",
+    })
     .refine((url) => (URL.parse(url)?.pathname ?? "/") === "/", {
       error: "an address with nothing after the name, because the site needs one of its own",
     }),
