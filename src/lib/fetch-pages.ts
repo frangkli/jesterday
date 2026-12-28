@@ -4,7 +4,7 @@ import type { AnyRouter } from "@tanstack/react-router";
 import { readMe } from "./me.ts";
 
 /** After this long nobody is waiting for the page itself any more. */
-export const LATER_MS = 2_000;
+const LATER_MS = 2_000;
 
 /**
  * Pages come in files of their own. Once the first one is there, someone who is signed in gets the

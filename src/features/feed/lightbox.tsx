@@ -1,6 +1,5 @@
 import { createContext, type ReactNode, use, useEffect, useEffectEvent, useState } from "react";
 
-import { LATER_MS } from "#/lib/fetch-pages.ts";
 import { useLayer } from "#/lib/layers.ts";
 import { toast } from "#/lib/toast.ts";
 import type { Media, Post } from "#/shared/contract.ts";
@@ -67,6 +66,9 @@ export function thumbnailOf(id: string | null) {
   };
   return all.find(isInSight) ?? all[0];
 }
+
+/** After the pages, which are fetched ahead of time as well. See fetch-pages.ts. */
+const LATER_MS = 3_000;
 
 /** Dragging and flying photos take a lot of code, so it comes later. Undefined when it can't come. */
 const loadViewer = () => import("./lightbox-viewer.tsx").catch(() => undefined);
