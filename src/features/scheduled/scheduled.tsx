@@ -107,13 +107,19 @@ function Waiting() {
 
   if (shown.length === 0)
     return (
-      <Empty
-        title="Nothing scheduled"
-        action={{ label: "New post", onClick: () => compose.open() }}
-      >
-        Posts wait here until the day they go out. That’s a month from now, unless you choose
-        another day.
-      </Empty>
+      <>
+        <div className="max-tablet:px-4">
+          <Horizon marks={[]} />
+          <div className="h-px bg-line" />
+        </div>
+        <Empty
+          title="Nothing scheduled"
+          action={{ label: "New post", onClick: () => compose.open() }}
+        >
+          Posts wait here until the day they go out. That’s a month from now, unless you choose
+          another day.
+        </Empty>
+      </>
     );
   return (
     <>
@@ -213,10 +219,11 @@ function WaitingRow({ item }: { item: ScheduledItem }) {
             <Day at={dueAt} format={formatWeekday} />
           </p>
           <p className="text-13 text-ink-3">
-            <Day at={dueAt} format={formatTime} />
+            {/* On a phone, how far away it is. The time is on the page of the post. */}
             <span className="max-tablet:hidden">
-              , <Day at={dueAt} format={formatDistance} />
+              <Day at={dueAt} format={formatTime} />,{" "}
             </span>
+            <Day at={dueAt} format={formatDistance} />
           </p>
         </div>
         <Tooltip label={isLost ? "Remove" : isRepost ? "Cancel" : "Delete"}>

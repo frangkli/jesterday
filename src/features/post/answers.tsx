@@ -67,7 +67,16 @@ function SignInToReply() {
   const signInFirst = useSignInFirst();
   return (
     <div className="flex items-center justify-between gap-4 border-y border-line py-3 text-14 text-ink-2 max-tablet:mx-4">
-      Sign in to reply or like.
+      <p className="text-pretty">
+        Sign in to reply or like.{" "}
+        {/* What the side column says to someone new, where there is one. */}
+        <span className="desk:hidden">
+          Everything posted here was written at least a week before anyone could read it.{" "}
+          <Link to="/about" className="underline decoration-ink/30 underline-offset-2">
+            How it works
+          </Link>
+        </span>
+      </p>
       <Button size={32} onClick={() => signInFirst()}>
         Sign in
       </Button>
@@ -81,7 +90,7 @@ const SORTS = [
   { value: "likes", label: "Most liked" },
 ] as const satisfies { value: ReplySort; label: string }[];
 
-/** The order of the replies, and the ways to who else did something with the post. */
+/** The order of the replies, how many saw the post, and the ways to who did something with it. */
 function AnswersBar({ post, sort, onSort }: AnswersProps) {
   const { person: me } = useMe();
   const { id, author, counts } = post;
@@ -99,7 +108,7 @@ function AnswersBar({ post, sort, onSort }: AnswersProps) {
   const shown = lists.filter(({ count }) => count > 0);
   const canSort = counts.replies > 1;
   // It opens with the second reply, so the first one makes way for it.
-  const kind = canSort || shown.length > 0 ? "bar" : "nothing";
+  const kind = canSort || shown.length > 0 || counts.views > 0 ? "bar" : "nothing";
   return (
     <Glide value={{ kind }}>
       {(now) =>
@@ -123,6 +132,11 @@ function AnswersBar({ post, sort, onSort }: AnswersProps) {
               </Menu>
             )}
             <span className="ml-auto flex gap-4 text-13 text-ink-3">
+              {counts.views > 0 && (
+                <span>
+                  <Count value={counts.views} /> {counts.views === 1 ? "view" : "views"}
+                </span>
+              )}
               {shown.map(({ to, count, one }) => (
                 <Link
                   key={to}

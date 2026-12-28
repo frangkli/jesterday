@@ -1,10 +1,12 @@
 import { Toast } from "@base-ui/react/toast";
 
 import { cn } from "#/lib/cn.ts";
+import { formatDay, formatDayShort, formatWait } from "#/lib/dates.ts";
 
 import { CheckIcon } from "./icons.tsx";
 import { Rolling } from "./rolling-text.tsx";
-import { manager } from "./toast.ts";
+import { manager, type Wait } from "./toast.ts";
+import { WaitLine } from "./wait-line.tsx";
 
 export function Toaster() {
   return (
@@ -22,7 +24,7 @@ export function Toaster() {
 }
 
 function Toasts() {
-  const { toasts } = Toast.useToastManager();
+  const { toasts } = Toast.useToastManager<{ wait?: Wait }>();
   return toasts.map((shown) => {
     // Always, see toast.ts.
     const words = typeof shown.title === "string" ? shown.title : "";
@@ -41,17 +43,26 @@ function Toasts() {
           "transition-[transform,translate,opacity,scale] duration-360 ease-out data-swiping:duration-0",
           "data-starting-style:translate-y-4 data-starting-style:scale-95 data-starting-style:opacity-0",
           "data-ending-style:translate-y-2 data-ending-style:scale-97 data-ending-style:opacity-0 data-ending-style:duration-180",
+          // On a phone the sheet it was written on first has to be out of the way.
+          shown.data?.wait && "max-tablet:not-data-ending-style:not-data-swiping:delay-220",
         )}
       >
         <Rolling name={words} hold="center">
           <span
             className={cn(
-              "flex h-12 max-w-[calc(100vw-24px)] items-center gap-2.5 pl-4",
+              "flex max-w-[calc(100vw-24px)] items-center",
+              shown.data?.wait ? "w-105 gap-1 py-2.5 pl-4" : "h-12 gap-2.5 pl-4",
               shown.actionProps ? "pr-1.5" : "pr-4",
             )}
           >
-            {shown.type === "done" && <CheckIcon className="shrink-0 text-ink" />}
-            <span className="line-clamp-2 text-14 text-pretty text-ink">{words}</span>
+            {shown.data?.wait ? (
+              <WaitCard wait={shown.data.wait} />
+            ) : (
+              <>
+                {shown.type === "done" && <CheckIcon className="shrink-0 text-ink" />}
+                <span className="line-clamp-2 text-14 text-pretty text-ink">{words}</span>
+              </>
+            )}
             {shown.actionProps && (
               // Not a Toast.Action, which would show the next one's words while this one leaves.
               <button
@@ -65,4 +76,22 @@ function Toasts() {
       </Toast.Root>
     );
   });
+}
+
+/** The words, and under them the days between writing and reading. */
+function WaitCard({ wait: { words, writtenAt, dueAt, isOver, clock } }: { wait: Wait }) {
+  return (
+    <span className="min-w-0 grow">
+      <span dir="auto" className="block truncate text-14 font-medium text-ink">
+        {words}
+      </span>
+      <span className="mt-0.5 flex items-center gap-2.5 text-13 whitespace-nowrap text-ink-2">
+        {isOver ? formatDay(writtenAt, clock) : "Today"}
+        <WaitLine draws over={isOver ? 1 : 0} className="grow text-ink-3">
+          {formatWait(writtenAt, dueAt, clock)}
+        </WaitLine>
+        <span className="text-ink">{isOver ? "Today" : formatDayShort(dueAt, clock)}</span>
+      </span>
+    </span>
+  );
 }

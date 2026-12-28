@@ -5,13 +5,15 @@ import { PostActions } from "#/features/feed/post-actions.tsx";
 import { People, PostBody } from "#/features/feed/post.tsx";
 import { PersonAvatar, PersonName } from "#/features/people/person-link.tsx";
 import { cn } from "#/lib/cn.ts";
-import { formatFull, formatTime } from "#/lib/dates.ts";
+import { formatDistance, formatFull, formatTime, formatWait } from "#/lib/dates.ts";
 import { useSeen } from "#/lib/seen.ts";
 import type { Post } from "#/shared/contract.ts";
+import { weightedLength } from "#/shared/text.ts";
+import { useClock } from "#/state/clock.ts";
 import { Button } from "#/ui/button.tsx";
-import { Count } from "#/ui/count.tsx";
 import { Day } from "#/ui/time.tsx";
 import { Tooltip } from "#/ui/tooltip.tsx";
+import { WaitLine } from "#/ui/wait-line.tsx";
 
 interface MainPostProps {
   post: Post;
@@ -43,7 +45,9 @@ export function MainPost({ post, hasMedia = true }: MainPostProps) {
           // Several parts hang on a line under the photo, as in the feed.
           partCount > 1
             ? "pl-13 [--bleed-left:52px] [--line-start:-6px] max-tablet:[--bleed-left:68px]"
-            : "[&_p[dir]]:text-18",
+            : isFewWords(post)
+              ? "[&_p[dir]]:text-28 max-tablet:[&_p[dir]]:text-22"
+              : "[&_p[dir]]:text-18",
         )}
       >
         <PostBody post={post} isWhole hasMedia={hasMedia} />
@@ -55,31 +59,42 @@ export function MainPost({ post, hasMedia = true }: MainPostProps) {
   );
 }
 
-/** When it went out and how many saw it. When it was written stands on the right, where dates live. */
-function Stamp({ post: { kind, publishedAt, dueAt, writtenAt, counts } }: { post: Post }) {
+/** Few enough to be set larger, with nothing beside them. */
+const isFewWords = ({ parts: [part], partCount, quote }: Post) =>
+  part !== undefined &&
+  partCount === 1 &&
+  !(quote || part.media.length || part.poll || part.link) &&
+  weightedLength(part.text) <= 100;
+
+/** From the day it was written to the day it went out, and how long that took. */
+function Stamp({ post: { kind, publishedAt, dueAt, writtenAt } }: { post: Post }) {
+  const clock = useClock();
   const at = publishedAt ?? dueAt;
+  const out = (
+    <span>
+      <Day at={at} /> at <Day at={at} format={formatTime} />
+    </span>
+  );
+  // Replies don't wait.
+  if (kind !== "post") return <p className="mt-3 text-13 text-ink-3">{out}</p>;
+  const [from, to] = [new Date(writtenAt), new Date(at)];
+  const over = (clock.now.getTime() - from.getTime()) / (to.getTime() - from.getTime());
   return (
-    <p className="mt-3 flex justify-between gap-4 text-13 text-ink-3">
-      {/* The dot is cut off when the views don’t fit beside the day and start a line. */}
-      <span className="-ml-3 flex flex-wrap [clip-path:inset(0_0_0_12px)] *:pl-3">
-        <span>
-          {kind === "post" && (publishedAt ? "Went out " : "Goes out ")}
-          <Day at={at} /> at <Day at={at} format={formatTime} />
-        </span>
-        {counts.views > 0 && (
-          <span className="relative before:absolute before:left-1 before:content-['·']">
-            <Count value={counts.views} /> {counts.views === 1 ? "view" : "views"}
-          </span>
-        )}
-      </span>
-      {kind === "post" && (
+    <div className="mt-4.5 text-13 text-ink-3">
+      <WaitLine over={publishedAt ? 1 : Math.min(over, 1)} className="text-ink">
+        {publishedAt ? formatWait(from, to, clock) : formatDistance(to, clock)}
+      </WaitLine>
+      <p className="mt-1 flex justify-between gap-4">
         <Tooltip side="top" label={<Day at={writtenAt} format={formatFull} />}>
-          <span className="shrink-0">
+          <span>
             Written <Day at={writtenAt} />
           </span>
         </Tooltip>
-      )}
-    </p>
+        <span>
+          {publishedAt ? "Went out" : "Goes out"} {out}
+        </span>
+      </p>
+    </div>
   );
 }
 

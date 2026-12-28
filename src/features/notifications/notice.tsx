@@ -15,14 +15,16 @@ import { PostActions, ReplyActions } from "#/features/feed/post-actions.tsx";
 import { PartWords, PostBody, Quote } from "#/features/feed/post.tsx";
 import { postLink, Row } from "#/features/feed/row.tsx";
 import { PersonAvatar, PersonName } from "#/features/people/person-link.tsx";
+import { formatWait } from "#/lib/dates.ts";
 import { useMe } from "#/lib/me.ts";
 import { settle } from "#/lib/motion.ts";
 import { usePending } from "#/lib/posts.ts";
 import type { Notification, Person, Post } from "#/shared/contract.ts";
 import { useClock } from "#/state/clock.ts";
-import { Avatar, bite } from "#/ui/avatar.tsx";
+import { bite } from "#/ui/avatar.tsx";
 import { CalendarIcon, HeartIcon, PersonIcon, PollIcon, RepostIcon } from "#/ui/icons.tsx";
 import { Age, Day } from "#/ui/time.tsx";
+import { WaitLine } from "#/ui/wait-line.tsx";
 
 const small = { className: "size-4.5", strokeWidth: 1.65 };
 const DONE: Record<
@@ -146,8 +148,10 @@ const DAY = 86_400_000;
  */
 function WentOut({ notice }: { notice: Notification }) {
   const { person: me } = useMe();
-  const { now } = useClock();
-  const [isFresh] = useState(() => notice.unread || now.getTime() - Date.parse(notice.at) < DAY);
+  const clock = useClock();
+  const [isFresh] = useState(
+    () => notice.unread || clock.now.getTime() - Date.parse(notice.at) < DAY,
+  );
   const { post, at } = notice;
   if (!post) return null;
   const isRepost = post.author.id !== me?.id;
@@ -164,16 +168,26 @@ function WentOut({ notice }: { notice: Notification }) {
         <CalendarIcon {...(isFresh ? {} : small)} />
       </span>
       <div className="min-w-0 grow">
-        {/* As above any post: when it went out on the left, when it was written on the right. */}
         <p className="flex items-baseline gap-1.5 text-15">
           <span className="font-strong">{title}</span>
           <Age at={at} className="shrink-0 text-14 text-ink-3" />
-          {!isRepost && (
+          {!isRepost && !isFresh && (
             <span className="ml-auto shrink-0 pl-2 text-13 text-ink-3">
               Written <Day at={post.writtenAt} />
             </span>
           )}
         </p>
+        {!isRepost && isFresh && (
+          <p className="mt-0.5 mb-1.5 flex items-center gap-2.5 text-13 whitespace-nowrap text-ink-3">
+            <span>
+              Written <Day at={post.writtenAt} />
+            </span>
+            <WaitLine over={1} className="grow">
+              {formatWait(new Date(post.writtenAt), new Date(at), clock)}
+            </WaitLine>
+            <Day at={at} />
+          </p>
+        )}
         {isFresh ? (
           <PostNow post={post} isRepost={isRepost} />
         ) : (
@@ -249,26 +263,18 @@ interface DoneProps {
   words: string;
 }
 
-/** Stands for somebody without a photo. */
-const NO_FACE = { name: "", avatar: null };
-
-/**
- * One of them, or two when there are photos to show. The circle behind goes without its letter: half
- * covered, it would look like a mistake.
- */
-function Faces({ people }: { people: Person[] }) {
-  const [front, behind] = people.toSorted((a, b) => Number(!a.avatar) - Number(!b.avatar));
+/** Whoever is named first is in front. Two are shown when both have a photo. */
+function Faces({ people: [front, behind] }: { people: Person[] }) {
   if (!front) return null;
-  if (!behind || !front.avatar)
-    return <PersonAvatar person={front} size={40} className="self-start" />;
-  const place = { size: 28, className: "absolute! top-0 left-0", style: bite(26, 26, 16) } as const;
+  if (!behind?.avatar) return <PersonAvatar person={front} size={40} className="self-start" />;
   return (
     <span className="relative flex size-10 shrink-0 self-start">
-      {behind.avatar ? (
-        <PersonAvatar person={behind} {...place} />
-      ) : (
-        <Avatar person={NO_FACE} {...place} />
-      )}
+      <PersonAvatar
+        person={behind}
+        size={28}
+        className="absolute! top-0 left-0"
+        style={bite(26, 26, 16)}
+      />
       <PersonAvatar person={front} size={28} className="absolute right-0 bottom-0" />
     </span>
   );
@@ -276,7 +282,9 @@ function Faces({ people }: { people: Person[] }) {
 
 /** Someone did something, or several people did the same thing on one day. */
 function Done({ notice, icon, words }: DoneProps) {
-  const { people, total, post, at, key } = notice;
+  const { total, post, at, key } = notice;
+  // Those with a photo first, so the faces belong to the names beside them.
+  const people = notice.people.toSorted((a, b) => Number(!a.avatar) - Number(!b.avatar));
   const [first, second] = people;
   const [isOpen, setOpen] = useState(false);
   const names = `people-${key}`;

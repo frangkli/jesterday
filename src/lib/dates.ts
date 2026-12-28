@@ -105,11 +105,17 @@ function daysAway(date: Date, { now, timeZone }: Clock) {
 /** The year is left out until it could be mistaken for another one. */
 const needsYear = (date: Date, clock: Clock) => Math.abs(daysAway(date, clock)) > 330;
 
+/** "Jan 23", for where there is no room for a year. */
+export function formatDayOnly(date: Date, { timeZone }: Clock) {
+  const wall = onTheWall(date, timeZone);
+  return `${MONTHS[wall.getUTCMonth()]?.slice(0, 3)}${NBSP}${wall.getUTCDate()}`;
+}
+
 /** "Jan 23", or "Jan 23, 2028" */
 export function formatDay(date: Date, clock: Clock) {
-  const wall = onTheWall(date, clock.timeZone);
-  const day = `${MONTHS[wall.getUTCMonth()]?.slice(0, 3)}${NBSP}${wall.getUTCDate()}`;
-  return needsYear(date, clock) ? `${day},${NBSP}${wall.getUTCFullYear()}` : day;
+  const day = formatDayOnly(date, clock);
+  const year = onTheWall(date, clock.timeZone).getUTCFullYear();
+  return needsYear(date, clock) ? `${day},${NBSP}${year}` : day;
 }
 
 /** "Sat, Jan 23" */
@@ -177,32 +183,34 @@ export function formatAge(date: Date, clock: Clock) {
   return formatDay(date, clock);
 }
 
-/** About how many months that is. */
-const inMonths = (days: number) => Math.round(days / 30.44);
+/** "7 days", "6 weeks", "5 months". Weeks are used until months are close enough. */
+export function formatWait(from: Date, to: Date, { timeZone }: Pick<Clock, "timeZone">) {
+  const clock = { now: from, timeZone };
+  const count = (number: number, unit: string) =>
+    `${number}${NBSP}${unit}${number === 1 ? "" : "s"}`;
+  const days = daysAway(to, clock);
+  if (days < 14) return count(days, "day");
+  const isWholeMonth =
+    onTheWall(to, timeZone).getUTCDate() === onTheWall(from, timeZone).getUTCDate();
+  if (days < 60 && !isWholeMonth) return count(Math.round(days / 7), "week");
+  const months = Math.round(days / 30.44);
+  return months === 12 ? count(1, "year") : count(months, "month");
+}
+
+/** "in 3 weeks" */
+export function formatDistance(date: Date, clock: Clock) {
+  const days = daysAway(date, clock);
+  if (days < 2) return days < 1 ? "today" : "tomorrow";
+  return `in ${formatWait(clock.now, date, clock)}`;
+}
 
 /** A post that took longer than this to go out waited longer than most. */
 const LONG_WAIT_DAYS = 60;
 
-/** "6 months ago", for something that has just gone out after a long wait. Nothing for the others. */
+/** "6 months earlier", for something that was written long before people read it. */
 export function formatLongWait(writtenAt: Date, publishedAt: Date, clock: Clock) {
-  const waited = (publishedAt.getTime() - writtenAt.getTime()) / DAY;
-  if (waited <= LONG_WAIT_DAYS || daysAway(publishedAt, clock) < -7) return null;
-  const months = inMonths(-daysAway(writtenAt, clock));
-  return months === 12 ? `1${NBSP}year ago` : `${months}${NBSP}months ago`;
-}
-
-/** "in 7 days", "in 6 weeks", "in 5 months". Weeks are used until months are close enough. */
-export function formatDistance(date: Date, clock: Clock) {
-  const days = daysAway(date, clock);
-  if (days < 1) return "today";
-  if (days < 14) return days === 1 ? "tomorrow" : `in ${days} days`;
-  const months = inMonths(days);
-  const isWholeMonth =
-    onTheWall(date, clock.timeZone).getUTCDate() ===
-    onTheWall(clock.now, clock.timeZone).getUTCDate();
-  if (days < 60 && !isWholeMonth) return `in ${Math.round(days / 7)} weeks`;
-  if (months < 12) return months === 1 ? "in 1 month" : `in ${months} months`;
-  return months === 12 ? "in 1 year" : `in ${months} months`;
+  const isLong = publishedAt.getTime() - writtenAt.getTime() > LONG_WAIT_DAYS * DAY;
+  return isLong ? `${formatWait(writtenAt, publishedAt, clock)} earlier` : null;
 }
 
 /** What is left of something that ends: "2 days left", "5 minutes left" */

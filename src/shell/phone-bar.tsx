@@ -5,6 +5,7 @@ import { useMe } from "#/lib/me.ts";
 import { useIsKeyboardOpen } from "#/lib/use-keyboard.ts";
 import { useCompose } from "#/state/compose.tsx";
 import { Avatar } from "#/ui/avatar.tsx";
+import { Count } from "#/ui/count.tsx";
 import { PlusIcon } from "#/ui/icons.tsx";
 
 import { UnreadDot, useDestinations, useHomeClick, useIsCurrent } from "./nav.tsx";
@@ -59,6 +60,12 @@ export function PhoneBar() {
               )}
               {label === "Notifications" && count > 0 && (
                 <UnreadDot className="[--behind:var(--floating)]" />
+              )}
+              {label === "Scheduled" && count > 0 && (
+                <Count
+                  value={count}
+                  className="absolute top-1.5 left-[calc(50%+13px)] text-11 font-medium"
+                />
               )}
             </Link>
           );

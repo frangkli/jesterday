@@ -1,13 +1,22 @@
 import { useNavigate } from "@tanstack/react-router";
 
+import { plainWords } from "#/features/feed/words.ts";
 import { formatTime, formatWeekday } from "#/lib/dates.ts";
 import { explain } from "#/lib/query-client.ts";
 import { AlreadyPosted, useSchedule } from "#/lib/scheduled.ts";
 import { newId } from "#/shared/id.ts";
 import { useClock } from "#/state/clock.ts";
 import { useCompose } from "#/state/compose.tsx";
-import { bringBack, type Draft, dueOf, forgetDraft, openDraft, sendOff } from "#/state/draft.ts";
-import { toast } from "#/ui/toast.ts";
+import {
+  bringBack,
+  type Draft,
+  dueOf,
+  forgetDraft,
+  isEmptyPart,
+  openDraft,
+  sendOff,
+} from "#/state/draft.ts";
+import { toast, toastWait } from "#/ui/toast.ts";
 
 /** Schedules what is being written, and says when it goes out. Returns that moment. */
 export function usePost() {
@@ -40,10 +49,18 @@ export function usePost() {
       onDone: () => forgetDraft(draft.id),
       onError: (error) => onError(draft, error),
     });
-    toast(`Goes out ${formatWeekday(due, clock)} at ${formatTime(due, clock)}`, {
-      label: "View",
-      onClick: () => void navigate({ to: "/scheduled" }),
-    });
+    const first = draft.parts.find((part) => !isEmptyPart(part));
+    const words =
+      first &&
+      plainWords(
+        first.text,
+        first.media.map(({ shown }) => shown),
+      );
+    toastWait(
+      `Goes out ${formatWeekday(due, clock)} at ${formatTime(due, clock)}`,
+      { words: words || "Your post", writtenAt: clock.now, dueAt: due, isOver: false, clock },
+      { label: "View", onClick: () => void navigate({ to: "/scheduled" }) },
+    );
     return due;
   };
 }

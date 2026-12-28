@@ -36,7 +36,7 @@ test("ages count up to a week, then become a date", () => {
 });
 
 test("distances and what is left", () => {
-  const away = (days: number) => formatDistance(new Date(+now + days * 86_400_000), la);
+  const away = (days: number) => plain(formatDistance(new Date(+now + days * 86_400_000), la));
   expect([7, 31, 42, 90, 365].map(away)).toEqual([
     "in 7 days",
     "in 1 month",
@@ -48,12 +48,12 @@ test("distances and what is left", () => {
   expect([1, 90, 60 * 49].map(left)).toEqual(["1 minute left", "1 hour left", "2 days left"]);
 });
 
-test("a long wait is said while it has only just ended", () => {
+test("a long wait is said, and stays the same however long ago it ended", () => {
   const ago = (days: number) => new Date(+now - days * 86_400_000);
-  expect(plain(formatLongWait(ago(185), ago(0), la)!)).toBe("6 months ago");
-  expect(plain(formatLongWait(ago(366), ago(1), la)!)).toBe("1 year ago");
+  expect(plain(formatLongWait(ago(185), ago(0), la)!)).toBe("6 months earlier");
+  expect(plain(formatLongWait(ago(585), ago(400), la)!)).toBe("6 months earlier");
+  expect(plain(formatLongWait(ago(366), ago(1), la)!)).toBe("1 year earlier");
   expect(formatLongWait(ago(31), ago(0), la)).toBeNull();
-  expect(formatLongWait(ago(185), ago(30), la)).toBeNull();
 });
 
 test("a month from now is counted where the reader is", () => {

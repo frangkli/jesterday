@@ -15,7 +15,7 @@ import { Unfold } from "#/features/composer/unfold.tsx";
 import { useFiles } from "#/features/composer/use-files.ts";
 import { WritingField } from "#/features/composer/writing-field.tsx";
 import { PostText } from "#/features/feed/post-text.tsx";
-import { MediaWords, PostHeader } from "#/features/feed/post.tsx";
+import { PartWords, PostHeader } from "#/features/feed/post.tsx";
 import { postLink } from "#/features/feed/row.tsx";
 import { cn } from "#/lib/cn.ts";
 import { withMod } from "#/lib/keys.ts";
@@ -278,7 +278,7 @@ function Answered({ post }: { post: PlainPost }) {
             <PostText>{part.text}</PostText>
           ) : (
             <span className="text-15 text-ink-2">
-              <MediaWords part={part} />
+              <PartWords part={part} />
             </span>
           )}
         </div>

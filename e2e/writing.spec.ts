@@ -38,7 +38,7 @@ test("a typed date decides when a post goes out", async ({ page }) => {
   await expect(page.getByRole("textbox", { name: "Write a post" })).toBeFocused();
   await page.keyboard.press("Control+Enter");
 
-  const said = page.getByRole("dialog").filter({ hasText: /Goes out/ });
+  const said = page.getByRole("dialog", { name: /^Goes out/ });
   await expect(said).toContainText(day.split("\n").at(-1)!);
   await expect(count).toContainText(String(before + 1));
   await said.getByRole("button", { name: "View" }).click();
@@ -178,7 +178,7 @@ test("what the server refuses comes back, and is never posted twice", async ({ p
   await expect(page.getByText(/Check your connection/)).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Write a post" })).toHaveValue(words);
   await page.getByRole("button", { name: "Post", exact: true }).dblclick();
-  await expect(page.getByText(/^Goes out .* at/)).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /^Goes out .* at/ })).toContainText(words);
   await open(page, "/scheduled");
   await expect(waiting(page, words)).toHaveCount(1);
 });

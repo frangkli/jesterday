@@ -222,6 +222,13 @@
   --text-22: 22px;
   --text-22--line-height: 28px;
   --text-22--letter-spacing: -0.018em;
+  /* Only for the first words on the welcome page, and for a few words that have a page to themselves. */
+  --text-28: 28px;
+  --text-28--line-height: 36px;
+  --text-28--letter-spacing: -0.022em;
+  --text-40: 40px;
+  --text-40--line-height: 46px;
+  --text-40--letter-spacing: -0.03em;
 
   --font-weight-*: initial;
   --font-weight-normal: 400;
@@ -461,6 +468,10 @@
   .dialog[data-nested-dialog-open]::before {
     opacity: 1;
   }
+  /* On dark it stays readable: a post is what its date is chosen for. */
+  [data-theme="dark"] .dialog[data-nested-dialog-open]::before {
+    opacity: 0.6;
+  }
 
   /*
    * Comes up from the bottom of a phone as one solid piece, and follows a finger that pulls it. While
@@ -550,6 +561,25 @@
     animation: comes-up 700ms var(--ease-soft) backwards;
   }
 
+  /* The two halves of the line in wait-line.tsx, dark as far as the wait is over. */
+  .wait-line-track {
+    --dark: calc(var(--over) * 200%);
+    height: 1px;
+    min-width: 8px;
+    flex: 1;
+    background: linear-gradient(to right, var(--ink) var(--dark), var(--faint) 0);
+  }
+  .wait-line-track ~ .wait-line-track {
+    --dark: calc(var(--over) * 200% - 100%);
+  }
+  .wait-line-draws {
+    animation: wait-line 760ms cubic-bezier(0.5, 0, 0.15, 1) 120ms backwards;
+  }
+  .wait-line-draws .wait-line-mark {
+    transform-origin: bottom;
+    animation: wait-line-mark 400ms var(--ease-pop) 720ms backwards;
+  }
+
   /* A row that scrolls sideways fades out at both ends. On the left only once it has moved. */
   .edge-fades {
     mask-image: linear-gradient(
@@ -628,6 +658,19 @@
 @keyframes comes-up {
   from {
     color: var(--faint);
+  }
+}
+@keyframes wait-line {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes wait-line-mark {
+  from {
+    transform: scaleY(0);
   }
 }
 @keyframes comes-in {

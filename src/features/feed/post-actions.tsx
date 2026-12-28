@@ -4,7 +4,7 @@ import { type ComponentProps, type ReactNode, type RefObject, useRef } from "rea
 
 import { useSignInFirst } from "#/lib/changes.ts";
 import { cn } from "#/lib/cn.ts";
-import { formatWeekday } from "#/lib/dates.ts";
+import { formatDayOnly, formatWeekday } from "#/lib/dates.ts";
 import { useMe } from "#/lib/me.ts";
 import { plural } from "#/lib/plural.ts";
 import { useLike, useSave } from "#/lib/posts.ts";
@@ -25,6 +25,8 @@ interface ActionProps extends ComponentProps<"button"> {
   /** Stays the same when it is on. `aria-pressed` says that. */
   label: string;
   count?: number;
+  /** Stands in the place of the number. */
+  note?: string;
   tone?: "plain" | "liked" | "reposted";
   on?: boolean;
   children: ReactNode;
@@ -52,7 +54,16 @@ const tones = {
  * The icon sits on the text edge. The hover shape goes around the icon and its number as one
  * thing, and the area you can press is larger than both.
  */
-function Action({ label, count, tone = "plain", on, children, className, ...props }: ActionProps) {
+function Action({
+  label,
+  count,
+  note,
+  tone = "plain",
+  on,
+  children,
+  className,
+  ...props
+}: ActionProps) {
   return (
     <button
       type="button"
@@ -76,8 +87,12 @@ function Action({ label, count, tone = "plain", on, children, className, ...prop
       </span>
       {count !== undefined && (
         // The first one opens its own room, and the last one takes that along.
-        <Reveal show={count > 0}>
-          <Count value={count} className="relative pl-1" />
+        <Reveal show={count > 0 || note !== undefined}>
+          {note ? (
+            <span className="relative pl-1 whitespace-nowrap">{note}</span>
+          ) : (
+            <Count value={count} className="relative pl-1" />
+          )}
         </Reveal>
       )}
     </button>
@@ -195,7 +210,8 @@ function RepostAction({ post }: { post: PlainPost }) {
     count: post.counts.reposts,
     tone: "reposted",
     on: repost?.live,
-    // Green once it is on its way. The number stays grey until it has gone up.
+    // Green once it is on its way, with its day in the place of the number until it has gone up.
+    note: repost && !repost.live ? formatDayOnly(new Date(repost.dueAt), clock) : undefined,
     children: <RepostIcon className={cn(repost && "text-reposted")} />,
   } as const;
   if (!me) return <Action {...props} onClick={() => signInFirst()} />;

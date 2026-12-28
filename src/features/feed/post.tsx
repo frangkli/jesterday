@@ -9,7 +9,7 @@ import { useMe } from "#/lib/me.ts";
 import { usePending, usePendingRow } from "#/lib/posts.ts";
 import type { Gone, LinkCard as Card, Part, PlainPost, Post } from "#/shared/contract.ts";
 import { dayPhrase, deletionText } from "#/shared/deletion.ts";
-import { parseEntities, shortenLinks } from "#/shared/text.ts";
+import { parseEntities } from "#/shared/text.ts";
 import { useClock } from "#/state/clock.ts";
 import { Avatar } from "#/ui/avatar.tsx";
 import { Glide } from "#/ui/glide.tsx";
@@ -24,6 +24,7 @@ import { PollView } from "./poll.tsx";
 import { PostActions } from "./post-actions.tsx";
 import { PostText, RichText } from "./post-text.tsx";
 import { postLink, Row } from "./row.tsx";
+import { plainWords } from "./words.ts";
 
 /** Longer threads end in a link to the rest. */
 const PARTS_IN_FEED = 3;
@@ -34,6 +35,8 @@ const labelOf = ({ author, parts }: PlainPost) => `${author.name}: ${parts[0]?.t
 /** Name and age on the left. The day it was written on the right, where dates live. */
 export function PostHeader({ post }: { post: PlainPost }) {
   const { author, kind, publishedAt, dueAt, writtenAt } = post;
+  // Few posts wait this long, and it is what this site is about.
+  const longWait = formatLongWait(new Date(writtenAt), new Date(publishedAt ?? dueAt), useClock());
   return (
     <header className="flex items-baseline gap-1.5 text-15">
       <PersonName person={author} data-travels="name" />
@@ -50,28 +53,17 @@ export function PostHeader({ post }: { post: PlainPost }) {
             </>
           }
         >
-          {/* Without room for the wait it goes to a second line, which is cut off. That comes before the name gets shorter. */}
-          <span className="ml-auto flex h-4.5 min-w-min shrink-[99999] flex-wrap justify-end overflow-hidden pl-2 text-13 text-ink-3">
-            <span className="whitespace-nowrap">
-              Written <Day at={writtenAt} />
-            </span>
-            {publishedAt && <LongWait writtenAt={writtenAt} publishedAt={publishedAt} />}
+          <span className="ml-auto shrink-0 pl-2 text-13 whitespace-nowrap text-ink-3">
+            Written{" "}
+            {longWait ? (
+              <span className="font-medium text-ink">{longWait}</span>
+            ) : (
+              <Day at={writtenAt} />
+            )}
           </span>
         </Tooltip>
       )}
     </header>
-  );
-}
-
-/** Few posts wait this long, and it is what this site is about. */
-function LongWait({ writtenAt, publishedAt }: { writtenAt: string; publishedAt: string }) {
-  const wait = formatLongWait(new Date(writtenAt), new Date(publishedAt), useClock());
-  return (
-    wait && (
-      <span className="whitespace-nowrap">
-        ,&nbsp;<span className="font-medium text-ink">{wait}</span>
-      </span>
-    )
   );
 }
 
@@ -276,23 +268,15 @@ function InlineReply({ reply }: { reply: Post }) {
       <PersonAvatar person={reply.author} size={28} className="self-start" />
       <p className="min-w-0 pt-1 text-14 wrap-break-word">
         <PersonName person={reply.author} className="mr-1.5" />
-        {part?.text ? <RichText>{part.text}</RichText> : <MediaWords part={part} />}
+        {part?.text ? <RichText>{part.text}</RichText> : <PartWords part={part} />}
       </p>
     </div>
   );
 }
 
-/** Stands in for the words of a post that has none. */
-export function MediaWords({ part }: { part: Part | undefined }) {
-  const [first] = part?.media ?? [];
-  if (!first) return null;
-  return { image: "Photo", gif: "GIF", video: "Video" }[first.kind];
-}
-
 /** What someone wrote, as plain text. For where nothing in it can be pressed, such as a quote. */
 export function PartWords({ part }: { part: Part | undefined }) {
-  if (!part?.text) return <MediaWords part={part} />;
-  return shortenLinks(withoutLink(part) || part.text);
+  return part && plainWords(withoutLink(part) || part.text, part.media);
 }
 
 export function LinkCard({ link }: { link: Card }) {
