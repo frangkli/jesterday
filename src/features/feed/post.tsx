@@ -268,7 +268,7 @@ function InlineReply({ reply }: { reply: Post }) {
       <PersonAvatar person={reply.author} size={28} className="self-start" />
       <p className="min-w-0 pt-1 text-14 wrap-break-word">
         <PersonName person={reply.author} className="mr-1.5" />
-        {part?.text ? <RichText>{part.text}</RichText> : <PartWords part={part} />}
+        <bdi>{part?.text ? <RichText>{part.text}</RichText> : <PartWords part={part} />}</bdi>
       </p>
     </div>
   );
@@ -276,7 +276,14 @@ function InlineReply({ reply }: { reply: Post }) {
 
 /** What someone wrote, as plain text. For where nothing in it can be pressed, such as a quote. */
 export function PartWords({ part }: { part: Part | undefined }) {
-  return part && plainWords(withoutLink(part) || part.text, part.media);
+  if (!part) return null;
+  // Every second piece is a handle or a tag, in its own direction as in the whole post.
+  return plainWords(withoutLink(part) || part.text, part.media)
+    .split(/(\B[@#$]\w+)/)
+    .map((piece, index) =>
+      // oxlint-disable-next-line react/no-array-index-key -- pieces of one text never change places
+      index % 2 === 0 ? piece : <bdi key={index}>{piece}</bdi>,
+    );
 }
 
 export function LinkCard({ link }: { link: Card }) {
@@ -346,7 +353,7 @@ export function Quote({ quote }: { quote: PlainPost | Gone }) {
       <span className="mt-1.5 flex gap-3">
         <span
           dir="auto"
-          className="line-clamp-5 min-w-0 grow text-14 wrap-break-word whitespace-pre-wrap text-ink"
+          className="line-clamp-5 min-w-0 grow text-14 wrap-break-word whitespace-pre-wrap text-ink [unicode-bidi:plaintext]"
         >
           <PartWords part={part} />
         </span>

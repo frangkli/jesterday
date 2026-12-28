@@ -176,7 +176,10 @@ function NextPost({ item: { what, post, dueAt } }: { item: ScheduledItem }) {
       to="/scheduled"
       className="press group/next -mx-2 flex items-baseline gap-4 rounded-lg px-2 py-2 hover:bg-fill active:scale-100!"
     >
-      <span className="line-clamp-2 min-w-0 grow text-14 text-pretty wrap-break-word text-ink-2 hover-fade group-hover/next:text-ink group-hover/next:duration-0">
+      <span
+        dir="auto"
+        className="line-clamp-2 min-w-0 grow text-14 text-pretty wrap-break-word text-ink-2 hover-fade group-hover/next:text-ink group-hover/next:duration-0"
+      >
         {words}
       </span>
       <Day at={dueAt} className="min-w-12 shrink-0 text-right text-13 text-ink-3" />

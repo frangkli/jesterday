@@ -382,7 +382,7 @@ function Caption({ post: cached, children }: { post: Post; children: ReactNode }
       >
         <Avatar person={author} size={20} />
         <span className="max-w-3/5 shrink-0 truncate font-strong text-ink">{author.name}</span>
-        <span className="truncate">
+        <span dir="auto" className="truncate">
           <PartWords part={parts[0]} />
         </span>
       </Link>
