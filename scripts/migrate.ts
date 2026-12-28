@@ -58,7 +58,9 @@ if (import.meta.main) {
     const applied = await migrate(DATABASE_URL);
     console.log(applied.length > 0 ? `Applied ${applied.join(", ")}` : "Already up to date");
   } catch (error) {
-    console.error("The database is as it was, because this went wrong:", error);
+    const { message = "", detail = "" } = error instanceof pg.DatabaseError ? error : {};
+    console.error("The database is as it was, because this went wrong:");
+    console.error(message ? `${message}\n${detail}` : error);
     process.exitCode = 1;
   }
 }

@@ -1,4 +1,4 @@
-# The whole site on one server: docs/deploy.md. Its settings are in the file .env beside this one.
+# The whole site on one server. up.sh starts it, with the settings in .env: docs/deploy.md.
 name: jesterday-live # Not the name of the database for development, so both fit on one machine.
 
 x-service: &service
@@ -33,7 +33,7 @@ services:
       start_period: 1m
       start_interval: 500ms
 
-  # Runs once before the site. When it fails, the version that runs stays as it is.
+  # Runs once before the site, which doesn’t start when it fails.
   migrate:
     <<: *site
     command: node scripts/migrate.mjs

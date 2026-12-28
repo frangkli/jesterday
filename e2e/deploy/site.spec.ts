@@ -13,7 +13,7 @@ import { complaintsOf, postsOf } from "../people.ts";
 
 const PHOTO = path.join(import.meta.dirname, "../../sample/photos/door.webp");
 const run = promisify(execFile);
-let compose: (...args: string[]) => Promise<string>;
+let env: NodeJS.ProcessEnv;
 let folder: string;
 
 /** The example, filled in as someone would, and two settings that only a test needs. */
@@ -30,22 +30,30 @@ PUBLISH_EVERY_MS=100
 `;
 }
 
-/** Chromium drops what it loads whenever this machine gets a network, and Docker's take up to 2 s. */
-async function start(how: string) {
-  await compose("up", "--wait", how);
+/** The one command there is. */
+async function up() {
+  await run("deploy/up.sh", { env });
+  // Chromium drops what it loads whenever this machine gets a network, and Docker's take up to 2 s.
   await setTimeout(3000);
 }
+const compose = async (...args: string[]) =>
+  (await run("docker", ["compose", ...args], { env })).stdout;
 
 test.beforeAll(async ({ baseURL }) => {
   const { origin, port } = new URL(baseURL!);
   folder = await mkdtemp(path.join(tmpdir(), "settings-"));
   const settings = path.join(folder, ".env");
   await writeFile(settings, await fillIn(origin));
-  const files = ["-f", "deploy/compose.yaml", "-f", "e2e/deploy/compose.yaml"];
-  const project = ["compose", "-p", "jesterday-test", "--env-file", settings, ...files];
-  const env = { ...process.env, SETTINGS: settings, PORT: port };
-  compose = async (...args) => (await run("docker", [...project, ...args], { env })).stdout;
-  await start("--build");
+  const files = ["deploy/compose.yaml", "e2e/deploy/compose.yaml"];
+  env = {
+    ...process.env,
+    COMPOSE_PROJECT_NAME: "jesterday-test",
+    COMPOSE_FILE: files.map((file) => path.resolve(file)).join(path.delimiter),
+    COMPOSE_ENV_FILES: settings,
+    SETTINGS: settings,
+    PORT: port,
+  };
+  await up();
 });
 
 test.afterAll(async () => {
@@ -96,23 +104,26 @@ test("someone signs in and posts a photo, which outlives the server until it is 
   // How Clerk says that somebody is new.
   expect(complaints.filter((words) => !/status of 422/.test(words))).toEqual([]);
 
-  // Like an upgrade: every container is a new one, and only the volumes are the same.
-  await start("--force-recreate");
-  await page.reload();
+  // Every container is a new one, and only the volumes are the same.
+  const address = page.url();
+  await page.goto("about:blank"); // Caddy waits for whoever is connected.
+  await compose("down");
+  await up();
+  await page.goto(address);
   await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
   await expect.poll(isShown).toBe(true);
 
   const headers = { authorization: `Bearer ${tokenFor("user_bob", { azp: site })}` };
   const id = await post.getAttribute("data-post");
-  for (const [address, data] of [
+  for (const [what, data] of [
     ["me/setup", { handle: "bob", name: "Bob" }],
     [`posts/${id}/report`, { reason: "spam" }],
   ] as const) {
-    const answer = await context.request.post(`/api/v1/${address}`, { headers, data });
+    const answer = await context.request.post(`/api/v1/${what}`, { headers, data });
     expect(answer.ok(), await answer.text()).toBe(true);
   }
-  expect(await script("scripts/moderate.mjs", "reports")).toContain(page.url());
-  await script("scripts/moderate.mjs", "remove-post", page.url());
+  expect(await script("scripts/moderate.mjs", "reports")).toContain(address);
+  await script("scripts/moderate.mjs", "remove-post", address);
   await expect(post).toHaveCount(0); // While the page is open.
   await script("scripts/moderate.mjs", "remove-person", "@ann", "--sure");
   const atClerk = `http://clerk:8080/v1/users/${state.account}`;

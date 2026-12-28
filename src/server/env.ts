@@ -22,7 +22,8 @@ const WHAT = {
 const settings = z.object({
   DATABASE_URL: z.url({
     protocol: /^postgres(ql)?$/,
-    error: "the address of Postgres, such as postgres://user:password@host:5432/app",
+    error:
+      "the address of Postgres, such as postgres://user:password@host:5432/app, with only letters and numbers in the password",
   }),
   APP_URL: z
     .string({ error: WHAT.site })
