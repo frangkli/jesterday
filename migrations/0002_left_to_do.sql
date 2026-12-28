@@ -18,4 +18,9 @@ CREATE TABLE left_to_delete (
 );
 
 CREATE INDEX follows_to_tell ON follows (followed_id, follower_id) WHERE notified;
+
+-- Whom someone told, for the limits on that, and for deleting their account.
+CREATE INDEX notifications_actor ON notifications (actor_id, kind, created_at) WHERE actor_id IS NOT NULL;
+
+-- Last, because nobody can read `follows` from here until all of this is saved.
 DROP INDEX follows_notified;

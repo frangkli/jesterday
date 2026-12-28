@@ -20,7 +20,8 @@ export function setFollow(db: Database, viewer: string, id: string, on: boolean)
       tx,
       viewer,
       "follows",
-      sql`SELECT created_at AS at FROM follows WHERE follower_id = ${viewer}`,
+      // Whom they told, because unfollowing leaves no trace.
+      sql`SELECT created_at AS at FROM notifications WHERE actor_id = ${viewer} AND kind = 'follow'`,
       { most: 400, ...DAY },
     );
     const { numInsertedOrUpdatedRows } = await tx

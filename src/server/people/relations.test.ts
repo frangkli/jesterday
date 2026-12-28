@@ -1,3 +1,4 @@
+import { sql } from "kysely";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 
 import { newId } from "#/shared/id.ts";
@@ -62,6 +63,20 @@ test("following counts once, tells them once, and can be undone", async () => {
   await follow(ann, bob);
   expect(await counts()).toEqual(["ann 1 1", "bob 1 1", "cat 0 0"]);
   expect(await world.told()).toHaveLength(2);
+});
+
+test("unfollowing does not make room for more people to tell", async () => {
+  await sql`
+    WITH person AS (
+      INSERT INTO users (id, handle, name)
+      SELECT 'p' || n, 'p' || n, 'P' FROM generate_series(1, 400) n RETURNING id
+    )
+    INSERT INTO notifications (id, user_id, kind, actor_id) SELECT id, id, 'follow', ${ann} FROM person`.execute(
+    world.db,
+  );
+  await expect(follow(ann, bob)).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+  await sql`UPDATE notifications SET created_at = now() - interval '25 hours'`.execute(world.db);
+  await follow(ann, bob);
 });
 
 test("whoever asked is told when someone posts, on the day and not before", async () => {

@@ -26,7 +26,8 @@ export async function setLike(
         tx,
         viewer,
         "likes",
-        sql`SELECT created_at AS at FROM likes WHERE user_id = ${viewer}`,
+        // Whom they told, because taking a like back leaves no trace.
+        sql`SELECT created_at AS at FROM notifications WHERE actor_id = ${viewer} AND kind = 'like'`,
         { most: 1000, ...DAY },
       );
     if (!(await setRow(tx, "likes", viewer, id, on))) return countsOf(post);
