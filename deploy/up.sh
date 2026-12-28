@@ -25,5 +25,5 @@ echo
 echo "The site runs at $(docker compose exec -T web printenv APP_URL)"
 echo "See if everything fits together: docker compose exec web node scripts/check.mjs"
 if [ -n "$before" ] && [ "$before" != "$VERSION" ]; then
-  echo "Before, it was version $before. To go back: git checkout $before && ./up.sh"
+  echo "Before, it was version $before. To have that one back: git checkout $before && ./up.sh"
 fi
