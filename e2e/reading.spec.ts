@@ -403,6 +403,44 @@ test("your own reply stays on top, wherever the server puts it", async ({ page, 
   await marta.close();
 });
 
+test("your answer to a reply stands under it, and someone else’s is counted there", async ({
+  page,
+  context,
+}) => {
+  const marta = await as(context, "martaruiz");
+  const id = await goOut(marta, unique("Say something"));
+  const [reply, theirs] = [newId(), newId()];
+  const answer = (to: string, name: string, text: string) =>
+    send(marta.request, "POST", `/posts/${to}/replies`, { postId: to, id: name, text });
+  await answer(id, reply, "Hm");
+  await open(page, `/martaruiz/post/${id}`);
+  const replies = page.getByRole("region", { name: "Replies" });
+  const rows = replies.locator("article[data-row]");
+  await rowOf(page, reply)
+    .getByRole("button", { name: /^Reply/ })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Reply" });
+  await dialog.getByRole("textbox", { name: "Your reply" }).fill("Mine");
+  await dialog.getByRole("button", { name: "Reply now" }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.last()).toContainText("Mine");
+  await expect(replies.getByText(/more repl/)).toHaveCount(0);
+
+  await answer(reply, theirs, "Theirs");
+  await replies.getByRole("button", { name: "1 more reply" }).click();
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(1)).toContainText("Mine");
+  await expect(rows.last()).toContainText("Theirs");
+
+  // Taking yours away leaves theirs, and nothing to press.
+  await rows.nth(1).getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.last()).toContainText("Theirs");
+  await marta.close();
+});
+
 test("whoever started a conversation can hide a reply in it", async ({ page, context }) => {
   const marta = await as(context, "martaruiz");
   const id = await goOut(context, unique("What do you think"));

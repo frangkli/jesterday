@@ -159,6 +159,13 @@ export const note = ({ key, post, repostedBy }: PostRow, dueAt = post.dueAt): Fe
 
 /** Turns a deleted post into the note that takes its place, wherever it is on screen. */
 export function markDeleted(client: QueryClient, id: string) {
+  const answered = findPost(client, id)?.replyTo;
+  // At once, or for a moment there would be one more answer than anyone can see.
+  if (answered)
+    changePost(client, answered.id, ({ counts, ...post }) => ({
+      ...post,
+      counts: { ...counts, replies: Math.max(0, counts.replies - 1) },
+    }));
   const gone: Gone = { id, gone: "deleted" };
   changeCached(client, (node) => {
     if (isPostRow(node) && node.post.id === id)

@@ -1,16 +1,10 @@
-import {
-  type QueryClient,
-  queryOptions,
-  skipToken,
-  useMutationState,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { type QueryClient, queryOptions, skipToken, useQuery } from "@tanstack/react-query";
 
 import type {
   Counts,
   Gone,
   Media,
+  Person,
   PlainPost,
   Post,
   ReplyPolicy,
@@ -47,7 +41,7 @@ type Change =
   | { kind: "repost"; repost: Mine["repost"] }
   | { kind: "pin" | "mute" | "hideReply"; on: boolean }
   | { kind: "policy"; replyPolicy: ReplyPolicy }
-  | { kind: "reply"; reply: PendingReply; replies: number }
+  | ({ kind: "reply" } & Required<SentReply>)
   | { kind: "delete" | "hide" | "show" };
 
 const keyOf = (postId: string) => ["post", postId] as const;
@@ -461,7 +455,8 @@ export function useReportPost() {
 
 /* Replies are the one thing that goes out at once. */
 
-export interface PendingReply {
+/** What someone wrote as an answer. */
+export interface NewReply {
   id: string;
   text: string;
   media: Media[];
@@ -469,32 +464,68 @@ export interface PendingReply {
   noLink: boolean;
 }
 
+/** An answer of yours, for showing it where it belongs until the page is loaded again. */
+export interface SentReply {
+  /** What it answers. */
+  to: string;
+  reply: Post | Gone;
+  /** Only while it is on its way: how many answers there are with this one. */
+  replies?: number;
+}
+
 /**
- * What you answered to a post since the site was opened, newest first. Nobody is asked for it, but it
- * is in the cache, so likes and deletions reach it.
+ * What you answered since the site was opened, oldest first. Nobody is asked for it, but it is in the
+ * cache, so likes and deletions reach it.
  */
-const sentQuery = (postId: string) =>
-  queryOptions<(Post | Gone)[]>({ queryKey: ["sent replies", postId], queryFn: skipToken });
+const sentQuery = queryOptions<SentReply[]>({ queryKey: ["sent replies"], queryFn: skipToken });
+
+/** The answer as everyone will see it, before the server has it. */
+function toPost(post: PlainPost, { id, text, media }: NewReply, author: Person): Post {
+  const now = new Date().toISOString();
+  return {
+    id,
+    author,
+    kind: "reply",
+    parts: [{ text, media, poll: null, link: null }],
+    partCount: 1,
+    writtenAt: now,
+    dueAt: now,
+    publishedAt: now,
+    replyTo: { id: post.id, rootId: post.replyTo?.rootId ?? post.id, author: post.author },
+    replyPolicy: post.replyPolicy,
+    canReply: true,
+    sensitive: false,
+    tagged: [],
+    counts: { replies: 0, reposts: 0, quotes: 0, likes: 0, saves: 0, views: 0 },
+    mine: { liked: false, saved: false, repost: null, pinned: false, muted: false },
+    quote: null,
+  };
+}
 
 /** What was written is lost here, so `onError` has to bring it back. */
 export function useReply() {
   const send = useSend();
-  return (post: PlainPost, reply: PendingReply, { onDone, onError }: Outcome) =>
+  return (post: PlainPost, written: NewReply, { onDone, onError }: Outcome) =>
     send((change, client) => {
+      const author = readMe(client)?.person;
+      if (!author) return;
       const replies = post.counts.replies + 1;
       change(
-        { kind: "reply", reply, replies },
+        { kind: "reply", to: post.id, reply: toPost(post, written, author), replies },
         {
           mutationKey: keyOf(post.id),
           scope: { id: `reply ${post.id}` },
           mutationFn: () =>
             api.posts.reply({
-              ...reply,
+              ...written,
               postId: post.id,
-              media: reply.media.map(({ id, alt }) => ({ id, alt })),
+              media: written.media.map(({ id, alt }) => ({ id, alt })),
             }),
-          onSuccess: (saved) => {
-            client.setQueryData(sentQuery(post.id).queryKey, (sent = []) => [saved, ...sent]);
+          onSuccess: (reply) => {
+            client.setQueryData(sentQuery.queryKey, (sent = []) => [
+              ...sent,
+              { to: post.id, reply },
+            ]);
             // A live event may have counted it already.
             changePost(client, post.id, ({ counts, ...cached }) => ({
               ...cached,
@@ -508,50 +539,10 @@ export function useReply() {
     });
 }
 
-/** The same, with those that are still on their way. */
-export function useSentReplies(post: PlainPost): (Post | Gone)[] {
-  const { data: sent = [] } = useQuery(sentQuery(post.id));
-  const sending = usePendingReplies(post).filter(({ id }) =>
-    sent.every((reply) => reply.id !== id),
-  );
-  return [...sending, ...sent];
-}
-
-/** Those on their way, as posts. */
-function usePendingReplies(post: PlainPost): Post[] {
-  const client = useQueryClient();
-  const pending = useMutationState({
-    filters: { mutationKey: keyOf(post.id), status: "pending" },
-    select: ({ state }) => ({
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The key picks our own type.
-      change: state.variables as Change,
-      at: state.submittedAt,
-    }),
-  });
-  const author = readMe(client)?.person;
-  if (!author) return [];
-  return pending.toReversed().flatMap(({ change, at }) => {
-    if (change.kind !== "reply") return [];
-    const now = new Date(at).toISOString();
-    return [
-      {
-        id: change.reply.id,
-        author,
-        kind: "reply",
-        parts: [{ text: change.reply.text, media: change.reply.media, poll: null, link: null }],
-        partCount: 1,
-        writtenAt: now,
-        dueAt: now,
-        publishedAt: now,
-        replyTo: { id: post.id, rootId: post.replyTo?.rootId ?? post.id, author: post.author },
-        replyPolicy: post.replyPolicy,
-        canReply: true,
-        sensitive: false,
-        tagged: [],
-        counts: { replies: 0, reposts: 0, quotes: 0, likes: 0, saves: 0, views: 0 },
-        mine: { liked: false, saved: false, repost: null, pinned: false, muted: false },
-        quote: null,
-      },
-    ];
-  });
+/** Everything you answered, with what is still on its way at the end. */
+export function useSentReplies(): SentReply[] {
+  const { data: sent = [] } = useQuery(sentQuery);
+  const sending = usePendingChanges<Change>(["post"]).filter((change) => change.kind === "reply");
+  const isThere = new Set(sent.map(({ reply }) => reply.id));
+  return [...sent, ...sending.filter(({ reply }) => !isThere.has(reply.id))];
 }

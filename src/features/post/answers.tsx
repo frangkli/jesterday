@@ -19,7 +19,7 @@ import { ChevronDownIcon } from "#/ui/icons.tsx";
 import { Menu, MenuChoice } from "#/ui/menu.tsx";
 
 import { ReplyBox } from "./reply-box-later.ts";
-import { HiddenReplies, Reply, type ReplyItem } from "./reply.tsx";
+import { HiddenReplies, Reply, type ReplyItem, SentReplies } from "./reply.tsx";
 
 interface AnswersProps {
   post: Post;
@@ -162,17 +162,21 @@ function Replies({ post, sort }: { post: Post; sort: ReplySort }) {
   const fetched: ReplyItem[] = list.data.pages.flatMap(({ items }) => items);
   // What you just wrote opens at the top and stays there, whatever the order, because you are
   // looking for it. After a reload it has its place among the others.
-  const sent = useSentReplies(post).map(
-    (reply) =>
-      fetched.find((item) => item.post.id === reply.id) ?? { post: reply, below: [], more: 0 },
-  );
+  const allSent = useSentReplies();
+  const sent = allSent
+    .filter(({ to }) => to === post.id)
+    .toReversed()
+    .map(
+      ({ reply }) =>
+        fetched.find((item) => item.post.id === reply.id) ?? { post: reply, below: [], more: 0 },
+    );
   const isSent = new Set(sent.map((item) => item.post.id));
   const items = [...sent, ...fetched.filter((item) => !isSent.has(item.post.id))];
   // The last page counts them. The ones hidden since then are still in the list.
   const hidden = items.filter(({ post: reply }) => !isGone(reply) && reply.mine.hidReply).length;
   const hiddenCount = (list.data.pages.at(-1)?.hidden ?? 0) + hidden;
   return (
-    <>
+    <SentReplies value={allSent}>
       <Rows
         name={`replies ${post.id} ${sort}`}
         items={items}
@@ -183,6 +187,6 @@ function Replies({ post, sort }: { post: Post; sort: ReplySort }) {
       <More query={list} skeleton={<FeedSkeleton count={2} hasPhotos={false} />}>
         <HiddenReplies id={post.id} count={hiddenCount} />
       </More>
-    </>
+    </SentReplies>
   );
 }

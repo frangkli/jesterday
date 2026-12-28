@@ -1,6 +1,15 @@
 import { useQueryClient, useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { createContext, type ReactNode, use, useLayoutEffect, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  Suspense,
+  use,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { More } from "#/features/feed/feed.tsx";
 import { FoldLine, useFold } from "#/features/feed/fold.tsx";
@@ -14,7 +23,7 @@ import { isGone } from "#/lib/cache.ts";
 import { cn } from "#/lib/cn.ts";
 import { useIsClosing } from "#/lib/people.ts";
 import { plural } from "#/lib/plural.ts";
-import { useHidReply, useIsDeleting, usePending } from "#/lib/posts.ts";
+import { type SentReply, useHidReply, useIsDeleting, usePending } from "#/lib/posts.ts";
 import { hiddenRepliesQuery, repliesQuery } from "#/lib/queries.ts";
 import { toast } from "#/lib/toast.ts";
 import type { Gone, Post } from "#/shared/contract.ts";
@@ -38,31 +47,92 @@ function useHasLeft(post: Post | Gone) {
   return hid !== undefined && hid !== use(AreHidden);
 }
 
+/** What you answered since the site was opened, anywhere. */
+export const SentReplies = createContext<SentReply[]>([]);
+
+interface Shown {
+  post: Post | Gone;
+  /** Says whom it answers, when that isn't right above it. */
+  isApart: boolean;
+}
+
+interface Chain {
+  /** A reply, what continues it, and then what you just answered to any of these. */
+  chain: Shown[];
+  /** How many more answers there are to all of them. */
+  more: number;
+}
+
+const isDeleted = (post: Post | Gone) => isGone(post) && post.gone === "deleted";
+
+function useChain({ post: first, below, more }: ReplyItem): Chain {
+  const chain = [first, ...below].map((post): Shown => ({ post, isApart: false }));
+  const has = (id: string) => chain.some(({ post }) => post.id === id);
+  // Live events keep the numbers of every post current, so a new answer shows up here as well.
+  const answers = new Map<string, number>();
+  const count = (post: Post | Gone) => answers.set(post.id, isGone(post) ? 0 : post.counts.replies);
+  for (const { post } of chain) count(post);
+  for (const { to, reply, replies = 0 } of use(SentReplies)) {
+    if (!has(to) || has(reply.id)) continue;
+    answers.set(to, Math.max(answers.get(to) ?? 0, replies));
+    chain.push({ post: reply, isApart: chain.at(-1)?.post.id !== to });
+    count(reply);
+  }
+  if (isGone(first)) return { chain, more };
+  const all = [...answers.values()].reduce((sum, number) => sum + number, 0);
+  const shown = chain.slice(1).filter(({ post }) => !isDeleted(post)).length;
+  return { chain, more: Math.max(0, all - shown) };
+}
+
+/** Whether something is shown after this one. */
+const isFollowed = ({ chain, more }: Chain, index: number) =>
+  more > 0 || chain.slice(index + 1).some(({ post }) => !isDeleted(post));
+
 /** A reply and what follows it, held together by a line between their photos. */
 export function Reply({ item }: { item: ReplyItem }) {
-  const { post, below, more } = item;
+  const chain = useChain(item);
   // What answers a hidden reply goes along with it.
-  const kind = useHasLeft(post) ? "nothing" : "answers";
+  const kind = useHasLeft(item.post) ? "nothing" : "answers";
   return (
     <>
-      <Place post={post} hasAnswers={kind === "answers" && below.length + more > 0} />
-      <Glide value={{ kind, item }}>
-        {(shown) => shown.kind === "answers" && <Below {...shown.item} />}
+      <Place post={item.post} hasAnswers={kind === "answers" && isFollowed(chain, 0)} />
+      <Glide value={{ kind, chain }}>
+        {(shown) => shown.kind === "answers" && <Below {...shown.chain} />}
       </Glide>
     </>
   );
 }
 
-function Below({ post, below, more }: ReplyItem) {
-  const hasMore = more > 0;
+function Below({ chain, more }: Chain) {
   return (
     <>
-      {below.map((answer, index) => (
-        <Place key={answer.id} post={answer} hasAnswers={index < below.length - 1 || hasMore} />
+      {chain.slice(1).map(({ post, isApart }, index) => (
+        <MakesRoom key={post.id} post={post}>
+          <Place
+            post={post}
+            hasAnswers={isFollowed({ chain, more }, index + 1)}
+            isApart={isApart}
+          />
+        </MakesRoom>
       ))}
-      {hasMore && <MoreAnswers chain={[post, ...below]} count={more} />}
+      <Glide value={{ kind: more > 0 ? "more" : "nothing", chain, more }}>
+        {(shown) => shown.kind === "more" && <MoreAnswers {...shown} />}
+      </Glide>
     </>
   );
+}
+
+const JUST_NOW_MS = 1_000;
+
+/** What was written just now opens. What someone comes back to is simply there. */
+function MakesRoom({ post, children }: { post: Post | Gone; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const writtenAt = isGone(post) ? 0 : Date.parse(post.writtenAt);
+  const open = useEffectEvent(() => {
+    if (box.current && Date.now() - writtenAt < JUST_NOW_MS) void glide(box.current, 0);
+  });
+  useLayoutEffect(() => open(), []);
+  return <div ref={box}>{children}</div>;
 }
 
 interface PlaceProps {
@@ -71,7 +141,6 @@ interface PlaceProps {
   hasAnswers: boolean;
   /** Whether the line goes on to something else. */
   goesOn?: boolean;
-  /** Says whom it answers, when that isn't right above it. */
   isApart?: boolean;
 }
 
@@ -81,13 +150,12 @@ interface PlaceProps {
  */
 function Place({ post, hasAnswers, goesOn = false, isApart = false }: PlaceProps) {
   const isJoined = hasAnswers || goesOn;
-  const isDeleting = useIsDeleting(post.id);
+  const isLeaving = useIsDeleting(post.id);
   const isClosing = useIsClosing(isGone(post) ? "" : post.author.id, true);
   const hasLeft = useHasLeft(post);
   const fold = useFold(post.id);
-  const isDeleted = isDeleting || (isGone(post) && post.gone === "deleted");
   let kind = "shown";
-  if (isDeleted) kind = hasAnswers ? "deleted" : "nothing";
+  if (isLeaving || isDeleted(post)) kind = hasAnswers ? "deleted" : "nothing";
   else if (isGone(post) || isClosing || hasLeft) kind = fold ? "folded" : "nothing";
   return (
     <Glide value={{ kind, post, fold }}>
@@ -251,24 +319,21 @@ function HiddenList({ id }: { id: string }) {
   );
 }
 
-interface MoreAnswersProps {
-  /** The reply and what is shown under it. Any of them can have more answers. */
-  chain: (Post | Gone)[];
-  count: number;
-}
-
 /** The answers that aren't shown yet, which open in place. */
-function MoreAnswers({ chain, count }: MoreAnswersProps) {
+function MoreAnswers({ chain, more }: Chain) {
   const client = useQueryClient();
+  const posts = chain.map(({ post }) => post);
+  const shownTo = (id: string) =>
+    posts.filter((post) => !isGone(post) && post.replyTo?.id === id).length;
   // The last one first, because its answers go on where the line ends.
-  const askable = chain
-    .filter((post, index) => isGone(post) || post.counts.replies > (chain[index + 1] ? 1 : 0))
+  const askable = posts
+    .filter((post) => isGone(post) || post.counts.replies > shownTo(post.id))
     .toReversed();
 
   return (
     <OpensInPlace
-      name={chain[0]?.id ?? ""}
-      words={plural(count, "more reply", "more replies")}
+      name={posts[0]?.id ?? ""}
+      words={plural(more, "more reply", "more replies")}
       load={() =>
         Promise.all(
           askable.map(({ id }) => client.fetchInfiniteQuery(repliesQuery(id, "relevant"))),
@@ -276,13 +341,15 @@ function MoreAnswers({ chain, count }: MoreAnswersProps) {
       }
     >
       {askable.map(({ id }, index) => (
-        <AnswersTo
-          key={id}
-          id={id}
-          shown={chain}
-          follows={id === chain.at(-1)?.id}
-          isLast={index === askable.length - 1}
-        />
+        // One of them can get its first answer later, and is fetched then.
+        <Suspense key={id}>
+          <AnswersTo
+            id={id}
+            shown={posts}
+            follows={id === posts.at(-1)?.id}
+            isLast={index === askable.length - 1}
+          />
+        </Suspense>
       ))}
     </OpensInPlace>
   );
@@ -316,34 +383,14 @@ function AnswersTo({ id, shown, follows, isLast }: AnswersToProps) {
   const items = data.pages.flatMap((page) => page.items).filter(({ post }) => !known.has(post.id));
   return (
     <>
-      {items.map(({ post, below, more }, index) => {
-        const goesOn = !isLast || hasNextPage || index < items.length - 1;
-        return (
-          <div key={post.id}>
-            <Place
-              post={post}
-              hasAnswers={below.length > 0 || more > 0}
-              goesOn={goesOn}
-              isApart={index > 0 || !follows}
-            />
-            {below.map((answer, at) => (
-              <Place
-                key={answer.id}
-                post={answer}
-                hasAnswers={at < below.length - 1 || more > 0}
-                goesOn={goesOn}
-              />
-            ))}
-            {more > 0 && !isGone(post) && (
-              <MoreRow>
-                <Link {...postLink(post)} className={moreClass}>
-                  {plural(more, "more reply", "more replies")}
-                </Link>
-              </MoreRow>
-            )}
-          </div>
-        );
-      })}
+      {items.map((item, index) => (
+        <AnswerTo
+          key={item.post.id}
+          item={item}
+          goesOn={!isLast || hasNextPage || index < items.length - 1}
+          isApart={index > 0 || !follows}
+        />
+      ))}
       {hasNextPage && (
         <MoreRow>
           <Button
@@ -357,5 +404,36 @@ function AnswersTo({ id, shown, follows, isLast }: AnswersToProps) {
         </MoreRow>
       )}
     </>
+  );
+}
+
+interface AnswerToProps {
+  item: ReplyItem;
+  goesOn: boolean;
+  isApart: boolean;
+}
+
+function AnswerTo({ item, goesOn, isApart }: AnswerToProps) {
+  const { chain, more } = useChain(item);
+  return (
+    <div>
+      {chain.map((shown, index) => (
+        <MakesRoom key={shown.post.id} post={shown.post}>
+          <Place
+            post={shown.post}
+            hasAnswers={isFollowed({ chain, more }, index)}
+            goesOn={goesOn}
+            isApart={index === 0 ? isApart : shown.isApart}
+          />
+        </MakesRoom>
+      ))}
+      {more > 0 && !isGone(item.post) && (
+        <MoreRow>
+          <Link {...postLink(item.post)} className={moreClass}>
+            {plural(more, "more reply", "more replies")}
+          </Link>
+        </MoreRow>
+      )}
+    </div>
   );
 }
