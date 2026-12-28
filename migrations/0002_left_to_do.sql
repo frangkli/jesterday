@@ -16,6 +16,8 @@ CREATE TABLE left_to_tell (
   named text[] NOT NULL DEFAULT '{}',
   PRIMARY KEY (post_id, kind)
 );
+-- Finds what is next. Without it Postgres reads all posts for that, whenever many are left.
+CREATE INDEX left_to_tell_next ON left_to_tell (told_to);
 
 -- Files that nothing shows any more, by their key. They are written down in the transaction that
 -- lets go of them and deleted after it, which can fail.
