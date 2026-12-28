@@ -24,16 +24,18 @@ const WHY = {
   },
 } as const satisfies Record<Missing, { title: string; words: string }>;
 
-export function MissingPage({ why }: { why: Missing }) {
+function useWayHome() {
   const navigate = useNavigate();
+  return { label: "Go to the home page", onClick: () => void navigate({ to: "/" }) };
+}
+
+export function MissingPage({ why }: { why: Missing }) {
+  const action = useWayHome();
   const { title, words } = WHY[why];
   return (
     <>
       <TitleHeader title={why === "missing" ? "Not found" : "Post"} back />
-      <Empty
-        title={title}
-        action={{ label: "Go to the home page", onClick: () => void navigate({ to: "/" }) }}
-      >
+      <Empty title={title} action={action}>
         {words}
       </Empty>
     </>
@@ -43,10 +45,11 @@ export function MissingPage({ why }: { why: Missing }) {
 /** For the address of someone who isn't here, or goes by another name now. */
 export function MissingPerson() {
   const { handle } = useParams({ strict: false });
+  const action = useWayHome();
   return (
     <>
       <TitleHeader title="Not found" back />
-      <Empty title={`Nobody is called @${handle}`}>
+      <Empty title={`Nobody is called @${handle}`} action={action}>
         They may have left or changed their handle, or the link may have a mistake in it.
       </Empty>
     </>
