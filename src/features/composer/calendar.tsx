@@ -25,7 +25,7 @@ const WEEKDAY_NAMES = [
 const monthIndex = (date: Date) => date.getFullYear() * 12 + date.getMonth();
 const fromIndex = (index: number) => new Date(Math.floor(index / 12), index % 12, 1);
 
-/** The month that is sliding out has a cursor too, so this asks for the one that is arriving. */
+/** For a moment the month before has a cursor too, so this asks for the one that is arriving. */
 function focusDay(grid: HTMLElement, month: number) {
   grid
     .querySelector<HTMLElement>(`[data-month="${month}"] [data-cursor]`)
@@ -227,20 +227,15 @@ export function Calendar({ value, range, onSelect, onDone, busy }: CalendarProps
                 data-base-ui-swipe-ignore="x"
                 className="relative touch-pan-y"
               >
-                <AnimatePresence initial={false} mode="popLayout" custom={shown.direction}>
+                <AnimatePresence initial={false} mode="popLayout">
                   <m.div
                     key={shown.month}
                     data-month={shown.month}
                     className="grid grid-cols-7"
-                    custom={shown.direction}
-                    variants={{
-                      enter: (from: number) => ({ x: from * 28, opacity: 0 }),
-                      shown: { x: 0, opacity: 1 },
-                      leave: (from: number) => ({ x: from * -28, opacity: 0 }),
-                    }}
-                    initial="enter"
-                    animate="shown"
-                    exit="leave"
+                    initial={{ x: shown.direction * 28, opacity: 0 }}
+                    animate={{ x: 0, opacity: 1 }}
+                    // The last month is gone at once. Its numbers on top of these would be a blur.
+                    exit={{ opacity: 0, transition: { duration: 0 } }}
                     transition={{ x: settle, opacity: quick }}
                   >
                     {weeks(month).map((day) => (
