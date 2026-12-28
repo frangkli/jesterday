@@ -177,7 +177,7 @@ function Tile({
 }: TileProps) {
   const button = useRef<HTMLButtonElement>(null);
   /** Where the finger went down, and where the photo was then. */
-  const start = useRef<{ finger: Point; tile: Point } | null>(null);
+  const start = useRef<{ pointer: number; finger: Point; tile: Point } | null>(null);
   const holding = useRef<ReturnType<typeof setTimeout>>(undefined);
   const isPulled = useRef(false);
 
@@ -191,6 +191,10 @@ function Tile({
     return () => element?.removeEventListener("touchmove", keepStill);
   }, []);
   useEffect(() => () => clearTimeout(holding.current), []);
+  // After every render: when it changes places with another one, the browser lets go of the finger.
+  useLayoutEffect(() => {
+    if (isHeld && start.current) button.current?.setPointerCapture(start.current.pointer);
+  });
 
   const letGo = () => {
     clearTimeout(holding.current);
@@ -198,11 +202,15 @@ function Tile({
     if (isPulled.current) onDrop();
   };
 
-  const onPointerDown = ({ clientX: x, clientY: y, pointerType, button: which }: PointerEvent) => {
+  const onPointerDown = (event: PointerEvent) => {
     isPulled.current = false;
-    if (!canMove || which !== 0) return;
-    start.current = { finger: { x, y }, tile: { x: place.x, y: place.y } };
-    if (pointerType === "mouse") return;
+    if (!canMove || event.button !== 0) return;
+    start.current = {
+      pointer: event.pointerId,
+      finger: { x: event.clientX, y: event.clientY },
+      tile: { x: place.x, y: place.y },
+    };
+    if (event.pointerType === "mouse") return;
     holding.current = setTimeout(() => {
       isPulled.current = true;
       onDrag(place);
@@ -221,7 +229,6 @@ function Tile({
       }
       isPulled.current = true;
     }
-    event.currentTarget.setPointerCapture(event.pointerId);
     onDrag({ x: tile.x + x, y: tile.y + y });
   };
 
