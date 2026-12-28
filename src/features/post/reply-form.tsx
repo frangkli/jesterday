@@ -108,8 +108,8 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
       return;
     }
     const noLink = link !== null && link === closedLink;
-    const answer = { id: newId(), text: text.trim(), media: files, noLink };
-    const sent = sendOffReply(post.id);
+    const answer = { id: written.id ?? newId(), text: text.trim(), media: files, noLink };
+    const sent = sendOffReply(post.id, answer.id);
     reply(post, answer, {
       onDone: () => {
         forgetReply(post.id);

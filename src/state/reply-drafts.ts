@@ -9,9 +9,14 @@ export interface ReplyDraft {
   media: Attachment[];
   /** The link whose preview was closed. */
   closedLink: string | null;
+  /**
+   * What it was sent as when no answer came. It may have arrived all the same, and sent again as it
+   * is, it is still one reply.
+   */
+  id: string | null;
 }
 
-export const EMPTY_REPLY: ReplyDraft = { text: "", media: [], closedLink: null };
+export const EMPTY_REPLY: ReplyDraft = { text: "", media: [], closedLink: null, id: null };
 
 const nameOf = (postId: string) => `reply-1 ${postId}`;
 /** Answers that aren't sent yet, by the post they are for. */
@@ -30,8 +35,8 @@ export function readReply(postId: string) {
   return draft;
 }
 
-function keep(postId: string, { text }: ReplyDraft) {
-  if (text) tabStorage.write(nameOf(postId), JSON.stringify({ text }));
+function keep(postId: string, { text, id }: ReplyDraft) {
+  if (text) tabStorage.write(nameOf(postId), JSON.stringify({ text, id }));
   else tabStorage.remove(nameOf(postId));
 }
 
@@ -40,9 +45,10 @@ function show(postId: string, draft: ReplyDraft) {
   for (const listener of listeners) listener();
 }
 
+/** With other words in it, it is another reply. */
 export function updateReply(postId: string, change: (draft: ReplyDraft) => Partial<ReplyDraft>) {
   const draft = readReply(postId);
-  const next = { ...draft, ...change(draft) };
+  const next = { ...draft, id: null, ...change(draft) };
   keep(postId, next);
   show(postId, next);
 }
@@ -50,8 +56,8 @@ export function updateReply(postId: string, change: (draft: ReplyDraft) => Parti
 const isEmpty = ({ text, media }: ReplyDraft) => text === "" && media.length === 0;
 
 /** Empties the field. The words stay with the tab until `forgetReply`, in case it is loaded again. */
-export function sendOffReply(postId: string) {
-  const sent = readReply(postId);
+export function sendOffReply(postId: string, id: string) {
+  const sent = { ...readReply(postId), id };
   keep(postId, sent);
   show(postId, EMPTY_REPLY);
   return sent;

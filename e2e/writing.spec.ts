@@ -183,7 +183,9 @@ test("what the server refuses comes back, and is never posted twice", async ({ p
   await expect(waiting(page, words)).toHaveCount(1);
 });
 
-test("a reply is out at once, and comes back when it can’t be sent", async ({ page }) => {
+test("a reply is out at once, comes back when no answer does, and is never there twice", async ({
+  page,
+}) => {
   await open(page, "/kofimensah");
   const card = postsOf(page).first();
   const reply = card.getByRole("button", { name: /^Reply/ });
@@ -192,7 +194,15 @@ test("a reply is out at once, and comes back when it can’t be sent", async ({ 
   const words = unique("Right away");
   await dialog.getByRole("textbox", { name: "Your reply" }).pressSequentially(words);
   await dialog.locator("input[type=file]").setInputFiles([photo("coffee.webp")]);
-  await page.route("**/replies", (route) => route.abort(), { times: 1 });
+  // It gets there, and only the answer is lost.
+  await page.route(
+    "**/replies",
+    async (route) => {
+      await route.fetch();
+      await route.abort();
+    },
+    { times: 1 },
+  );
   await dialog.getByRole("button", { name: "Reply now" }).click();
   await expect(page.getByText("Your reply didn’t go out. Check your connection.")).toBeVisible();
   await page.getByRole("button", { name: "Open", exact: true }).click();
@@ -202,7 +212,10 @@ test("a reply is out at once, and comes back when it can’t be sent", async ({ 
   await dialog.getByRole("button", { name: "Reply now" }).click();
   await expect(dialog).toHaveCount(0);
   await page.getByRole("button", { name: "View" }).click();
-  await expect(page.getByRole("region", { name: "Replies" }).getByText(words)).toBeVisible();
+  const answers = page.getByRole("region", { name: "Replies" }).getByText(words);
+  await expect(answers).toBeVisible();
+  await page.reload();
+  await expect(answers).toHaveCount(1);
 });
 
 test("a video is shown at once, and goes out as one", async ({ page }) => {
