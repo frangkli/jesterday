@@ -96,6 +96,8 @@ async function wipe(tx: Database, id: string) {
     .where("id", "=", id)
     .execute();
   for (const table of [
+    // First, because it waits until those who are being told of it right now have their notification.
+    "leftToTell",
     "postPeople",
     "likes",
     "saves",

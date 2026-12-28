@@ -9,6 +9,7 @@ import { DUE_MESSAGES } from "#/shared/schedule.ts";
 import { createWorld, inDays, type World } from "../../../test/world.ts";
 import { refreshLink } from "../media/link.ts";
 import { publishDue } from "./publish.ts";
+import { SLICE, tellSome } from "./tell.ts";
 
 // The real one goes and looks at the page.
 vi.mock("../media/link.ts", () => ({ refreshLink: vi.fn<() => void>() }));
@@ -205,6 +206,82 @@ test("two processes at once put no post behind a moment that a feed already cove
   expect(rows.length + count).toBe(2);
 });
 
+describe("very many who asked to be told", () => {
+  const many = 2 * SLICE + 5;
+  const listen = () =>
+    sql`
+      WITH fan AS (
+        INSERT INTO users (id, handle, name)
+        SELECT 'fan' || n, 'fan' || n, 'Fan' FROM generate_series(1, ${many}) n RETURNING id
+      )
+      INSERT INTO follows (follower_id, followed_id, notified) SELECT id, ${ann}, true FROM fan`.execute(
+      world.db,
+    );
+  const told = async (kind: string) => {
+    const { rows } = await sql<{ times: number; people: number }>`
+      SELECT count(*)::int AS times, count(DISTINCT user_id)::int AS people
+      FROM notifications WHERE kind = ${kind}`.execute(world.db);
+    return rows[0];
+  };
+
+  test("hear of a post once each, after it is out, from any number of processes", async () => {
+    await listen();
+    await world.as(ann).posts.schedule(write({ parts: [{ text: "Hello @fan7" }] }));
+    await world.db.updateTable("posts").set({ dueAt: new Date() }).execute();
+    expect(await publishDue(world.db)).toBe(1);
+    expect(await world.told()).toEqual(["ann: published", "fan7: mention by ann"]);
+
+    // One of them breaks down in the middle of a slice.
+    const complaints = vi.spyOn(console, "error").mockReturnValue();
+    await sql`
+      CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+        RAISE EXCEPTION 'broken';
+      END $$`.execute(world.db);
+    await sql`
+      CREATE TRIGGER refuse BEFORE INSERT ON notifications
+      FOR EACH ROW WHEN (NEW.user_id = 'fan500') EXECUTE FUNCTION refuse()`.execute(world.db);
+    while (await tellSome(world.db));
+    const { times } = (await told("post"))!;
+    expect(times % SLICE).toBe(0);
+    expect(times).toBeLessThan(many);
+    expect(complaints).toHaveBeenCalledOnce();
+    complaints.mockRestore();
+    await sql`DROP FUNCTION refuse CASCADE`.execute(world.db);
+
+    vi.spyOn(Date, "now").mockReturnValueOnce(Date.now() + 61_000);
+    const tell = async () => {
+      while (await tellSome(world.db));
+    };
+    await Promise.all([tell(), tell(), tell()]);
+    await tell();
+    expect(await told("post")).toEqual({ times: many - 1, people: many - 1 });
+  });
+
+  test("hear nothing of a post that is deleted meanwhile", async () => {
+    await listen();
+    const { id } = await world.as(ann).posts.schedule(write());
+    await world.db.updateTable("posts").set({ dueAt: new Date() }).execute();
+    await publishDue(world.db);
+    await tellSome(world.db);
+    await Promise.all([tellSome(world.db), world.as(ann).posts.remove({ id })]);
+    while (await tellSome(world.db));
+    expect(await world.told()).toEqual([]);
+  });
+
+  test("do not hold up a few others", async () => {
+    await listen();
+    await world.as(cat).people.follow({ id: bob, on: true });
+    await world.as(cat).people.notify({ id: bob, on: true });
+    await world.as(ann).posts.schedule(write());
+    await world.as(bob).posts.schedule(write());
+    await world.db.updateTable("posts").set({ dueAt: new Date() }).execute();
+    await publishDue(world.db);
+    await tellSome(world.db);
+    await tellSome(world.db);
+    expect(await world.told()).toContain("cat: post by Bob");
+  });
+});
+
 describe("a poll", () => {
   test("ends once, for its author and everyone who voted", async () => {
     const { id } = await world
@@ -216,11 +293,11 @@ describe("a poll", () => {
     await world.as(bob).posts.vote({ id, choice: 1 });
     await world.as(cat).posts.vote({ id, choice: 1 });
     await world.db.insertInto("mutes").values({ muterId: cat, mutedId: ann }).execute();
-    await publishDue(world.db);
+    await world.publish();
     expect(await world.told()).toEqual(["ann: published"]);
 
     await world.db.updateTable("posts").set({ pollClosesAt: new Date() }).execute();
-    await Promise.all([publishDue(world.db), publishDue(world.db), publishDue(world.db)]);
+    await Promise.all([world.publish(), world.publish(), world.publish()]);
     expect(await world.told()).toEqual(["Bob: poll by ann", "ann: poll", "ann: published"]);
     expect((await world.heard()).filter((event) => event.kind === "inbox")).toHaveLength(3);
   });

@@ -2,6 +2,7 @@ import { db } from "../db.ts";
 import { env } from "../env.ts";
 import { cleanUpHourly } from "../media/clean-up.ts";
 import { BATCH, publishDue } from "./publish.ts";
+import { tellSome } from "./tell.ts";
 
 /** Longer than one round may take, however much the database makes us wait. */
 const TOO_LATE_MS = 60_000;
@@ -17,11 +18,13 @@ export function startPublisher() {
 
   async function tick() {
     try {
-      let count: number;
+      let isBusy: boolean;
       do {
-        count = await publishDue(db());
+        isBusy = (await publishDue(db())) === BATCH;
         lastRound = Date.now();
-      } while (count === BATCH && !stopped);
+        // Between two rounds, so that no post waits until very many people have heard of another.
+        isBusy = (await tellSome(db())) || isBusy;
+      } while (isBusy && !stopped);
     } catch (error) {
       console.error("[publisher]", error);
     }

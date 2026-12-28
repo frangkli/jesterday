@@ -51,6 +51,12 @@ export async function notify(tx: Database, notices: readonly Notice[]) {
           JOIN posts ON muted_conversations.root_id = coalesce(posts.root_id, posts.id)
           WHERE muted_conversations.user_id = "to" AND posts.id = "postId"
         )
+        -- Those who asked to hear of every post come last, when some were already told that it names them.
+        AND (kind <> 'post' OR NOT EXISTS (
+          SELECT FROM notifications earlier
+          WHERE earlier.user_id = "to" AND earlier.kind IN ('quote', 'mention', 'tag')
+            AND earlier.actor_id = "actorId" AND earlier.post_id = "postId"
+        ))
       ON CONFLICT DO NOTHING
       RETURNING user_id
     )

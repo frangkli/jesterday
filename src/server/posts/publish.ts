@@ -13,18 +13,27 @@ import type { StoredPart } from "./parts.ts";
 
 export const BATCH = 100;
 
-/** Posts that could not go out, and when that was. */
+/** Posts that something went wrong with, and when that was. They must not hold up the others. */
 const failed = new Map<string, number>();
 const TRY_AGAIN = 60_000;
 
-/** Posts that are due, without the ones that just failed: those must not hold up the others. */
+/** Lets go of a post for a minute, and says which one and why. */
+export function setAside(id: string, what: string, error: unknown) {
+  failed.set(id, Date.now());
+  console.error(`[publisher] ${id}: ${what}:`, error);
+}
+
+export function notSetAside(id: "id" | "postId") {
+  for (const [post, at] of failed) if (Date.now() - at > TRY_AGAIN) failed.delete(post);
+  return sql<boolean>`${sql.ref(id)} <> ALL(${[...failed.keys()]})`;
+}
+
 export function selectDue(db: Database) {
-  for (const [id, at] of failed) if (Date.now() - at > TRY_AGAIN) failed.delete(id);
   return db
     .selectFrom("posts")
     .where("publishedAt", "is", null)
     .where("dueAt", "<=", sql<Date>`now()`)
-    .where(sql<boolean>`id <> ALL(${[...failed.keys()]})`)
+    .where(notSetAside("id"))
     .orderBy("dueAt")
     .orderBy("id");
 }
@@ -41,7 +50,6 @@ export async function publishDue(db: Database, limit = BATCH) {
     console.error("[publisher] trying one by one, because together they failed:", error);
     return publishOneByOne(db, limit);
   });
-  await transact(db, (tx) => announceEndedPolls(tx, limit));
   // A page may have changed since the post was written.
   for (const link of links) refreshLink(db, link);
   return count;
@@ -57,8 +65,7 @@ async function publishOneByOne(db: Database, limit: number) {
       );
       for (const link of batch.links) links.add(link);
     } catch (error) {
-      failed.set(id, Date.now());
-      console.error(`[publisher] ${id} can’t go out:`, error);
+      setAside(id, "it can’t go out", error);
     }
   return { count: due.length, links };
 }
@@ -91,6 +98,7 @@ async function publishBatch(tx: Database, posts: DuePosts) {
     out.filter((post) => !post.repostOfId).map((post) => post.id),
   );
   await notify(tx, await noticesFor(tx, out, targets));
+  await leaveToTell(tx, out);
   await markPublished(tx, due, new Set(out.map((post) => post.id)));
   await announce(
     tx,
@@ -171,17 +179,6 @@ async function noticesFor(tx: Database, out: Due[], targets: Targets) {
     .orderBy("how")
     .execute();
   const byPost = Map.groupBy(people, (person) => person.postId);
-  const listeners = await tx
-    .selectFrom("follows")
-    .select(["followerId", "followedId"])
-    .where("notified", "=", true)
-    .where(
-      "followedId",
-      "in",
-      out.map((post) => post.authorId),
-    )
-    .execute();
-  const byAuthor = Map.groupBy(listeners, (follow) => follow.followedId);
 
   return out.flatMap(({ id, authorId, quoteId, repostOfId }): Notice[] => {
     if (repostOfId)
@@ -206,14 +203,17 @@ async function noticesFor(tx: Database, out: Due[], targets: Targets) {
         actorId: authorId,
         postId: id,
       })),
-      ...(byAuthor.get(authorId) ?? []).map(({ followerId }): Notice => ({
-        to: followerId,
-        kind: "post",
-        actorId: authorId,
-        postId: id,
-      })),
     ];
   });
+}
+
+/** Whoever asked to be told hears of it from tell.ts, because they can be very many. */
+async function leaveToTell(tx: Database, out: Due[]) {
+  await sql`
+    INSERT INTO left_to_tell (post_id, kind)
+    SELECT id, 'post' FROM posts
+    WHERE id = ANY(${out.map(({ id }) => id)}) AND kind = 'post'
+      AND EXISTS (SELECT FROM follows WHERE followed_id = author_id AND notified)`.execute(tx);
 }
 
 /**
@@ -260,39 +260,4 @@ async function markPublished(tx: Database, due: Due[], out: Set<string>) {
     SELECT tag.tag, due.id, due."authorId", tag."shownAs", moment.at
     FROM due, moment, jsonb_to_recordset(due.tags) AS tag(tag text, "shownAs" text)
   `.execute(tx);
-}
-
-async function announceEndedPolls(tx: Database, limit: number) {
-  const ended = await tx
-    .selectFrom("posts")
-    .select(["id", "authorId"])
-    .where("pollClosesAt", "<=", sql<Date>`now()`)
-    .where("pollAnnounced", "=", false)
-    .limit(limit)
-    .forNoKeyUpdate()
-    .skipLocked()
-    .execute();
-  if (ended.length === 0) return;
-  const ids = ended.map((poll) => poll.id);
-  await tx.updateTable("posts").set({ pollAnnounced: true }).where("id", "in", ids).execute();
-  const votes = await tx
-    .selectFrom("pollVotes")
-    .select(["postId", "userId"])
-    .where("postId", "in", ids)
-    .execute();
-  const authors = new Map(ended.map(({ id, authorId }) => [id, authorId]));
-  await notify(tx, [
-    ...ended.map(({ id, authorId }): Notice => ({
-      to: authorId,
-      kind: "poll",
-      actorId: null,
-      postId: id,
-    })),
-    ...votes.map(({ postId, userId }): Notice => ({
-      to: userId,
-      kind: "poll",
-      actorId: authors.get(postId)!,
-      postId,
-    })),
-  ]);
 }

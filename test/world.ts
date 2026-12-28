@@ -15,6 +15,7 @@ import { newKey } from "#/server/media/file.ts";
 import { storage } from "#/server/media/storage.ts";
 import type { StoredPart } from "#/server/posts/parts.ts";
 import { publishDue } from "#/server/posts/publish.ts";
+import { tellSome } from "#/server/posts/tell.ts";
 import { newId } from "#/shared/id.ts";
 
 import { createDatabase } from "./database.ts";
@@ -113,7 +114,7 @@ export async function createWorld() {
       return { id, key };
     },
 
-    /** Lets years go by for everything that waits, then publishes it. */
+    /** Lets years go by for everything that waits, then publishes it and tells everyone. */
     async publish() {
       // Locked in the order the app uses, so that tests can do this while other things happen.
       const age = sql`
@@ -123,7 +124,9 @@ export async function createWorld() {
         UPDATE posts SET due_at = due_at - interval '2 years' FROM waiting
         WHERE posts.id = waiting.id`;
       await transact(db(), (tx) => age.execute(tx));
-      return publishDue(db());
+      const count = await publishDue(db());
+      while (await tellSome(db()));
+      return count;
     },
 
     /** What was announced since the last call. */

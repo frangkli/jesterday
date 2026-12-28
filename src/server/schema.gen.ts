@@ -39,6 +39,12 @@ export interface HiddenPosts {
   createdAt: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
+export interface LeftToTell {
+  postId: string;
+  kind: string;
+  toldTo: ColumnType<string, string | undefined, string>;
+}
+
 export interface Likes {
   userId: string;
   postId: string;
@@ -204,6 +210,7 @@ export interface DB {
   follows: Follows;
   hashtags: Hashtags;
   hiddenPosts: HiddenPosts;
+  leftToTell: LeftToTell;
   likes: Likes;
   linkCards: LinkCards;
   listFollows: ListFollows;
