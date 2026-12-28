@@ -290,30 +290,32 @@ function OthersItems({ post, folds }: { post: PlainPost; folds: boolean }) {
   const say = (fold: Fold) =>
     folds ? foldPost(post.id, fold) : toast(fold.words, { label: "Undo", onClick: fold.undo });
 
-  const muteAuthor = () => {
-    mute(author, true);
-    say({ words: `Muted ${author.name}`, undo: () => mute(author, false) });
-  };
+  const muteAuthor = () =>
+    mute(author, true, () =>
+      say({ words: `Muted ${author.name}`, undo: () => mute(author, false) }),
+    );
   const blockAuthor = () =>
-    askToBlock(author, () => {
-      block(author, true);
-      say({ words: `Blocked ${author.name}`, undo: () => block(author, false) });
-    });
+    askToBlock(author, () =>
+      block(author, true, () =>
+        say({ words: `Blocked ${author.name}`, undo: () => block(author, false) }),
+      ),
+    );
   const thank = () => {
     if (!canHide) {
       const mutes = { label: `Mute @${author.handle}`, onClick: muteAuthor };
       toast("Thanks for telling us", isMuted ? undefined : mutes);
       return;
     }
-    hide(post, true);
-    say({
-      words: "Thanks for telling us. You won’t see this post again",
-      undo: () => hide(post, false),
-      more: [
-        { label: `Mute @${author.handle}`, onClick: muteAuthor },
-        { label: "Block", onClick: blockAuthor },
-      ],
-    });
+    hide(post, true, () =>
+      say({
+        words: "Thanks for telling us. You won’t see this post again",
+        undo: () => hide(post, false),
+        more: [
+          { label: `Mute @${author.handle}`, onClick: muteAuthor },
+          { label: "Block", onClick: blockAuthor },
+        ],
+      }),
+    );
   };
 
   return (
@@ -321,10 +323,11 @@ function OthersItems({ post, folds }: { post: PlainPost; folds: boolean }) {
       {canHide && (
         <MenuItem
           icon={<EyeOffIcon />}
-          onClick={() => {
-            hide(post, true);
-            say({ words: "You won’t see this post again", undo: () => hide(post, false) });
-          }}
+          onClick={() =>
+            hide(post, true, () =>
+              say({ words: "You won’t see this post again", undo: () => hide(post, false) }),
+            )
+          }
         >
           Not interested
         </MenuItem>
@@ -332,11 +335,12 @@ function OthersItems({ post, folds }: { post: PlainPost; folds: boolean }) {
       {hidReply !== undefined && (
         <MenuItem
           icon={hidReply ? <EyeIcon /> : <EyeOffIcon />}
-          onClick={() => {
-            hideReply(post, !hidReply);
-            if (hidReply) toast("This reply is back in the conversation");
-            else say({ words: "You hid this reply", undo: () => hideReply(post, false) });
-          }}
+          onClick={() =>
+            hideReply(post, !hidReply, () => {
+              if (hidReply) toast("This reply is back in the conversation");
+              else say({ words: "You hid this reply", undo: () => hideReply(post, false) });
+            })
+          }
         >
           {hidReply ? "Show reply again" : "Hide reply"}
         </MenuItem>
@@ -345,9 +349,8 @@ function OthersItems({ post, folds }: { post: PlainPost; folds: boolean }) {
       <MenuItem
         icon={<MuteIcon />}
         onClick={() => {
-          if (!isMuted) return muteAuthor();
-          mute(author, false);
-          toast(`Unmuted ${author.name}`);
+          if (isMuted) mute(author, false, () => toast(`Unmuted ${author.name}`));
+          else muteAuthor();
         }}
       >
         {isMuted ? "Unmute" : "Mute"} @{author.handle}
@@ -401,10 +404,11 @@ function KnownFollowItem({ profile }: { profile: Profile }) {
   return (
     <MenuItem
       icon={isFollowing ? <UnfollowIcon /> : <FollowIcon />}
-      onClick={() => {
-        follow(person);
-        toast(`${isFollowing ? "No longer following" : "Following"} ${person.name}`);
-      }}
+      onClick={() =>
+        follow(person, () =>
+          toast(`${isFollowing ? "No longer following" : "Following"} ${person.name}`),
+        )
+      }
     >
       {isFollowing ? "Unfollow" : "Follow"} @{person.handle}
     </MenuItem>

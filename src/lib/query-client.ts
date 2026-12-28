@@ -33,6 +33,9 @@ export const createQueryClient = () =>
         retry: (failures, error) =>
           !import.meta.env.SSR && navigator.onLine && failures < 2 && !isFinal(error),
       },
+      // Without a connection a change fails at once, and whoever made it hears about it. Otherwise it
+      // would wait in the memory of the page, look like it was done, and go when the tab is closed.
+      mutations: { networkMode: "always" },
     },
     mutationCache: new MutationCache({
       onError: (error, _variables, _result, { meta }) => {

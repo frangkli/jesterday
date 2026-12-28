@@ -18,7 +18,7 @@ import {
 } from "#/state/draft.ts";
 import { AlreadyPosted, useSchedule } from "#/state/scheduled.ts";
 
-/** Schedules what is being written, and says when it goes out. Returns that moment. */
+/** Schedules what is being written, and says when it goes out once that is certain. Returns the moment. */
 export function usePost() {
   const navigate = useNavigate();
   const compose = useCompose();
@@ -45,10 +45,6 @@ export function usePost() {
     const draft = sendOff();
     const clock = { now: new Date(), timeZone };
     const due = dueOf(draft, clock);
-    schedule(draft, due, {
-      onDone: () => forgetDraft(draft.id),
-      onError: (error) => onError(draft, error),
-    });
     const first = draft.parts.find((part) => !isEmptyPart(part));
     const words =
       first &&
@@ -56,11 +52,15 @@ export function usePost() {
         first.text,
         first.media.map(({ shown }) => shown),
       );
-    toastWait(
-      `Goes out ${formatWeekday(due, clock)} at ${formatTime(due, clock)}`,
-      { words: words || "Your post", writtenAt: clock.now, dueAt: due, isOver: false, clock },
-      { label: "View", onClick: () => void navigate({ to: "/scheduled" }) },
-    );
+    const onDone = () => {
+      forgetDraft(draft.id);
+      toastWait(
+        `Goes out ${formatWeekday(due, clock)} at ${formatTime(due, clock)}`,
+        { words: words || "Your post", writtenAt: clock.now, dueAt: due, isOver: false, clock },
+        { label: "View", onClick: () => void navigate({ to: "/scheduled" }) },
+      );
+    };
+    schedule(draft, due, { onDone, onError: (error) => onError(draft, error) });
     return due;
   };
 }

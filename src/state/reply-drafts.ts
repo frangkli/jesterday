@@ -13,7 +13,7 @@ export interface ReplyDraft {
 
 export const EMPTY_REPLY: ReplyDraft = { text: "", media: [], closedLink: null };
 
-const nameOf = (postId: string) => `reply ${postId}`;
+const nameOf = (postId: string) => `reply-1 ${postId}`;
 /** Answers that aren't sent yet, by the post they are for. */
 const drafts = new Map<string, ReplyDraft>();
 const listeners = new Set<() => void>();
@@ -22,20 +22,56 @@ const listeners = new Set<() => void>();
 export function readReply(postId: string) {
   const known = drafts.get(postId);
   if (known) return known;
-  const text = tabStorage.read(nameOf(postId));
-  const draft = text ? { ...EMPTY_REPLY, text } : EMPTY_REPLY;
+  const draft: ReplyDraft = {
+    ...EMPTY_REPLY,
+    ...JSON.parse(tabStorage.read(nameOf(postId)) ?? "{}"),
+  };
   drafts.set(postId, draft);
   return draft;
+}
+
+function keep(postId: string, { text }: ReplyDraft) {
+  if (text) tabStorage.write(nameOf(postId), JSON.stringify({ text }));
+  else tabStorage.remove(nameOf(postId));
+}
+
+function show(postId: string, draft: ReplyDraft) {
+  drafts.set(postId, draft);
+  for (const listener of listeners) listener();
 }
 
 export function updateReply(postId: string, change: (draft: ReplyDraft) => Partial<ReplyDraft>) {
   const draft = readReply(postId);
   const next = { ...draft, ...change(draft) };
-  drafts.set(postId, next);
-  if (next.text) tabStorage.write(nameOf(postId), next.text);
-  else tabStorage.remove(nameOf(postId));
-  for (const listener of listeners) listener();
+  keep(postId, next);
+  show(postId, next);
 }
+
+const isEmpty = ({ text, media }: ReplyDraft) => text === "" && media.length === 0;
+
+/** Empties the field. The words stay with the tab until `forgetReply`, in case it is loaded again. */
+export function sendOffReply(postId: string) {
+  const sent = readReply(postId);
+  keep(postId, sent);
+  show(postId, EMPTY_REPLY);
+  return sent;
+}
+
+/** The server has what was sent. */
+export function forgetReply(postId: string) {
+  if (isEmpty(readReply(postId))) tabStorage.remove(nameOf(postId));
+}
+
+/** Puts back what didn't get there, before anything that was written since. */
+export const bringBackReply = (postId: string, sent: ReplyDraft) =>
+  updateReply(postId, (now) =>
+    isEmpty(now)
+      ? sent
+      : {
+          text: [sent.text, now.text].filter(Boolean).join("\n\n"),
+          media: [...sent.media, ...now.media],
+        },
+  );
 
 function subscribe(listener: () => void) {
   listeners.add(listener);

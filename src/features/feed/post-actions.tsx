@@ -135,9 +135,10 @@ export function useToggleSaved() {
   const signInFirst = useSignInFirst();
   return (post: PlainPost) => {
     if (signInFirst()) return;
-    save(post);
-    if (post.mine.saved) toast("Removed from saved");
-    else toast("Saved", { label: "View", onClick: () => void navigate({ to: "/saved" }) });
+    save(post, () => {
+      if (post.mine.saved) toast("Removed from saved");
+      else toast("Saved", { label: "View", onClick: () => void navigate({ to: "/saved" }) });
+    });
   };
 }
 

@@ -3,7 +3,7 @@ import { useMemo } from "react";
 
 import { api } from "#/lib/api.ts";
 import { isGone } from "#/lib/cache.ts";
-import { usePendingChanges, useSend } from "#/lib/changes.ts";
+import { type Outcome, usePendingChanges, useSend } from "#/lib/changes.ts";
 import { readMe, useMe } from "#/lib/me.ts";
 import { refreshOwn } from "#/lib/posts.ts";
 import { linkQuery, scheduledQuery } from "#/lib/queries.ts";
@@ -71,11 +71,6 @@ export class AlreadyPosted extends Error {
 const wordsOf = (parts: { text: string }[]) =>
   parts.map(({ text }) => (isBlank(text) ? "" : text.normalize("NFC").trimEnd())).join("\n");
 
-interface Outcome {
-  onDone: () => void;
-  onError: (error: Error) => void;
-}
-
 /** Schedules what is in a draft. It is among the others at once, see `useWaiting`. */
 export function useSchedule() {
   const send = useSend();
@@ -88,8 +83,6 @@ export function useSchedule() {
       const { parts, quoteId, replyPolicy, sensitive, tagged } = toBody(written);
       change(toItem(client, written, dueAt, author), {
         mutationKey: KEY,
-        // Without a connection it fails now, and not whenever there is one again.
-        networkMode: "always",
         mutationFn: async () => {
           const saved = await api.posts.schedule({
             id: draft.id,

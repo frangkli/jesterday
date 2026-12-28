@@ -50,6 +50,13 @@ export function useSignInFirst() {
   };
 }
 
+/** For words that say what became of a change. What it does on the page shows before that. */
+export interface Outcome {
+  /** The server has it. Until then nothing says that it is done, because it may still fail. */
+  onDone: () => void;
+  onError: (error: Error) => void;
+}
+
 /** Sends a change, or leads to the sign-in page. Give changes to one thing the same `scope`. */
 export function useSend(): (change: (send: Send, client: QueryClient) => void) => void {
   const client = useQueryClient();

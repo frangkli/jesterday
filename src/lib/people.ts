@@ -53,7 +53,7 @@ export const useIsClosing = (personId: string, isSelective: boolean) =>
 /** Follows someone, or stops. Quick taps reach the server in order. */
 export function useFollow() {
   const send = useSend();
-  return (person: PersonCard) =>
+  return (person: PersonCard, onDone?: () => void) =>
     send((change, client) => {
       const on = !person.relation?.following;
       const followers = person.followers + (on ? 1 : -1);
@@ -73,6 +73,7 @@ export function useFollow() {
               }));
             // It has other people in it now, so it starts afresh the next time it is opened.
             client.removeQueries({ queryKey: feedQuery("following").queryKey, type: "inactive" });
+            onDone?.();
           },
           meta: { failed: `You ${on ? "aren’t" : "still"} following ${person.name}.` },
         },

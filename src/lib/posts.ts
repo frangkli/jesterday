@@ -34,7 +34,7 @@ import {
   reopenRows,
   type ShownRow,
 } from "./cache.ts";
-import { usePendingChanges, useSend } from "./changes.ts";
+import { type Outcome, usePendingChanges, useSend } from "./changes.ts";
 import { readMe, refreshMe } from "./me.ts";
 import { useIsClosing } from "./people.ts";
 import { profileQuery, savedQuery, scheduledQuery, selectiveKeys } from "./queries.ts";
@@ -140,7 +140,7 @@ export function useLike() {
 
 export function useSave() {
   const send = useSend();
-  return (post: PlainPost) =>
+  return (post: PlainPost, onDone?: () => void) =>
     send((change, client) => {
       const on = !post.mine.saved;
       change(
@@ -157,6 +157,7 @@ export function useSave() {
             }));
             // Its place in the list of saved posts is the server's to say.
             void client.invalidateQueries({ queryKey: savedQuery.queryKey, refetchType: "none" });
+            onDone?.();
           },
           meta: { failed: on ? "That didn’t get saved." : "It’s still in your saved posts." },
         },
@@ -194,7 +195,7 @@ export function refreshOwn(client: QueryClient) {
   ]);
 }
 
-/** Schedules a repost. `onDone` runs once it is certain, for the words that say so. */
+/** Schedules a repost. */
 export function useRepost() {
   const send = useSend();
   return (post: PlainPost, dueAt: Date, onDone?: () => void) =>
@@ -298,7 +299,7 @@ export function useDeletePost() {
 /** "Not interested": closes it in your feeds, or brings it back. */
 export function useHidePost() {
   const send = useSend();
-  return (post: PlainPost, on: boolean) =>
+  return (post: PlainPost, on: boolean, onDone?: () => void) =>
     send((change, client) => {
       const isIt = (row: PostRow) => row.post.id === post.id;
       change(
@@ -307,7 +308,11 @@ export function useHidePost() {
           mutationKey: keyOf(post.id),
           scope: { id: `hide ${post.id}` },
           mutationFn: () => api.posts.hide({ id: post.id, on }),
-          onSuccess: () => (on ? closeRows(client, isIt, selectiveKeys) : reopenRows(client, isIt)),
+          onSuccess: () => {
+            if (on) closeRows(client, isIt, selectiveKeys);
+            else reopenRows(client, isIt);
+            onDone?.();
+          },
           meta: { failed: on ? "The post is still in your feed." : "The post is still hidden." },
         },
       );
@@ -317,7 +322,7 @@ export function useHidePost() {
 /** Hides a reply in a conversation you started, from everyone, or shows it again. */
 export function useHideReply() {
   const send = useSend();
-  return (post: PlainPost, on: boolean) =>
+  return (post: PlainPost, on: boolean, onDone?: () => void) =>
     send((change, client) =>
       change(
         { kind: "hideReply", on },
@@ -335,6 +340,7 @@ export function useHideReply() {
             void client.invalidateQueries({
               queryKey: orpc.posts.replies.key({ input: on ? { id, only: "hidden" } : { id } }),
             });
+            onDone?.();
           },
           meta: { failed: on ? "The reply is still there." : "The reply is still hidden." },
         },
@@ -473,7 +479,7 @@ const sentQuery = (postId: string) =>
 /** What was written is lost here, so `onError` has to bring it back. */
 export function useReply() {
   const send = useSend();
-  return (post: PlainPost, reply: PendingReply, onError: (error: Error) => void) =>
+  return (post: PlainPost, reply: PendingReply, { onDone, onError }: Outcome) =>
     send((change, client) => {
       const replies = post.counts.replies + 1;
       change(
@@ -494,6 +500,7 @@ export function useReply() {
               ...cached,
               counts: { ...counts, replies: Math.max(counts.replies, replies) },
             }));
+            onDone();
           },
           onError,
         },

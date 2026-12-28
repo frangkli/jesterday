@@ -30,7 +30,14 @@ import { newId } from "#/shared/id.ts";
 import { isBlank } from "#/shared/text.ts";
 import { useCompose } from "#/state/compose.tsx";
 import { lastLink, remainingIn, withAttachment } from "#/state/draft.ts";
-import { EMPTY_REPLY, readReply, updateReply, useReplyDraft } from "#/state/reply-drafts.ts";
+import {
+  bringBackReply,
+  forgetReply,
+  readReply,
+  sendOffReply,
+  updateReply,
+  useReplyDraft,
+} from "#/state/reply-drafts.ts";
 import { AutoHeight } from "#/ui/auto-height.tsx";
 import { Avatar } from "#/ui/avatar.tsx";
 import { Button } from "#/ui/button.tsx";
@@ -102,23 +109,26 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
     }
     const noLink = link !== null && link === closedLink;
     const answer = { id: newId(), text: text.trim(), media: files, noLink };
-    reply(post, answer, (error) => {
-      // What was written comes back, unless there is something new by then.
-      updateReply(post.id, (now) => (now.text || now.media.length > 0 ? {} : written));
-      const words = explain(error, "Your reply didn’t go out. Check your connection.");
-      toast(
-        words,
-        isOnPage ? undefined : { label: "Open", onClick: () => setAnswering(post) },
-        "note",
-      );
+    const sent = sendOffReply(post.id);
+    reply(post, answer, {
+      onDone: () => {
+        forgetReply(post.id);
+        // On its page it stands right below.
+        if (!isOnPage)
+          toast(`Replied to ${post.author.name}`, {
+            label: "View",
+            onClick: () => void navigate(postLink(post)),
+          });
+      },
+      onError: (error) => {
+        bringBackReply(post.id, sent);
+        const words = explain(error, "Your reply didn’t go out. Check your connection.");
+        const open = { label: "Open", onClick: () => setAnswering(post) };
+        // Not needed while the box is still there.
+        toast(words, isOnPage && field.current ? undefined : open, "note");
+      },
     });
-    update(EMPTY_REPLY);
     if (isOnPage) field.current?.focus();
-    else
-      toast(`Replied to ${post.author.name}`, {
-        label: "View",
-        onClick: () => void navigate(postLink(post)),
-      });
     onSent?.();
   };
 
