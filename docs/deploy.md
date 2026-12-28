@@ -198,7 +198,7 @@ On a server they are in `deploy/.env`, on Railway in the variables of `web`, and
 
 ### A bucket
 
-A photo can have 25 MB and a video 100 MB, so a lively site fills a small disk. Any storage that speaks S3 will do, if it has an address for each bucket, such as `media.s3.example.com`. `BUCKET_ENDPOINT` is that address without the bucket, `https://s3.example.com`. `BUCKET_REGION` is `auto` when you leave it out.
+A photo can have 25 MB and a video 100 MB, so a lively site fills a small disk. Any storage that speaks S3 will do. `BUCKET_ENDPOINT` is its address without the bucket, such as `https://s3.example.com`. `BUCKET_REGION` is `auto` when you leave it out. Most services have an address for each bucket, such as `media.s3.example.com`. For one that puts the name behind it, `s3.example.com/media`, as MinIO does, set `BUCKET_PATH_STYLE=true`.
 
 Browsers send files there themselves, so the bucket has to allow `GET`, `HEAD` and `PUT` from your `APP_URL`, with any header, in its CORS rules. The bucket itself stays private.
 
