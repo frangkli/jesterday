@@ -81,6 +81,17 @@ test("what someone changed is not thrown away by a slip, not even by Back", asyn
   await question.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog.getByLabel(/^Bio/)).toHaveValue("Half a sentence");
 
+  // Cropping a photo is a step of its own, and leaving it ends only that.
+  const photo = dialog.getByLabel("Change photo");
+  for (const leave of [() => page.keyboard.press("Escape"), () => page.goBack()]) {
+    await photo.setInputFiles(PHOTO);
+    await expect(dialog.getByRole("group", { name: /^Position of the picture/ })).toBeFocused();
+    await leave();
+    await expect(photo).toBeFocused();
+    await expect(dialog.getByRole("button", { name: "Use it" })).toHaveCount(0);
+  }
+  await expect(dialog.getByLabel(/^Bio/)).toHaveValue("Half a sentence");
+
   await page.goBack();
   await question.getByRole("button", { name: "Discard" }).click();
   await expect(dialog).toHaveCount(0);

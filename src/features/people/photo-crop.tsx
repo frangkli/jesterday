@@ -36,6 +36,8 @@ export function PhotoCrop({ picture, url, shape, onDone, onCancel }: PhotoCropPr
 
   useEffect(() => {
     if (!stage.current || !frame.current || !image.current) return;
+    // It is still sliding in, and scrolling to it would put it in the wrong place.
+    stage.current.focus({ preventScroll: true });
     return mover.attach(stage.current, frame.current, image.current);
   }, [mover]);
 
