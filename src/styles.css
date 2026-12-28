@@ -811,6 +811,9 @@
   [role="switch"] {
     border: 1px solid;
   }
+  .hairline {
+    border-bottom: 1px solid;
+  }
   .bg-solid:not([data-disabled]),
   [role="switch"][data-checked],
   [role="tablist"] > [role="presentation"] {
