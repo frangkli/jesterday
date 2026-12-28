@@ -5,17 +5,22 @@ import { readMe } from "./me.ts";
 
 /** After this long nobody is waiting for the page itself any more. */
 const LATER_MS = 2_000;
+/** Asking for all of them at once would hold up a phone for as long as it takes to notice. */
+const APART_MS = 20;
 
 /**
  * Pages come in files of their own. Once the first one is there, someone who is signed in gets the
  * others as well, so that they open at once, also without a connection.
  */
 export function fetchPages(router: AnyRouter, client: QueryClient) {
-  setTimeout(() => {
-    if (!readMe(client)?.person) return;
-    for (const route of Object.values(router.routesById))
-      if (route.id.startsWith("/_app")) void router.loadRouteChunk(route);
-  }, LATER_MS);
+  const pages = Object.values(router.routesById).filter(({ id }) => id.startsWith("/_app"));
+  for (const [index, page] of pages.entries())
+    setTimeout(
+      () => {
+        if (readMe(client)?.person) void router.loadRouteChunk(page);
+      },
+      LATER_MS + index * APART_MS,
+    );
 
   // When one doesn't come, the router loads the site again, in case there is a newer one. Without a
   // connection that ends on the browser's own page, and ours says what is going on.
