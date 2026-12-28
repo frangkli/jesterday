@@ -23,7 +23,8 @@ function describe(error: unknown): string {
   return [
     `${error.name}${code}: ${isAboutValue ? "a value was refused" : error.message}`,
     ...issues.map(({ path, message }) => `    at ${JSON.stringify(path)}: ${message}`),
-    ...steps,
+    // Kysely adds its own steps to those of Postgres, and most are the same.
+    ...new Set(steps),
     ...(error.cause === undefined ? [] : [`because of ${describe(error.cause)}`]),
   ].join("\n");
 }
