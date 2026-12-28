@@ -10,20 +10,26 @@ docker compose config --quiet || {
   exit 1
 }
 
-# The image keeps the version it was built from, for the last lines of the next run.
+# The image keeps the version it was built from, so the next run can say how to get it back.
 VERSION=$(git describe --tags --always 2>/dev/null || true)
 export VERSION
 web=$(docker compose ps --all --quiet web | head -n 1)
 before=$(docker inspect --format '{{index .Config.Labels "version"}}' "$web" 2>/dev/null || true)
+back=
+if [ -n "$before" ] && [ "$before" != "$VERSION" ]; then
+  back="Before, it was version $before. To have that one back: git checkout $before && ./up.sh"
+fi
 
 docker compose build
 docker compose run --rm --no-deps migrate node scripts/check.mjs settings
 docker compose run --rm migrate
-docker compose up --wait
+docker compose up --wait || {
+  printf '\n%s\n' "The site doesn’t run. This usually says why: docker compose logs --tail 50 web caddy" >&2
+  echo "$back" >&2
+  exit 1
+}
 
 echo
 echo "The site runs at $(docker compose exec -T web printenv APP_URL)"
 echo "See if everything fits together: docker compose exec web node scripts/check.mjs"
-if [ -n "$before" ] && [ "$before" != "$VERSION" ]; then
-  echo "Before, it was version $before. To have that one back: git checkout $before && ./up.sh"
-fi
+echo "$back"
