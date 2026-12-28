@@ -51,6 +51,15 @@ install -m 600 .env.example .env
 nano .env
 ```
 
+Does the server have only 1 GB of memory? Building the site takes about that much, now and with every newer version, and would fail. Set some of the disk aside to stand in for memory, as `root`:
+
+```sh
+fallocate -l 2G /swap && chmod 600 /swap && mkswap /swap && swapon /swap
+echo '/swap none swap sw 0 0' >> /etc/fstab
+```
+
+The second line keeps it after a restart of the server. Once the site runs, it takes 150 to 400 MB.
+
 Start it:
 
 ```sh
@@ -62,12 +71,6 @@ The first time takes a few minutes. It builds the site, looks at your settings, 
 At the end it says where the site runs. The site starts again by itself after a crash or a restart of the server. Go on with [checking it](#checking-it).
 
 **What runs.** Postgres with the database, the site itself, and [Caddy](https://caddyserver.com), which takes care of HTTPS. Only Caddy can be reached from outside. The posts, the photos and the certificates are in three Docker volumes. `docker compose down` leaves these alone, and `docker compose down --volumes` deletes them.
-
-**Memory.** Building takes about 1 GB, and running 150 to 400 MB. On a server with only 1 GB, set some of the disk aside to stand in for memory while it builds:
-
-```sh
-fallocate -l 2G /swap && chmod 600 /swap && mkswap /swap && swapon /swap
-```
 
 **Your own changes** to how it runs, such as other ports, go into a file `deploy/compose.override.yaml`. Docker reads it too, and upgrades leave it alone.
 
