@@ -1,40 +1,57 @@
 import { execFile } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { promisify } from "node:util";
 
 import { expect, test } from "@playwright/test";
 
-import { startClerk, tokenFor } from "../../test/clerk.ts";
+import { CLERK_KEYS, tokenFor } from "../../test/clerk.ts";
 import { RIGHT_CODE, standInForClerk } from "../clerk.ts";
-import { complaintsOf } from "../people.ts";
+import { complaintsOf, postsOf } from "../people.ts";
 
 const PHOTO = path.join(import.meta.dirname, "../../sample/photos/door.webp");
 const run = promisify(execFile);
 let compose: (...args: string[]) => Promise<string>;
-let clerk: Awaited<ReturnType<typeof startClerk>>;
+let folder: string;
+
+/** The example, filled in as someone would, and two settings that only a test needs. */
+async function fillIn(origin: string) {
+  const values = { APP_URL: origin, DATABASE_PASSWORD: "onlyfortests", ...CLERK_KEYS };
+  let text = await readFile("deploy/.env.example", "utf8");
+  for (const [name, value] of Object.entries(values)) {
+    expect(text).toMatch(new RegExp(`^${name}=`, "m"));
+    text = text.replace(new RegExp(`^${name}=.*$`, "m"), () => `${name}="${value.trim()}"`);
+  }
+  return `${text}
+CLERK_API_URL=http://clerk:8080
+PUBLISH_EVERY_MS=100
+`;
+}
+
+/** Chromium drops what it loads whenever this machine gets a network, and Docker's take up to 2 s. */
+async function start(how: string) {
+  await compose("up", "--wait", how);
+  await setTimeout(3000);
+}
 
 test.beforeAll(async ({ baseURL }) => {
   const { origin, port } = new URL(baseURL!);
-  clerk = await startClerk("0.0.0.0");
-  const env = {
-    ...process.env,
-    ...clerk.env,
-    DOMAIN: "localhost",
-    DATABASE_PASSWORD: "onlyfortests",
-    ORIGIN: origin,
-    PORT: port,
-    CLERK_PORT: new URL(clerk.env.CLERK_API_URL).port,
-  };
+  folder = await mkdtemp(path.join(tmpdir(), "settings-"));
+  const settings = path.join(folder, ".env");
+  await writeFile(settings, await fillIn(origin));
   const files = ["-f", "deploy/compose.yaml", "-f", "e2e/deploy/compose.yaml"];
-  const project = ["compose", "-p", "jesterday-test", "--env-file", "/dev/null", ...files];
+  const project = ["compose", "-p", "jesterday-test", "--env-file", settings, ...files];
+  const env = { ...process.env, SETTINGS: settings, PORT: port };
   compose = async (...args) => (await run("docker", [...project, ...args], { env })).stdout;
-  await compose("up", "--detach", "--build", "--wait");
+  await start("--build");
 });
 
 test.afterAll(async () => {
   if (test.info().status !== test.info().expectedStatus) console.log(await compose("logs"));
   await compose("down", "--volumes");
-  clerk.close();
+  await rm(folder, { recursive: true });
 });
 
 const sql = (query: string) =>
@@ -46,9 +63,9 @@ test("someone signs in and posts a photo, which outlives the server until it is 
   context,
   baseURL,
 }) => {
-  const ORIGIN = baseURL!;
+  const site = baseURL!;
   const complaints = complaintsOf(page);
-  const accounts = await standInForClerk(context, ORIGIN);
+  const { state } = await standInForClerk(context, site);
   await page.goto("/sign-in");
   await page.getByRole("textbox", { name: "Email address" }).fill("ann@example.com");
   await page.getByRole("button", { name: "Continue with email" }).click();
@@ -56,10 +73,10 @@ test("someone signs in and posts a photo, which outlives the server until it is 
   await page.getByRole("textbox", { name: "Handle" }).fill("ann");
   await expect(page.getByText("Nobody has it yet.")).toBeVisible();
   await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Skip" }).click();
-  // Nobody is here yet whom they could follow.
-  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Your name and photo" })).toBeVisible();
 
+  const live = page.waitForResponse("**/api/v1/live");
+  await page.goto("/");
   await page.getByRole("textbox", { name: "Write a post" }).click();
   await page.keyboard.type("Seen on the way");
   await page.locator("[data-composer=inline] input[type=file]").setInputFiles(PHOTO);
@@ -67,36 +84,41 @@ test("someone signs in and posts a photo, which outlives the server until it is 
   await page.getByRole("button", { name: "Post", exact: true }).click();
   await page.getByRole("button", { name: "View" }).click();
   await expect(page).toHaveURL("/scheduled");
-  // Nobody can do this on the site. It goes out by itself, and the page hears of it.
+  await live; // The page only asks for it once it has been open for a while.
+  // Nobody can do this on the site. The post then goes out by itself, and the open page hears of it.
   await sql("UPDATE posts SET due_at = now()");
-  await page.goto("/ann");
-  const post = page.getByRole("main").getByRole("article", { name: "Seen on the way" });
-  const photo = post.getByRole("img").last();
+  await page.getByLabel("Your post just went out").getByRole("button", { name: "View" }).click();
+  await expect(page).toHaveURL(/\/ann\/post\/\w+$/);
+  const post = postsOf(page).filter({ hasText: "Seen on the way" });
+  const photo = post.locator("img[src^='/media/']");
   const isShown = () => photo.evaluate((image: HTMLImageElement) => image.naturalWidth > 0);
-  await expect.poll(async () => (await post.count()) > 0 && isShown()).toBe(true);
-  const id = await post.getAttribute("data-post");
+  await expect.poll(isShown).toBe(true);
+  // How Clerk says that somebody is new.
+  expect(complaints.filter((words) => !/status of 422/.test(words))).toEqual([]);
 
   // Like an upgrade: every container is a new one, and only the volumes are the same.
-  await compose("up", "--detach", "--force-recreate", "--wait");
+  await start("--force-recreate");
   await page.reload();
   await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
   await expect.poll(isShown).toBe(true);
-  expect(complaints).toEqual([]);
 
-  const bob = { authorization: `Bearer ${tokenFor("user_bob", { azp: ORIGIN })}` };
+  const headers = { authorization: `Bearer ${tokenFor("user_bob", { azp: site })}` };
+  const id = await post.getAttribute("data-post");
   for (const [address, data] of [
     ["me/setup", { handle: "bob", name: "Bob" }],
     [`posts/${id}/report`, { reason: "spam" }],
-  ] as const)
-    expect((await context.request.post(`/api/v1/${address}`, { headers: bob, data })).ok()).toBe(
-      true,
-    );
-  const address = `${ORIGIN}/ann/post/${id}`;
-  expect(await script("scripts/moderate.mjs", "reports")).toContain(address);
-  await script("scripts/moderate.mjs", "remove-post", address);
+  ] as const) {
+    const answer = await context.request.post(`/api/v1/${address}`, { headers, data });
+    expect(answer.ok(), await answer.text()).toBe(true);
+  }
+  expect(await script("scripts/moderate.mjs", "reports")).toContain(page.url());
+  await script("scripts/moderate.mjs", "remove-post", page.url());
   await expect(post).toHaveCount(0); // While the page is open.
   await script("scripts/moderate.mjs", "remove-person", "@ann", "--sure");
-  expect(clerk.state.deleted).toEqual([accounts.state.account]);
+  const atClerk = `http://clerk:8080/v1/users/${state.account}`;
+  expect(await script("-e", `fetch("${atClerk}").then((it) => console.log(it.status))`)).toBe(
+    "404\n",
+  );
   expect((await context.request.get("/ann")).status()).toBe(404);
 
   await compose("stop", "web");

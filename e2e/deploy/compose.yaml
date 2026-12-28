@@ -1,10 +1,15 @@
-# Changes to deploy/compose.yaml for a test: a port that is free, and our stand-in for Clerk.
+# Changes to deploy/compose.yaml for a test: its own settings and port, and our stand-in for Clerk.
 services:
+  migrate:
+    env_file: !override ["${SETTINGS}"]
   web:
-    environment:
-      APP_URL: ${ORIGIN}
-      CLERK_API_URL: http://clerk:${CLERK_PORT}
-      PUBLISH_EVERY_MS: 100
-    extra_hosts: ["clerk:host-gateway"]
+    env_file: !override ["${SETTINGS}"]
+    depends_on: [clerk]
   caddy:
-    ports: !override ["127.0.0.1:${PORT}:443"]
+    ports: !override ["127.0.0.1:${PORT}:${PORT}"]
+  clerk:
+    image: jesterday
+    command: node /test/clerk.ts
+    volumes: ["../test:/test:ro"]
+    init: true
+    depends_on: [migrate]

@@ -32,8 +32,14 @@ export function tokenFor(account: string, more: { azp: string; exp?: number }) {
   return `${body}.${createSign("RSA-SHA256").update(body).sign(keys.privateKey, "base64url")}`;
 }
 
+export const CLERK_KEYS = {
+  CLERK_PUBLISHABLE_KEY: `pk_live_${Buffer.from(`${CLERK_HOST}$`).toString("base64")}`,
+  CLERK_SECRET_KEY: "sk_live_test",
+  CLERK_JWT_KEY: keys.publicKey,
+};
+
 /** Answers what our server asks Clerk. Give `env` to the server. */
-export async function startClerk(host = "127.0.0.1") {
+export async function startClerk(port = 0, host = "127.0.0.1") {
   const state = { isDown: false, deleted: [] as string[] };
   const server = http.createServer((request, response) => {
     const answer = (status: number, body: unknown) =>
@@ -63,18 +69,16 @@ export async function startClerk(host = "127.0.0.1") {
         ],
       });
   });
-  server.listen(0, host);
+  server.listen(port, host);
   await once(server, "listening");
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("no port");
   return {
     state,
-    env: {
-      CLERK_PUBLISHABLE_KEY: `pk_live_${Buffer.from(`${CLERK_HOST}$`).toString("base64")}`,
-      CLERK_SECRET_KEY: "sk_live_test",
-      CLERK_JWT_KEY: keys.publicKey,
-      CLERK_API_URL: `http://127.0.0.1:${address.port}`,
-    },
+    env: { ...CLERK_KEYS, CLERK_API_URL: `http://127.0.0.1:${address.port}` },
     close: () => server.close(),
   };
 }
+
+// In a container of its own, for e2e/deploy.
+if (import.meta.main) await startClerk(8080, "0.0.0.0");
