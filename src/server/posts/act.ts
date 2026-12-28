@@ -24,6 +24,7 @@ export async function setLike(
     if (on)
       await checkPace(
         tx,
+        viewer,
         "likes",
         sql`SELECT created_at AS at FROM likes WHERE user_id = ${viewer}`,
         { most: 1000, ...DAY },

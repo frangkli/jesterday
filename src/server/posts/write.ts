@@ -13,7 +13,7 @@ import { searchable } from "../feeds/search.ts";
 import { typeOf } from "../media/file.ts";
 import { storage } from "../media/storage.ts";
 import { type Notice, notify } from "../notify.ts";
-import { checkPace, DAY } from "../pace.ts";
+import { checkPace, DAY, lockPerson } from "../pace.ts";
 import { notBlocked } from "../people/read.ts";
 import type { DB } from "../schema.gen.ts";
 import { oneLine } from "../text.ts";
@@ -41,7 +41,7 @@ export async function schedulePost(
 ): Promise<ScheduledItem> {
   await checkFiles(db, viewer, parts);
   await transact(db, async (tx) => {
-    await lockWriter(tx, viewer);
+    await lockPerson(tx, viewer);
     if (await isSaved(tx, viewer, id, "post")) return;
     const due = await checkWait(tx, viewer, dueAt);
     if (quoteId) await findRepeatable(tx, viewer, quoteId);
@@ -93,7 +93,7 @@ export async function scheduleRepost(
   const saved = await transact(db, async (tx) => {
     // Until this is saved the original can't be deleted, or it would leave the repost behind.
     await tx.selectFrom("posts").select("id").where("id", "=", postId).forNoKeyUpdate().execute();
-    await lockWriter(tx, viewer);
+    await lockPerson(tx, viewer);
     if (await isSaved(tx, viewer, id, "repost")) return id;
     await findRepeatable(tx, viewer, postId);
     const earlier = await tx
@@ -131,17 +131,18 @@ export async function replyTo(
 ): Promise<Post> {
   const { canReply } = await requirePost(db, viewer, postId);
   if (!canReply) throw forbidden("You can’t reply to this post.");
-  await checkPace(
-    db,
-    "replies",
-    sql`SELECT published_at AS at FROM posts WHERE author_id = ${viewer} AND kind = 'reply'`,
-    { most: 30, minutes: 5, again: "in a few minutes" },
-    { most: 300, ...DAY },
-  );
   await checkFiles(db, viewer, [part]);
   await transact(db, async (tx) => {
     const parent = await lockPost(tx, viewer, postId);
     if (await isSaved(tx, viewer, id, "reply")) return;
+    await checkPace(
+      tx,
+      viewer,
+      "replies",
+      sql`SELECT published_at AS at FROM posts WHERE author_id = ${viewer} AND kind = 'reply'`,
+      { most: 30, minutes: 5, again: "in a few minutes" },
+      { most: 300, ...DAY },
+    );
     const rootId = parent.rootId ?? parent.id;
     const now = sql<Date>`now()`;
     const mentioned = await insertWritten(tx, [part], {
@@ -167,10 +168,6 @@ export async function replyTo(
   });
   return requirePost(db, viewer, id);
 }
-
-/** One at a time per person, so that two tabs can't go over the limit or save the same post twice. */
-export const lockWriter = (tx: Database, viewer: string) =>
-  tx.selectFrom("users").select("id").where("id", "=", viewer).forNoKeyUpdate().execute();
 
 /**
  * Whether this very request was saved before, because the answer to it got lost. An id that someone

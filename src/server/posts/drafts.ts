@@ -4,8 +4,8 @@ import type { Draft, DraftBody } from "#/shared/contract.ts";
 
 import { type Database, transact } from "../db.ts";
 import { invalid } from "../errors.ts";
+import { lockPerson } from "../pace.ts";
 import { toJson } from "./parts.ts";
-import { lockWriter } from "./write.ts";
 
 const MAX_DRAFTS = 100;
 /** Room for 25 parts full of photos with descriptions. */
@@ -36,7 +36,7 @@ export async function saveDraft(
   const json = toJson(body);
   if (json.length > MAX_SIZE) throw invalid("This draft is too long to save.");
   return transact(db, async (tx) => {
-    await lockWriter(tx, viewer);
+    await lockPerson(tx, viewer);
     const others = await tx
       .selectFrom("drafts")
       .select(sql<number>`count(*)::int`.as("count"))

@@ -18,6 +18,7 @@ export function setFollow(db: Database, viewer: string, id: string, on: boolean)
     if (blockedBy) throw forbidden("You can’t follow this person.");
     await checkPace(
       tx,
+      viewer,
       "follows",
       sql`SELECT created_at AS at FROM follows WHERE follower_id = ${viewer}`,
       { most: 400, ...DAY },

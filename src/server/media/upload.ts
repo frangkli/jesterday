@@ -1,4 +1,4 @@
-import { sql } from "kysely";
+import { type Insertable, sql } from "kysely";
 
 import type { Media } from "#/shared/contract.ts";
 import { newId } from "#/shared/id.ts";
@@ -8,6 +8,7 @@ import { type Database, transact } from "../db.ts";
 import { invalid } from "../errors.ts";
 import { checkPace } from "../pace.ts";
 import { toMedia } from "../posts/read.ts";
+import type { DB } from "../schema.gen.ts";
 import { type FileType, isFileType, newKey } from "./file.ts";
 import { letGo, storage } from "./storage.ts";
 
@@ -35,11 +36,16 @@ interface NewUpload {
 }
 
 /** Fails for someone who adds one file after the other. */
-export const checkUploads = (db: Database, viewer: string) =>
-  checkPace(db, "uploads", sql`SELECT created_at AS at FROM media WHERE owner_id = ${viewer}`, {
-    most: UPLOADS_PER_HOUR,
-    minutes: 60,
-    again: "in an hour",
+export const saveUpload = (db: Database, upload: Insertable<DB["media"]>) =>
+  transact(db, async (tx) => {
+    await checkPace(
+      tx,
+      upload.ownerId,
+      "uploads",
+      sql`SELECT created_at AS at FROM media WHERE owner_id = ${upload.ownerId}`,
+      { most: UPLOADS_PER_HOUR, minutes: 60, again: "in an hour" },
+    );
+    await tx.insertInto("media").values(upload).execute();
   });
 
 /** Writes down what is about to be uploaded and says where to send it. */
@@ -54,7 +60,6 @@ export async function startUpload(db: Database, viewer: string, upload: NewUploa
   if (kind === "video" && (seconds === null || seconds <= 0 || seconds > LIMITS.videoSeconds + 1))
     throw invalid(`A video can be up to ${LIMITS.videoSeconds} seconds long.`);
 
-  await checkUploads(db, viewer);
   const file = {
     id: newId(),
     kind,
@@ -65,10 +70,7 @@ export async function startUpload(db: Database, viewer: string, upload: NewUploa
     seconds,
     color,
   };
-  await db
-    .insertInto("media")
-    .values({ ...file, ownerId: viewer, type, bytes })
-    .execute();
+  await saveUpload(db, { ...file, ownerId: viewer, type, bytes });
   return {
     media: toMedia({ ...file, alt: "" }),
     put: await storage().uploadUrl(file.key, type, bytes),

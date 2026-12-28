@@ -23,7 +23,9 @@ test("nobody can flood others with replies", async () => {
   // Its author hears of the reply, and of the others ten hear that they are named.
   expect(await world.told()).toHaveLength(11);
 
-  for (let count = 1; count < 30; count++) await reply(bob);
+  // Also not by sending them all at the same moment.
+  const sent = await Promise.allSettled(Array.from({ length: 60 }, () => reply(bob)));
+  expect(sent.filter(({ status }) => status === "fulfilled")).toHaveLength(29);
   await expect(reply(bob)).rejects.toMatchObject({
     status: 429,
     message: "That’s a lot of replies. Try again in a few minutes.",
@@ -35,4 +37,29 @@ test("nobody can flood others with replies", async () => {
     .where("authorId", "=", bob)
     .execute();
   await reply(bob);
+});
+
+test("no limit gives way to many requests at the same moment", async () => {
+  const carl = await world.person("carl");
+  const api = world.as(carl);
+  const people = await Promise.all(
+    Array.from({ length: 60 }, (_, index) => world.person(`reported${index}`)),
+  );
+  const row = { ownerId: carl, kind: "image", type: "image/webp", bytes: 1, width: 1, height: 1 };
+  await world.db
+    .insertInto("media")
+    .values(Array.from({ length: 995 }, () => Object.assign({ id: newId(), key: newId() }, row)))
+    .execute();
+  await world.db
+    .insertInto("mutedWords")
+    .values(Array.from({ length: 195 }, (_, index) => ({ userId: carl, word: `${index}` })))
+    .execute();
+  const upload = { kind: "image", type: "image/webp", bytes: 9, width: 9, height: 6 } as const;
+  const allowed = async (attempts: Promise<unknown>[]) =>
+    (await Promise.allSettled(attempts)).filter(({ status }) => status === "fulfilled").length;
+  expect(await allowed(people.map((id) => api.people.report({ id, reason: "spam" })))).toBe(50);
+  expect(await allowed(people.slice(0, 20).map(() => api.media.start(upload)))).toBe(5);
+  expect(
+    await allowed(people.slice(0, 20).map((id) => api.me.setWord({ word: id, on: true }))),
+  ).toBe(5);
 });

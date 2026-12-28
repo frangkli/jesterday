@@ -4,6 +4,7 @@ import type { List, PersonCard } from "#/shared/contract.ts";
 
 import { type Database, transact } from "../db.ts";
 import { forbidden, invalid, notFound } from "../errors.ts";
+import { lockPerson } from "../pace.ts";
 import { oneLine } from "../text.ts";
 import { loadPeople, notBlocked, pageOfPeople, type Viewer } from "./read.ts";
 
@@ -227,8 +228,7 @@ export async function followList(db: Database, viewer: string, id: string, on: b
 export async function pinList(db: Database, viewer: string, id: string, on: boolean) {
   await loadList(db, viewer, id);
   await transact(db, async (tx) => {
-    // Holds your own row, so that two pins at once can't both be the fifth.
-    await tx.selectFrom("users").where("id", "=", viewer).select("id").forNoKeyUpdate().execute();
+    await lockPerson(tx, viewer);
     const pinned = await tx
       .selectFrom("listFollows")
       .select("listId")

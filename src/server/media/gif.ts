@@ -4,7 +4,7 @@ import { newId } from "#/shared/id.ts";
 import type { Database } from "../db.ts";
 import { invalid } from "../errors.ts";
 import { toMedia } from "../posts/read.ts";
-import { checkUploads } from "./upload.ts";
+import { saveUpload } from "./upload.ts";
 
 /** Where KLIPY keeps its files. Any other site could watch who looks at a post. */
 const HOSTS = new Set(["static.klipy.com", "static1.klipy.com", "static2.klipy.com"]);
@@ -40,10 +40,6 @@ export async function addGif(
     seconds: null,
     color: null,
   };
-  await checkUploads(db, viewer);
-  await db
-    .insertInto("media")
-    .values({ ...file, ownerId: viewer, type: "video/mp4", bytes: 0 })
-    .execute();
+  await saveUpload(db, { ...file, ownerId: viewer, type: "video/mp4", bytes: 0 });
   return toMedia({ ...file, alt: "" });
 }

@@ -1,7 +1,8 @@
 import { sql } from "kysely";
 
-import type { Database } from "../db.ts";
+import { type Database, transact } from "../db.ts";
 import { invalid } from "../errors.ts";
+import { lockPerson } from "../pace.ts";
 import { oneLine } from "../text.ts";
 import { pageOfPeople } from "./read.ts";
 
@@ -44,17 +45,15 @@ export async function setMutedWord(
   on: boolean,
 ): Promise<string[]> {
   const plain = oneLine(word).toLowerCase();
-  if (on && plain) {
-    const words = await listMutedWords(db, viewer);
-    if (words.includes(plain)) return words;
-    if (words.length >= MOST_WORDS)
-      throw invalid(`You can mute ${MOST_WORDS} words. Remove one first.`);
-    await db
-      .insertInto("mutedWords")
-      .values({ userId: viewer, word: plain })
-      .onConflict((conflict) => conflict.doNothing())
-      .execute();
-  }
+  if (on && plain)
+    await transact(db, async (tx) => {
+      await lockPerson(tx, viewer);
+      const words = await listMutedWords(tx, viewer);
+      if (words.includes(plain)) return;
+      if (words.length >= MOST_WORDS)
+        throw invalid(`You can mute ${MOST_WORDS} words. Remove one first.`);
+      await tx.insertInto("mutedWords").values({ userId: viewer, word: plain }).execute();
+    });
   if (!on)
     await db
       .deleteFrom("mutedWords")
