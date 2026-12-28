@@ -43,7 +43,7 @@ services:
 
   web:
     <<: *site
-    volumes: ["media:/media"]
+    volumes: ["media:/app/media"]
     stop_grace_period: 30s # More than the server's own 25 second limit.
     depends_on:
       migrate: { condition: service_completed_successfully }

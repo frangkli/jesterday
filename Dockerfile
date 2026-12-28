@@ -9,10 +9,10 @@ COPY . .
 RUN npx vp build && npx vp pack
 
 FROM node:26.15.1-alpine3.25
-ENV NODE_ENV=production MEDIA_DIR=/media
+ENV NODE_ENV=production MEDIA_DIR=/app/media
 WORKDIR /app
 # A new volume belongs to whoever owns the folder it is put on.
-RUN install -d -o node -g node /media
+RUN install -d -o node -g node media
 COPY migrations migrations
 COPY --from=build /app/.output .output
 COPY --from=build /app/dist scripts
