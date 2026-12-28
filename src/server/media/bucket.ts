@@ -8,7 +8,14 @@ const DAY_SECONDS = 86_400;
 
 /** Files in an S3-compatible bucket. Browsers send and fetch them there themselves, with signed addresses. */
 export function bucket(): Storage {
-  const { BUCKET_ENDPOINT, BUCKET_NAME, BUCKET_REGION, BUCKET_KEY_ID, BUCKET_SECRET } = env();
+  const {
+    BUCKET_ENDPOINT,
+    BUCKET_NAME,
+    BUCKET_REGION,
+    BUCKET_PATH_STYLE,
+    BUCKET_KEY_ID,
+    BUCKET_SECRET,
+  } = env();
   const client = new AwsClient({
     accessKeyId: BUCKET_KEY_ID!,
     secretAccessKey: BUCKET_SECRET!,
@@ -18,8 +25,10 @@ export function bucket(): Storage {
   });
   const addressOf = (key: string, query: Record<string, string> = {}) => {
     const url = new URL(BUCKET_ENDPOINT!);
-    url.hostname = `${BUCKET_NAME}.${url.hostname}`;
-    url.pathname = `/${key}`;
+    if (!BUCKET_PATH_STYLE) url.hostname = `${BUCKET_NAME}.${url.hostname}`;
+    const place = BUCKET_PATH_STYLE ? `${BUCKET_NAME}/${key}` : key;
+    // Some services have an address with a path of its own.
+    url.pathname = url.pathname.replace(/\/?$/, `/${place}`);
     url.search = new URLSearchParams(query).toString();
     return url;
   };
@@ -59,7 +68,8 @@ export function bucket(): Storage {
       const signed = await client.sign(
         addressOf(key, {
           "X-Amz-Expires": String(2 * DAY_SECONDS),
-          "response-cache-control": "public, max-age=31536000, immutable",
+          // Without spaces, which not every service reads the same way in an address.
+          "response-cache-control": "public,max-age=31536000,immutable",
         }),
         { aws: { signQuery: true, datetime: midnight } },
       );

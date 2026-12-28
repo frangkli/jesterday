@@ -20,6 +20,8 @@ const Env = z
     BUCKET_ENDPOINT: z.url().optional(),
     BUCKET_NAME: z.string().optional(),
     BUCKET_REGION: z.string().default("auto"),
+    /** For services that want the bucket's name in the path and not in front of the host. */
+    BUCKET_PATH_STYLE: z.stringbool().default(false),
     BUCKET_KEY_ID: z.string().optional(),
     BUCKET_SECRET: z.string().optional(),
 
