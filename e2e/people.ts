@@ -19,8 +19,9 @@ export function complaintsOf(page: Page) {
 /** Opens a page and waits until it answers to clicks, menus and dialogs included. */
 export async function open(page: Page, address: string) {
   await page.goto(address);
-  // The toaster is the last thing to arrive.
   await expect(page.getByRole("region", { name: "Notifications" })).toBeAttached();
+  // Only once what it opens is there does a button say that it is closed.
+  await expect(page.locator("[aria-haspopup]:not([aria-expanded])")).toHaveCount(0);
 }
 
 export const postsOf = (page: Page) => page.getByRole("main").locator("article[data-post]");

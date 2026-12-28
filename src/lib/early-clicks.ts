@@ -1,27 +1,22 @@
 declare global {
   interface Window {
-    /** The last button that was pressed while nothing can open yet. */
-    earlyClick?: { button: HTMLElement | null; stop: () => void };
+    /** The last thing that was pressed, when it is a button that opens something. */
+    earlyClick?: HTMLElement | null;
   }
 }
 
 /**
- * Menus and dialogs come in a file of their own, right after the page. Whoever is faster than that
+ * Menus and dialogs come in files of their own, right after the page. Whoever is faster than that
  * gets what they pressed as soon as it is there. This is in the first HTML, because on a slow
  * connection people are also faster than the first script.
  */
-export const REMEMBER_CLICK = `{
-const early = window.earlyClick = { button: null, stop: () => removeEventListener("click", remember, true) };
-const remember = ({ target }) => { early.button = target.closest("[aria-haspopup]"); };
-addEventListener("click", remember, true);
-}`;
+export const REMEMBER_CLICK =
+  'addEventListener("click",({target})=>{window.earlyClick=target.closest("[aria-haspopup]")},true)';
 
-/** Call it once everything that can be opened is there. In the next frame its buttons know of it. */
+/** Call it when more can be opened than before. In the next frame its buttons know of it. */
 export function replayClick() {
   requestAnimationFrame(() => {
-    const { button, stop } = window.earlyClick ?? {};
-    stop?.();
-    if (button?.isConnected) button.click();
-    delete window.earlyClick;
+    // It only says so once there is something behind it, and then nothing was opened yet.
+    if (window.earlyClick?.matches("[aria-expanded=false]")) window.earlyClick.click();
   });
 }

@@ -28,6 +28,22 @@ test("a menu that is pressed before it is there opens once it is", async ({ cont
   await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
 });
 
+test("a menu whose file didn’t come gets it later, and the others open meanwhile", async ({
+  context,
+  page,
+}) => {
+  await signIn(context, "remy");
+  let isBroken = true;
+  await page.route(/\/member-overlays-/, (route) => (isBroken ? route.abort() : route.continue()));
+  await page.goto("/about");
+  await page.getByRole("button", { name: "Your account" }).click();
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  isBroken = false;
+  await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+});
+
 test("whatever the button counted comes first, also in For you", async ({ context, page }) => {
   await signIn(context, "remy");
   await open(page, "/");
