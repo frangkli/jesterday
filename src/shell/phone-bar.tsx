@@ -42,7 +42,7 @@ export function PhoneBar() {
               aria-current={current ? "page" : undefined}
               onClick={onHome(destination)}
               className={cn(
-                "press relative flex h-11 w-13 min-w-0 items-center justify-center rounded-full active:scale-92!",
+                "press relative flex h-11 w-13 min-w-0 items-center justify-center rounded-full active:scale-92! data-pressed:text-ink data-pressed:opacity-100",
                 current ? "text-ink [--icon-cut:var(--floating)]" : "text-ink-2",
               )}
             >

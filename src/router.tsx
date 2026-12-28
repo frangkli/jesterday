@@ -5,6 +5,7 @@ import { ErrorPage, NotFoundPage, PendingPage } from "#/features/errors/page-err
 import { forgetLayers, pageKey, watchLayers } from "#/lib/layers.ts";
 
 import { fetchPages } from "./lib/fetch-pages.ts";
+import { watchPresses } from "./lib/pressed.ts";
 import { createQueryClient } from "./lib/query-client.ts";
 import { rememberPlace, returnToPlace } from "./lib/session.ts";
 import { transitionTypes, watchTransitions } from "./lib/transitions.ts";
@@ -43,6 +44,7 @@ export function getRouter() {
     fetchPages(router, queryClient);
     watchStart(router);
     watchFocus(router);
+    watchPresses(router);
     watchTransitions(router);
     rememberPlace(router);
   }

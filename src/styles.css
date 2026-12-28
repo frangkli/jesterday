@@ -510,6 +510,18 @@
     opacity: 0;
   }
 
+  /* What a finger pressed, until the page it opens is there. See pressed.ts. */
+  @variant touch {
+    a[data-pressed] {
+      opacity: 0.6;
+      transition-duration: 0ms;
+    }
+    .row[data-pressed],
+    [data-key][data-pressed] {
+      background: var(--fill);
+    }
+  }
+
   /* The filled copy of a heart or a bookmark, over its outline. */
   .filled {
     opacity: 0;
