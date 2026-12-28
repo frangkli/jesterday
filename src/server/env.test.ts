@@ -64,6 +64,7 @@ test.each([
     { CLERK_JWT_KEY: "-----BEGIN PUBLIC KEY-----" },
     "CLERK_JWT_KEY",
   ],
+  ["a page without its site", { TERMS_URL: "/terms" }, "TERMS_URL"],
   ["a test key with a real one", { CLERK_PUBLISHABLE_KEY: publicKey("test") }, "One"],
   ["sample people beside real ones", { LOCAL_TOOLS: "true" }, "LOCAL_TOOLS"],
 ])("refuses %s", (_what, change, name) => {

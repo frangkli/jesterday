@@ -28,6 +28,7 @@ import { useCompose } from "#/state/compose.tsx";
 import { isGoingOut, useWaiting } from "#/state/scheduled.ts";
 import { formatCount } from "#/ui/count.tsx";
 import { Glide } from "#/ui/glide.tsx";
+import { SitePages } from "#/ui/site-pages.tsx";
 import { Day } from "#/ui/time.tsx";
 
 /**
@@ -311,12 +312,12 @@ function Trends() {
   );
 }
 
-/** Ends the column on the same line as your account on the other side. */
+/** Ends the column on the same line as your account on the other side. What has no room goes above. */
 function Footer() {
   const { person } = useMe();
   const { setShortcutsOpen } = useCompose();
   return (
-    <footer className="mt-auto flex h-13 shrink-0 items-center gap-5">
+    <footer className="mt-auto flex shrink-0 flex-wrap-reverse items-center gap-x-5 gap-y-2 py-4.25">
       <Link to="/about" className={quietLink}>
         How it works
       </Link>
@@ -328,6 +329,9 @@ function Footer() {
           Settings
         </Link>
       )}
+      <span className="flex gap-5 empty:hidden">
+        <SitePages className={quietLink} />
+      </span>
     </footer>
   );
 }

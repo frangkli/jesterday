@@ -1,4 +1,5 @@
 import { TitleHeader } from "#/ui/page-header.tsx";
+import { SitePages } from "#/ui/site-pages.tsx";
 
 const ABOUT = [
   {
@@ -37,6 +38,9 @@ export const About = () => (
           <p className="mt-1 text-15 text-pretty text-ink-2">{words}</p>
         </section>
       ))}
+      <p className="flex gap-5 pt-7 text-15 empty:hidden">
+        <SitePages className="hit rounded-[3px] text-ink-2 underline decoration-ink/30 underline-offset-2 hover:decoration-ink" />
+      </p>
     </div>
   </>
 );

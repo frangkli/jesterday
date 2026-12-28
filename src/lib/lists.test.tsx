@@ -63,7 +63,14 @@ function show() {
     setup: null,
     unread: 0,
     scheduled: 0,
-    features: { signIn: false, local: true, clerkKey: null, klipyKey: null },
+    features: {
+      signIn: false,
+      local: true,
+      clerkKey: null,
+      klipyKey: null,
+      termsUrl: null,
+      privacyUrl: null,
+    },
   });
   client.setQueryData(listsQuery.queryKey, [
     list("a", true),

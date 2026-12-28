@@ -320,6 +320,9 @@ const Me = z.object({
     local: z.boolean(),
     /** The browser talks to KLIPY itself, so its key is public. Null hides the button. */
     klipyKey: z.nullable(z.string()),
+    /** Pages elsewhere, by whoever runs this site. */
+    termsUrl: z.nullable(z.string()),
+    privacyUrl: z.nullable(z.string()),
   }),
 });
 export type Me = z.infer<typeof Me>;

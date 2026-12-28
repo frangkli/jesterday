@@ -33,6 +33,8 @@ export async function loadMe(db: Database, { viewer, headers }: Asker): Promise<
     clerkKey: publicKey(),
     local: env().LOCAL_TOOLS,
     klipyKey: env().KLIPY_KEY ?? null,
+    termsUrl: env().TERMS_URL ?? null,
+    privacyUrl: env().PRIVACY_URL ?? null,
   };
   if (viewer === null) {
     const setup = await suggestSetup(db, await accountOf(headers));

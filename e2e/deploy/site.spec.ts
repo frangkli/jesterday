@@ -12,13 +12,19 @@ import { RIGHT_CODE, standInForClerk } from "../clerk.ts";
 import { complaintsOf, postsOf } from "../people.ts";
 
 const PHOTO = path.join(import.meta.dirname, "../../sample/photos/door.webp");
+const TERMS = "https://our.example.org/terms";
 const run = promisify(execFile);
 let env: NodeJS.ProcessEnv;
 let folder: string;
 
 /** The example, filled in as someone would, and two settings that only a test needs. */
 async function fillIn(origin: string) {
-  const values = { APP_URL: origin, DATABASE_PASSWORD: "onlyfortests", ...CLERK_KEYS };
+  const values = {
+    APP_URL: origin,
+    DATABASE_PASSWORD: "onlyfortests",
+    TERMS_URL: TERMS,
+    ...CLERK_KEYS,
+  };
   let text = await readFile("deploy/.env.example", "utf8");
   for (const [name, value] of Object.entries(values)) {
     expect(text).toMatch(new RegExp(`^${name}=`, "m"));
@@ -75,6 +81,8 @@ test("someone signs in and posts a photo, which outlives the server until it is 
   const complaints = complaintsOf(page);
   const { state } = await standInForClerk(context, site);
   await page.goto("/sign-in");
+  await expect(page.getByRole("link", { name: "Terms" })).toHaveAttribute("href", TERMS);
+  await expect(page.getByRole("link", { name: "Privacy" })).toHaveCount(0);
   await page.getByRole("textbox", { name: "Email address" }).fill("ann@example.com");
   await page.getByRole("button", { name: "Continue with email" }).click();
   await page.getByRole("textbox", { name: "The code from the email" }).fill(RIGHT_CODE);

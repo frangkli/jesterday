@@ -12,6 +12,7 @@ const kindOf = (key: string | undefined) => key?.split("_")[1];
 const WHAT = {
   site: "where people reach the site, such as https://example.com",
   publicKey: "the whole Publishable Key from Clerk, which begins with pk_live_ or pk_test_",
+  page: "the address of a page, such as https://example.com/terms",
   secretKey: "the whole Secret Key from Clerk, which begins with sk_live_ or sk_test_",
 };
 
@@ -65,6 +66,10 @@ const settings = z.object({
 
   /** Public by design: KLIPY only answers browsers. */
   KLIPY_KEY: z.string().optional(),
+
+  /** Pages of whoever runs the site, which it links to. */
+  TERMS_URL: z.url({ protocol: /^https?$/, error: WHAT.page }).optional(),
+  PRIVACY_URL: z.url({ protocol: /^https?$/, error: WHAT.page }).optional(),
 });
 
 const SITE = { APP_URL: true } as const;

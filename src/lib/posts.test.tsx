@@ -49,7 +49,14 @@ function show() {
     setup: null,
     unread: 0,
     scheduled: 0,
-    features: { signIn: false, clerkKey: null, local: true, klipyKey: null },
+    features: {
+      signIn: false,
+      clerkKey: null,
+      local: true,
+      klipyKey: null,
+      termsUrl: null,
+      privacyUrl: null,
+    },
   });
   client.setQueryData(["page"], { post: post("one") });
   render(

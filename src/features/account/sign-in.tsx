@@ -2,6 +2,7 @@ import { useKeptWords } from "#/features/home/kept-words.ts";
 import { useClock } from "#/lib/clock.ts";
 import { formatDay, monthFromNow } from "#/lib/dates.ts";
 import { useMe } from "#/lib/me.ts";
+import { SitePages } from "#/ui/site-pages.tsx";
 
 import { AccountFrame, StepTitle } from "./frame.tsx";
 import { RealAccounts } from "./real-accounts.tsx";
@@ -24,6 +25,9 @@ export function SignIn({ next, isBackFromX }: { next: string; isBackFromX: boole
           <SamplePeople next={next} />
         </div>
       )}
+      <p className="mt-10 flex gap-5 text-13 text-ink-3 empty:hidden">
+        <SitePages className="hit rounded-[3px] hover-fade hover:text-ink" />
+      </p>
     </AccountFrame>
   );
 }
