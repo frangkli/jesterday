@@ -34,35 +34,38 @@ interface Schema extends Partial<Record<(typeof LIMITS)[number][0], number>> {
   required?: string[];
   items?: Schema;
   pattern?: string;
+  format?: string;
+  multipleOf?: number;
 }
+type Way = "takes" | "gives";
 export interface Api {
-  routes: Record<string, { takes: Schema; gives: Schema; fails?: Record<string, object> }>;
-  shapes: Record<string, Schema>;
+  routes: Record<string, Record<Way, Schema> & { fails?: Record<string, object> }>;
+  /** Apart, because what has a default may be left out of a request but is in every answer. */
+  shapes: Record<Way, Record<string, Schema>>;
 }
 
 /** The API as it is now. A shape with a name is written down once. */
 export function describeApi(): Api {
   const names = z.registry<{ id: string }>();
   for (const [id, shape] of Object.entries(shapes)) names.add(shape, { id });
-  const found: Record<string, object> = {};
-  const describe = (schema: unknown, io: "input" | "output") => {
+  const found: Record<Way, Record<string, object>> = { takes: {}, gives: {} };
+  const describe = (schema: unknown, way: Way) => {
     if (!(schema instanceof z.core.$ZodType)) return { type: "object" };
     const {
       $defs,
       $schema: _,
       ...rest
     } = z.toJSONSchema(schema, {
-      io,
+      io: way === "takes" ? "input" : "output",
       metadata: names,
       override({ jsonSchema: json }) {
-        // Zod says these of every whole number, date and object.
+        // Zod says these of every whole number and object.
         if (json.maximum === Number.MAX_SAFE_INTEGER) delete json.maximum;
         if (json.minimum === Number.MIN_SAFE_INTEGER) delete json.minimum;
-        if (json.format) delete json.pattern;
         delete json.additionalProperties;
       },
     });
-    Object.assign(found, $defs);
+    Object.assign(found[way], $defs);
     return rest;
   };
   const routes: Record<string, object> = {};
@@ -70,27 +73,26 @@ export function describeApi(): Api {
     const { route, inputSchema, outputSchema, errorMap } = procedure["~orpc"];
     const stream = getEventIteratorSchemaDetails(outputSchema)?.yields;
     routes[`${route.method} ${route.path}`] = {
-      takes: describe(inputSchema, "input"),
-      gives: describe(stream ?? outputSchema, "output"),
+      takes: describe(inputSchema, "takes"),
+      gives: describe(stream ?? outputSchema, "gives"),
       fails: Object.keys(errorMap).length > 0 ? errorMap : undefined,
     };
   });
-  const sorted = Object.entries(found).toSorted(([a], [b]) => (a < b ? -1 : 1));
-  return JSON.parse(JSON.stringify({ routes, shapes: Object.fromEntries(sorted) }));
+  return JSON.parse(JSON.stringify({ routes, shapes: found }));
 }
 
-type Way = "takes" | "gives";
 interface Kind extends Schema {
   name?: string;
 }
 
 /**
  * Whatever breaks a client that only knows `was`: it can no longer send what it always sent, or gets
- * what it can't read. New routes, new fields and new words in an answer break nothing.
+ * what it can't read. New routes, new fields and new words in an answer break nothing. A word that is
+ * gone from an answer does, because it could have been renamed.
  */
 export function findBreaks(was: Api, is: Api): string[] {
   /** Everything a value can be, one by one. */
-  function kindsOf({ $ref, anyOf, oneOf, ...schema }: Kind, named: Api["shapes"]): Kind[] {
+  function kindsOf({ $ref, anyOf, oneOf, ...schema }: Kind, named: Record<string, Schema>): Kind[] {
     const name = $ref?.split("/").at(-1);
     if (name) return kindsOf(Object.assign({ name }, named[name]), named);
     const either = anyOf ?? oneOf;
@@ -101,21 +103,32 @@ export function findBreaks(was: Api, is: Api): string[] {
   }
 
   function compare(before: Schema, after: Schema, way: Way, at: string): string[] {
-    const [old, now] = [kindsOf(before, was.shapes), kindsOf(after, is.shapes)];
-    const [sent, known] = way === "takes" ? [old, now] : [now, old];
-    return sent.flatMap((one) => {
-      const [like] = known
-        .filter(({ type }) => type === one.type)
+    const old = kindsOf(before, was.shapes[way]);
+    const now = kindsOf(after, is.shapes[way]);
+    const breaks: string[] = [];
+    const found = new Set<Kind>();
+    for (const one of old) {
+      const [like] = now
+        .filter((other) => (way === "takes" ? fits(one, other) : fits(other, one)))
         .toSorted((a, b) => distance(a, one) - distance(b, one));
-      if (like) return way === "takes" ? pair(one, like, way, at) : pair(like, one, way, at);
-      return [`${at} ${way === "takes" ? "can’t be" : "can now be"} ${String(one.type)}`];
-    });
+      if (like) {
+        found.add(like);
+        breaks.push(...pair(one, like, way, at));
+      } else if (way === "takes") breaks.push(`${at} can no longer be ${String(one.type)}`);
+    }
+    if (way === "gives")
+      for (const one of now)
+        if (!found.has(one) && (one.type === "object" || !old.some((other) => fits(one, other))))
+          breaks.push(`${at} can now be ${one.name ?? String(one.type)}`);
+    return breaks;
   }
 
   /** Two kinds of the same type. */
   function pair(old: Kind, now: Kind, way: Way, place: string): string[] {
     const at = old.name ?? place;
     const breaks = way === "takes" ? findStricter(old, now, at) : [];
+    if (old.const !== undefined && now.const !== undefined && old.const !== now.const)
+      breaks.push(`${at} can no longer be “${old.const}”`);
     for (const [key, before] of Object.entries(old.properties ?? {})) {
       const after = now.properties?.[key];
       if (after) breaks.push(...compare(before, after, way, `${at}.${key}`));
@@ -141,12 +154,17 @@ export function findBreaks(was: Api, is: Api): string[] {
   return [...breaks];
 }
 
-/** To find the one that is meant to be the same: how many fields only one of them has. */
+/** Every whole number is a number. */
+const fits = (sent: Schema, known: Schema) =>
+  sent.type === known.type || (sent.type === "integer" && known.type === "number");
+
+/** To find the one that is meant to be the same: how many fields and words only one of them has. */
 function distance(one: Schema, other: Schema) {
   const [fields, others] = [one, other].map(
-    ({ properties = {} }) => new Set(Object.keys(properties)),
+    ({ properties = {}, const: word }) =>
+      new Set([word, ...Object.entries(properties).map(([key, field]) => `${key} ${field.const}`)]),
   );
-  return fields!.symmetricDifference(others!).size + (one.const === other.const ? 0 : 1);
+  return fields!.symmetricDifference(others!).size;
 }
 
 function findStricter(old: Schema, now: Schema, at: string) {
@@ -156,10 +174,11 @@ function findStricter(old: Schema, now: Schema, at: string) {
     if (after !== undefined && (before === undefined || (after - before) * stricter > 0))
       breaks.push(`${at} has a stricter ${limit}: ${after}`);
   }
-  if (now.pattern !== undefined && now.pattern !== old.pattern)
-    breaks.push(`${at} has another pattern: ${now.pattern}`);
-  if (now.const !== undefined && now.const !== old.const)
-    breaks.push(`${at} can’t be “${old.const}”`);
+  for (const rule of ["format", "pattern", "multipleOf"] as const)
+    if (now[rule] !== undefined && now[rule] !== old[rule])
+      breaks.push(`${at} has another ${rule}: ${now[rule]}`);
+  if (now.const !== undefined && old.const === undefined)
+    breaks.push(`${at} can now only be certain words`);
   for (const key of now.required ?? [])
     if (!old.required?.includes(key)) breaks.push(`${at}.${key} has to be sent`);
   return breaks;
