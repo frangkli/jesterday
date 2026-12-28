@@ -19,7 +19,7 @@
     "preview": "vp run db && vp build && HOST=127.0.0.1 node --env-file=.env.development --env-file-if-exists=.env.development.local .output/server/index.mjs",
     "test": "docker compose up -d --wait && vp build && vp test run",
     "test:e2e": "docker compose up -d --wait && vp build && PLAYWRIGHT_BROWSERS_PATH=0 playwright install --only-shell chromium && playwright test",
-    "test:deploy": "playwright test --config e2e/deploy/playwright.config.ts"
+    "test:deploy": "PLAYWRIGHT_BROWSERS_PATH=0 playwright install --only-shell chromium && playwright test --config e2e/deploy/playwright.config.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",
