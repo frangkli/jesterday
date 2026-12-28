@@ -127,8 +127,14 @@ if (import.meta.main) {
   const { LOCAL_TOOLS, DATABASE_URL } = env();
   if (!LOCAL_TOOLS) throw new Error("Sample people are only for a developer’s machine.");
   const db = connect(DATABASE_URL);
-  if (process.argv.includes("--reset"))
+  if (process.argv.includes("--reset")) {
+    // Someone may have the address of their real site in .env.development.local, to look at something.
+    if (!["localhost", "127.0.0.1"].includes(new URL(DATABASE_URL).hostname))
+      throw new Error(
+        "--reset deletes everything, so it only works on a database on this machine.",
+      );
     await sql`DROP SCHEMA public CASCADE; CREATE SCHEMA public`.execute(db);
+  }
   await updateTables(db, DATABASE_URL);
 
   const isThere = await db
