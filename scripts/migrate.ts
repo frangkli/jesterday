@@ -50,17 +50,21 @@ export async function migrate(
   }
 }
 
+const REFUSED = `It keeps the first password it got. Put that one back into .env, or make it take the new one:
+  docker compose exec postgres psql -U postgres -c '\\password postgres'`;
+
 if (import.meta.main) {
   // Looks at all settings, not only the one it needs. This runs first, and what would stop the site
   // had better stop it now, while the version before it still runs.
-  const { DATABASE_URL } = envOrExit();
+  const { DATABASE_URL, DATABASE_PASSWORD } = envOrExit();
   try {
     const applied = await migrate(DATABASE_URL);
     console.log(applied.length > 0 ? `Applied ${applied.join(", ")}` : "Already up to date");
   } catch (error) {
-    const { message = "", detail = "" } = error instanceof pg.DatabaseError ? error : {};
+    const { message = "", detail = "", code } = error instanceof pg.DatabaseError ? error : {};
     console.error("The database is as it was, because this went wrong:");
     console.error(message ? `${message}\n${detail}` : error);
+    if (code === "28P01" && DATABASE_PASSWORD) console.error(REFUSED);
     process.exitCode = 1;
   }
 }

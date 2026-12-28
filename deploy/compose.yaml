@@ -14,7 +14,8 @@ x-site: &site
   cap_drop: [ALL]
   env_file: .env
   environment:
-    DATABASE_URL: postgres://postgres:${DATABASE_PASSWORD:?Fill it in in the file .env}@postgres/app
+    DATABASE_URL: postgres://postgres@postgres/app
+    DATABASE_PASSWORD: ${DATABASE_PASSWORD} # The same one that Postgres gets.
 
 services:
   postgres:
@@ -69,7 +70,7 @@ configs:
   caddy:
     # While a new version starts, whoever comes by waits for it instead of getting an error.
     content: |
-      ${APP_URL:?Fill it in in the file .env} {
+      ${APP_URL} {
         reverse_proxy web:3000 {
           lb_try_duration 30s
         }

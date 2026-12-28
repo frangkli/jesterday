@@ -120,7 +120,9 @@ function reasonOf(error: unknown): string {
 
 if (import.meta.main) {
   envOrExit();
-  for (const { what, problems } of await check()) {
+  // deploy/up.sh wants to know that much before it starts anything.
+  const results = process.argv.includes("settings") ? [] : await check();
+  for (const { what, problems } of results) {
     console.log(`${problems.length === 0 ? "Works" : "WRONG"}  ${what}`);
     for (const problem of problems) {
       console.log(`       ${problem}`);

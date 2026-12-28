@@ -21,7 +21,7 @@ let folder: string;
 async function fillIn(origin: string) {
   const values = {
     APP_URL: origin,
-    DATABASE_PASSWORD: "onlyfortests",
+    DATABASE_PASSWORD: "p@ss/w#rd %41", // Signs that mean something in an address.
     TERMS_URL: TERMS,
     ...CLERK_KEYS,
   };

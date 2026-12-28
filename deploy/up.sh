@@ -4,5 +4,6 @@
 set -e
 cd "$(dirname "$0")"
 docker compose build
+docker compose run --rm --no-deps migrate node scripts/check.mjs settings
 docker compose run --rm migrate
 docker compose up --wait

@@ -1,3 +1,4 @@
+import pg from "pg";
 import { expect, test } from "vite-plus/test";
 
 import { readEnv } from "./env.ts";
@@ -69,6 +70,14 @@ test.each([
   ["sample people beside real ones", { LOCAL_TOOLS: "true" }, "LOCAL_TOOLS"],
 ])("refuses %s", (_what, change, name) => {
   expect(complaintsAbout({ ...GOOD, ...change })).toEqual([name]);
+});
+
+test("a password for the database can have any sign", () => {
+  const given = { ...GOOD, DATABASE_URL: "postgres://site@postgres/app" };
+  expect(complaintsAbout(given)).toEqual(["DATABASE_PASSWORD"]);
+  const password = "p@ss/w#rd %41:?$é";
+  const { DATABASE_URL } = readEnv({ ...given, DATABASE_PASSWORD: password });
+  expect(new pg.Client(DATABASE_URL)).toMatchObject({ user: "site", password, host: "postgres" });
 });
 
 test("half a bucket is no bucket", () => {

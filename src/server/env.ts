@@ -26,6 +26,10 @@ const settings = z.object({
     error:
       "the address of Postgres, such as postgres://user:password@host:5432/app, with only letters and numbers in the password",
   }),
+  /** For a DATABASE_URL without one. Here any sign will do, and in an address some mean something. */
+  DATABASE_PASSWORD: z.string({
+    error: "any long password. This makes a good one: openssl rand -hex 24",
+  }),
   APP_URL: z
     .string({ error: WHAT.site })
     .refine((url) => /^https?:$/.test(URL.parse(url)?.protocol ?? ""), { error: WHAT.site })
@@ -72,6 +76,7 @@ const settings = z.object({
   PRIVACY_URL: z.url({ protocol: /^https?$/, error: WHAT.page }).optional(),
 });
 
+const PASSWORD = { DATABASE_PASSWORD: true } as const;
 const SITE = { APP_URL: true } as const;
 const CLERK = { CLERK_PUBLISHABLE_KEY: true, CLERK_SECRET_KEY: true } as const;
 const BUCKET = {
@@ -80,7 +85,7 @@ const BUCKET = {
   BUCKET_KEY_ID: true,
   BUCKET_SECRET: true,
 } as const;
-const everything = settings.partial({ ...SITE, ...CLERK, ...BUCKET });
+const everything = settings.partial({ ...PASSWORD, ...SITE, ...CLERK, ...BUCKET });
 type Env = z.infer<typeof everything>;
 type Given = Record<string, string | undefined>;
 
@@ -88,8 +93,11 @@ type Given = Record<string, string | undefined>;
 export function readEnv(given: Given): Env {
   const has = (names: object) => Object.keys(names).some((name) => given[name]);
   const isSample = settings.shape.LOCAL_TOOLS.safeParse(given.LOCAL_TOOLS).data;
+  const address = settings.shape.DATABASE_URL.safeParse(given.DATABASE_URL).data;
+  const lacksPassword = address !== undefined && new URL(address).password === "";
   const result = settings
     .partial({
+      ...((!lacksPassword || isSample) && PASSWORD),
       ...(isSample && SITE),
       ...(isSample && !has(CLERK) && CLERK),
       ...(!has(BUCKET) && BUCKET),
@@ -101,7 +109,12 @@ export function readEnv(given: Given): Env {
         const isMissing = given[String(name)] === undefined;
         return `${String(name)} ${isMissing ? "is missing" : "isn’t right"}. It should be ${message}.`;
       });
-  if (result.success && problems.length === 0) return result.data;
+  if (result.success && problems.length === 0) {
+    if (!lacksPassword) return result.data;
+    const url = new URL(result.data.DATABASE_URL);
+    url.password = encodeURIComponent(result.data.DATABASE_PASSWORD ?? "");
+    return { ...result.data, DATABASE_URL: url.href };
+  }
   const lines = [...new Set(problems)].map((words) => `- ${words}`);
   throw new Error(
     ["These settings have to change first:", ...lines, "docs/deploy.md explains them."].join("\n"),
