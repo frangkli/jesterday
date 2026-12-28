@@ -1,5 +1,9 @@
 -- What is left to do after a change is saved. In tables, so that a restart forgets none of it.
 
+-- Everything that changes below, before any of it. People who follow, like and post meanwhile wait for
+-- this. If this also waited for them, Postgres would end one of the two. Reading goes on.
+LOCK TABLE follows, posts, hashtags, poll_votes, mutes, notifications IN EXCLUSIVE MODE;
+
 -- Posts that went out and polls that ended, while people still have to hear of it: those who asked
 -- to be told, and those who voted. They can be very many, so they are told slice by slice, in the
 -- order of their ids.
@@ -17,6 +21,8 @@ CREATE TABLE left_to_delete (
   key text PRIMARY KEY
 );
 
+-- `follows_notified` is of no use any more. Drop it in a later migration that does nothing else with
+-- `follows`: that has to wait for everyone who reads it, and some of them would wait for this one.
 CREATE INDEX follows_to_tell ON follows (followed_id, follower_id) WHERE notified;
 
 -- Whom someone told, for the limits on that, and for deleting their account.
@@ -26,6 +32,3 @@ CREATE INDEX posts_all ON posts (author_id);
 CREATE INDEX hashtags_author ON hashtags (author_id);
 CREATE INDEX poll_votes_user ON poll_votes (user_id);
 CREATE INDEX mutes_muted ON mutes (muted_id);
-
--- Last, because nobody can read `follows` from here until all of this is saved.
-DROP INDEX follows_notified;
