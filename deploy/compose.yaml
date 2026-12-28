@@ -73,6 +73,10 @@ services:
           reverse_proxy web:3000 {
             lb_try_duration 30s
           }
+          handle_errors {
+            header Content-Type "text/html; charset=utf-8"
+            respond `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><title>Not running</title><body style="font: 1.1rem/1.5 system-ui; margin: 20vh auto; max-width: 24rem; padding: 0 1rem"><p>This site isn’t running right now. Try again in a few minutes.</p>`
+          }
         }
     command: sh -c 'echo "$$CADDYFILE" > /etc/caddy/Caddyfile && exec caddy run --config /etc/caddy/Caddyfile'
     volumes: ["caddy:/data"]
