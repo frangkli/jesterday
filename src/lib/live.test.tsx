@@ -6,7 +6,9 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 import type { FeedRow, LiveEvent } from "#/shared/contract.ts";
 
 import { person, post, row } from "../../test/posts.ts";
+import { orpc } from "./api.ts";
 import { useLiveUpdates } from "./live.ts";
+import { postQuery } from "./queries.ts";
 
 /** What the server is about to say. */
 const events = vi.hoisted((): LiveEvent[] => []);
@@ -22,15 +24,16 @@ vi.mock("./api.ts", async () => {
     orpc: createTanstackQueryUtils(createApi({ origin: "http://localhost" })),
   };
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const dueAt = "2026-12-24T12:00:00.000Z";
 const mine = { ...post("one").mine, repost: { id: "again", dueAt, live: false } };
 
-/** What an open feed holds after the server said something. */
-async function after(rows: FeedRow[], event: LiveEvent) {
-  const client = new QueryClient();
-  client.setQueryData(["feed"], rows);
+/** Opens a page to which the server says something as soon as it is connected. */
+function hear(client: QueryClient, event: LiveEvent) {
   events.push(event);
   const Page = () => {
     useLiveUpdates();
@@ -41,6 +44,13 @@ async function after(rows: FeedRow[], event: LiveEvent) {
       <Page />
     </QueryClientProvider>,
   );
+}
+
+/** What an open feed holds after the server said something. */
+async function after(rows: FeedRow[], event: LiveEvent) {
+  const client = new QueryClient();
+  client.setQueryData(["feed"], rows);
+  hear(client, event);
   await vi.waitFor(() => expect(client.getQueryData(["feed"])).not.toBe(rows));
   return client.getQueryData(["feed"]);
 }
@@ -67,4 +77,15 @@ test("your own repost is live once it went out", async () => {
   expect(await after([row(post("one", { mine }))], { kind: "published", ...event })).toMatchObject([
     { post: { mine: { repost: { id: "again", live: true } } } },
   ]);
+});
+
+test("a page that was just written asks what went out before it was connected, and nothing else", async () => {
+  vi.spyOn(performance, "now").mockReturnValue(3_000);
+  const client = new QueryClient();
+  const fresh = orpc.feeds.fresh.queryKey({ input: { name: "for-you", since: dueAt } });
+  client.setQueryData(fresh, { count: 0, people: [] });
+  client.setQueryData(postQuery("one").queryKey, { post: post("one"), above: [] });
+  hear(client, { kind: "resync" });
+  await vi.waitFor(() => expect(client.getQueryState(fresh)?.isInvalidated).toBe(true));
+  expect(client.getQueryState(postQuery("one").queryKey)?.isInvalidated).toBe(false);
 });

@@ -16,6 +16,7 @@ const PATIENCE_MS = 60_000;
 /** However much goes out at once, we ask for new posts this often at most. */
 const FRESH_MS = 4_000;
 
+/** Until then everything on the page is as new as it gets, and nothing is asked for again. */
 const NEW_PAGE_MS = 5_000;
 
 /** Runs at once, then at most every so often, and always once more after the last call. */
@@ -155,8 +156,12 @@ export function useLiveUpdates() {
       void watchLive(
         api,
         (event) => {
-          // The page was written a moment ago, so its first connection has nothing to catch up on.
-          if (event.kind === "resync" && performance.now() < NEW_PAGE_MS) return;
+          if (event.kind === "resync" && performance.now() < NEW_PAGE_MS) {
+            // What went out or arrived between then and now was never said to this page.
+            fresh.start();
+            if (readMe(client)?.person) takeIn(client, { kind: "inbox" }, fresh.start);
+            return;
+          }
           takeIn(client, event, fresh.start);
           for (const listener of listeners) listener(event);
         },
