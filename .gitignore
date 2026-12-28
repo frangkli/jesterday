@@ -8,3 +8,5 @@ dist
 .env.*.local
 test-results
 .data
+deploy/backup
+compose.override.yaml

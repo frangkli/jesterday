@@ -118,7 +118,7 @@ If the domain doesn’t answer, the reason is usually in `docker compose logs ca
 | Go back              | `git checkout <version> && ./up.sh`           | The three dots beside an earlier deployment, **Rollback** |
 | Change a setting     | Change `.env`, then `./up.sh`                 | **Variables** of `web`                                    |
 
-**A newer version** changes the database first, while the old one still runs. If that fails, the database stays as it was and the old version goes on. Otherwise the new one takes over. On a server, a page that is asked for in that moment takes about 3 seconds longer. Make a backup before.
+**A newer version** changes the database first, while the old one still runs. If that fails, the database stays as it was and the old version goes on. Otherwise the new one takes over. On a server, a page that is asked for in that moment takes about 3 seconds longer. Make a [backup](#backups) before.
 
 **Going back** works without touching the database. After an upgrade, the last line of `up.sh` says which version ran before, and the command that brings it back. What the newer version added to it stays there, unused. `git switch main` leads forward again.
 
@@ -153,19 +153,20 @@ Posts that still wait don’t show up here, not even for you. If you try to remo
 In the folder `deploy`, while the site runs:
 
 ```sh
-docker compose exec -T postgres pg_dump -U postgres -Fc app > app.dump
-docker compose exec -T web tar -C /app/media -c . > media.tar
+./backup.sh
 ```
 
-`app.dump` is the database, and `media.tar` the photos and videos. You don’t need the second when they are in a bucket. Copy both to another machine, and `.env` as well. They hold everything that people keep secret here, so nobody else should get at them. For one every night, put the two lines into a script and run it with `cron`.
+This writes `app.dump`, the database, and `media.tar`, the photos and videos, into the folder `backup`, in place of the ones before. To have them elsewhere, name a folder: `./backup.sh /mnt/disk`. When the photos are in a bucket, `media.tar` is empty.
+
+Copy both to another machine, and `.env` as well. They hold everything that people keep secret here. On the server only your account can read them, so take care that it stays that way with the copies. For a backup every night, run `crontab -e` and add a line such as `0 4 * * * /root/jesterday/deploy/backup.sh`.
 
 To restore, on the same server or on a new one with the same `.env`:
 
 ```sh
 docker compose stop web
 docker compose up --wait postgres
-docker compose exec -T postgres pg_restore -U postgres -d postgres --clean --if-exists --create < app.dump
-docker compose run --rm -T --no-deps web tar -C /app/media -x < media.tar
+docker compose exec -T postgres pg_restore -U postgres -d postgres --clean --if-exists --create < backup/app.dump
+docker compose run --rm -T --no-deps web tar -C /app/media -x < backup/media.tar
 ./up.sh
 ```
 

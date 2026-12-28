@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
@@ -42,6 +42,8 @@ async function up() {
   // Chromium drops what it loads whenever this machine gets a network, and Docker's take up to 2 s.
   await setTimeout(3000);
 }
+/** A line of docs/deploy.md, in the folder with the settings. */
+const shell = (line: string) => run("sh", ["-c", line], { env, cwd: folder });
 const compose = async (...args: string[]) =>
   (await run("docker", ["compose", ...args], { env })).stdout;
 
@@ -51,9 +53,11 @@ test.beforeAll(async ({ baseURL }) => {
   const settings = path.join(folder, ".env");
   await writeFile(settings, await fillIn(origin));
   const files = ["deploy/compose.yaml", "e2e/deploy/compose.yaml"];
+  const name = process.env.COMPOSE_PROJECT_NAME ?? "jesterday-test";
   env = {
     ...process.env,
-    COMPOSE_PROJECT_NAME: "jesterday-test",
+    COMPOSE_PROJECT_NAME: name,
+    IMAGE: name,
     COMPOSE_FILE: files.map((file) => path.resolve(file)).join(path.delimiter),
     COMPOSE_ENV_FILES: settings,
     SETTINGS: settings,
@@ -112,11 +116,23 @@ test("someone signs in and posts a photo, which outlives the server until it is 
   // How Clerk says that somebody is new.
   expect(complaints.filter((words) => !/status of 422/.test(words))).toEqual([]);
 
-  // Every container is a new one, and only the volumes are the same.
   const address = page.url();
   await page.goto("about:blank"); // Caddy waits for whoever is connected.
+  // The server is lost, and a new one gets what the backup has.
+  await run("deploy/backup.sh", [path.join(folder, "backup")], { env });
+  expect((await stat(path.join(folder, "backup/app.dump"))).mode & 0o077).toBe(0);
+  await compose("down", "--volumes");
+  await compose("up", "--wait", "postgres");
+  await shell(
+    "docker compose exec -T postgres pg_restore -U postgres -d postgres --clean --if-exists --create < backup/app.dump",
+  );
+  await shell("docker compose run --rm -T --no-deps web tar -C /app/media -x < backup/media.tar");
+  // Every container is a new one after this, and only the volumes are the same.
   await compose("down");
   await up();
+  expect(await sql("SELECT DISTINCT tableowner FROM pg_tables WHERE schemaname = 'public'")).toBe(
+    "site\n", // Not the account that may do everything.
+  );
   await page.goto(address);
   await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
   await expect.poll(isShown).toBe(true);

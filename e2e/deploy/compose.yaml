@@ -1,14 +1,17 @@
 # Changes to deploy/compose.yaml for a test: its own settings and port, and our stand-in for Clerk.
+x-image: &image { image: "${IMAGE}" } # Not that of a real site on this machine.
 services:
   migrate:
+    <<: *image
     env_file: !override ["${SETTINGS}"]
   web:
+    <<: *image
     env_file: !override ["${SETTINGS}"]
     depends_on: [clerk]
   caddy:
     ports: !override ["127.0.0.1:${PORT}:${PORT}"]
   clerk:
-    image: jesterday
+    <<: *image
     command: node /test/clerk.ts
     volumes: ["../test:/test:ro"]
     init: true
