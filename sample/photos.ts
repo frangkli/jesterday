@@ -1,4 +1,4 @@
-/** Photos in sample/photos: file, width, height, average colour and what is in them. From picsum.photos. */
+/** Photos in sample/photos: file, width, height, average colour and what is in them. CREDITS.md says whose they are. */
 type SamplePhoto = [file: string, width: number, height: number, color: string, alt: string];
 
 export const PHOTOS = {

@@ -1,6 +1,9 @@
 import type { Span } from "./posts.ts";
 
-/** Everyone who writes. The first one is who you are when you try the app. */
+/**
+ * Everyone who writes. The first one is who you are when you try the app. All of them are invented, and
+ * so is what they say: whoever has the same name has nothing to do with it.
+ */
 export interface SamplePerson {
   handle: string;
   name: string;
