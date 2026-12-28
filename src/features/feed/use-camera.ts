@@ -92,7 +92,7 @@ export function useCamera(options: CameraOptions) {
   };
 
   /** What lies under `point` stays there. */
-  const zoomAt = (point: Point, size: number, from = view.current): View => {
+  const zoomAt = (point: Point, size: number, from: View): View => {
     const by = size / from.scale;
     const [left, top] = [point.x - room.width / 2, point.y - room.height / 2];
     return { x: left - (left - from.x) * by, y: top - (top - from.y) * by, scale: size };
@@ -221,7 +221,8 @@ export function useCamera(options: CameraOptions) {
       clearTimeout(tap.current.timer);
       const isDouble = timeStamp - tap.current.at < DOUBLE_TAP_MS;
       tap.current.at = isDouble ? 0 : timeStamp;
-      if (isDouble) lookAt(isClose ? HOME : zoomAt({ x: clientX, y: clientY }, CLOSE_UP), settle);
+      if (isDouble)
+        lookAt(isClose ? HOME : zoomAt({ x: clientX, y: clientY }, CLOSE_UP, view.current), settle);
       else tap.current.timer = window.setTimeout(onTap, DOUBLE_TAP_MS);
     } else if (isClose) lookAt(HOME, settle);
     else onClose();
@@ -231,7 +232,7 @@ export function useCamera(options: CameraOptions) {
   const onWheel = useEffectEvent((event: WheelEvent) => {
     event.preventDefault();
     const size = view.current.scale * Math.exp(-event.deltaY * (event.ctrlKey ? 0.01 : 0.0025));
-    const next = zoomAt({ x: event.clientX, y: event.clientY }, clamp(size, 1, MOST));
+    const next = zoomAt({ x: event.clientX, y: event.clientY }, clamp(size, 1, MOST), view.current);
     lookAt(
       next.scale === 1 ? HOME : next,
       Math.abs(event.deltaY) < NOTCH ? { duration: 0 } : settle,
@@ -254,7 +255,11 @@ export function useCamera(options: CameraOptions) {
     goHome: (transition: Transition) => lookAt(HOME, transition),
     zoomBy: (factor: number) =>
       lookAt(
-        zoomAt({ x: room.width / 2, y: room.height / 2 }, view.current.scale * factor),
+        zoomAt(
+          { x: room.width / 2, y: room.height / 2 },
+          view.current.scale * factor,
+          view.current,
+        ),
         settle,
       ),
     handlers: {

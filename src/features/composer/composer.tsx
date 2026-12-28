@@ -124,8 +124,9 @@ export function Composer({
   const isOnlyWords = parts.length === 1 && !quote && !hasMedia && !hasPoll;
   const room = expanded && isOnlyWords ? (isInline ? 2 : 2.5) * LINE : LINE;
 
-  const fieldOf = (key = part.key) =>
-    root.current?.querySelector<HTMLTextAreaElement>(`[data-part="${key}"] textarea`) ?? null;
+  const fieldOf = (key?: string) =>
+    root.current?.querySelector<HTMLTextAreaElement>(`[data-part="${key ?? part.key}"] textarea`) ??
+    null;
 
   // Close back down when you leave it with nothing written.
   useEffect(() => {
