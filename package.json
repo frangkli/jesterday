@@ -2,6 +2,8 @@
   "name": "jesterday",
   "version": "0.0.0",
   "private": true,
+  "description": "A social site where nothing goes out now. You write a post and people read it a month later.",
+  "license": "MIT",
   "type": "module",
   "imports": {
     "#/*": "./src/*"
@@ -14,7 +16,9 @@
     "api": "node scripts/api.ts && vp fmt test/api.json",
     "build": "vp build",
     "start": "node .output/server/index.mjs",
-    "test:e2e": "vp build && playwright test"
+    "preview": "vp run db && vp build && HOST=127.0.0.1 node --env-file=.env.development --env-file-if-exists=.env.development.local .output/server/index.mjs",
+    "test": "docker compose up -d --wait && vp build && vp test run",
+    "test:e2e": "docker compose up -d --wait && vp build && PLAYWRIGHT_BROWSERS_PATH=0 playwright install --only-shell chromium && playwright test"
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",
