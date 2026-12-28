@@ -2,7 +2,7 @@ import { sql } from "kysely";
 import { afterAll, beforeAll, expect, test, vi } from "vite-plus/test";
 
 import { createWorld, type World } from "../../../test/world.ts";
-import { isPublishing, startPublisher } from "./publisher.ts";
+import { howPublishingGoes, startPublisher } from "./publisher.ts";
 
 let world: World;
 let stop: () => Promise<void>;
@@ -21,24 +21,34 @@ test("only posts that don’t go out are bad for the health of the site", async 
   const rename = (from: string, to: string) =>
     sql`ALTER TABLE ${sql.table(from)} RENAME TO ${sql.table(to)}`.execute(world.db);
 
-  expect(await isPublishing()).toBe(false);
+  const isWell = async () => (await howPublishingGoes()).isWell;
+
+  expect(await isWell()).toBe(false);
   stop = startPublisher();
-  await expect.poll(isPublishing).toBe(true);
+  await expect.poll(isWell).toBe(true);
   // This process doesn't publish any more, for whatever reason.
   await stop();
   vi.spyOn(Date, "now").mockReturnValueOnce(Date.now() + 121_000);
-  expect(await isPublishing()).toBe(false);
+  expect(await isWell()).toBe(false);
   stop = startPublisher();
 
   await rename("left_to_tell", "broken");
   await expect.poll(complaint).toContain("left_to_tell");
-  expect(await isPublishing()).toBe(true);
+  expect(await isWell()).toBe(true);
   await rename("broken", "left_to_tell");
 
   await rename("hashtags", "broken");
-  const id = await world.post(await world.person("ann"), { waiting: true });
-  await sql`UPDATE posts SET due_at = now() - interval '3 minutes'`.execute(world.db);
+  const ann = await world.person("ann");
+  const isLate = () =>
+    sql`UPDATE posts SET due_at = now() - interval '3 minutes' WHERE published_at IS NULL`.execute(
+      world.db,
+    );
+  const id = await world.post(ann, { waiting: true });
+  await isLate();
   await expect.poll(complaint).toMatch(new RegExp(`${id}.*hashtags`));
-  expect(await isPublishing()).toBe(false);
+  expect(await howPublishingGoes()).toEqual({ isWell: true, late: 1 });
+  for (let more = 0; more < 20; more++) await world.post(ann, { waiting: true });
+  await isLate();
+  expect(await isWell()).toBe(false);
   complaints.mockRestore();
 });

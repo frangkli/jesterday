@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { type Database, openSocket } from "./db.ts";
 import { env } from "./env.ts";
+import { logFailure } from "./errors.ts";
 
 /**
  * What server processes tell each other, through Postgres. `to` is for one person only, and never
@@ -105,7 +106,7 @@ export function startBus() {
       beat();
       broadcast({ kind: "resync" });
     } catch (error) {
-      console.error("[bus] connect failed:", error);
+      logFailure("[bus] connecting", error);
     }
   }
 

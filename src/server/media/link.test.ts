@@ -172,13 +172,13 @@ test("the card that everyone shares takes the place of what the writers had", as
   await sql`UPDATE link_cards SET fetched_at = '1970-01-01'`.execute(world.db);
   await show(await world.post(ann, { waiting: true }));
   await add(address, cardKey(bob, address));
-  await removeUnusedCards(world.db);
+  await cleanUp(world.db);
   // Only a post that waits has this link, so nobody else may find a card for it.
   expect(await left()).toEqual([cardKey(ann, address)]);
 
   await show(await world.post(bob));
   await add(address, cardKey(bob, address));
-  await removeUnusedCards(world.db);
+  await cleanUp(world.db);
   expect(await left()).toEqual([address, cardKey(ann, address)].toSorted());
 });
 

@@ -2,6 +2,7 @@ import { sql } from "kysely";
 
 import type { Database } from "../db.ts";
 import { env } from "../env.ts";
+import { logFailure } from "../errors.ts";
 import { bucket } from "./bucket.ts";
 import { type FileType, typeOf } from "./file.ts";
 import { folder } from "./folder.ts";
@@ -47,7 +48,7 @@ export async function removeFiles(db: Database, keys: readonly string[]) {
   for (let start = 0; start < keys.length; start += 20) {
     const tries = await Promise.allSettled(keys.slice(start, start + 20).map(remove));
     const failed = tries.filter((one) => one.status === "rejected");
-    if (failed[0]) console.error("[media] files could not be deleted yet:", failed[0].reason);
+    if (failed[0]) logFailure("[media] deleting files", failed[0].reason);
     // One file that can't be deleted must not keep the others. When all of them fail, storage is away.
     if (failed.length === tries.length) return;
   }

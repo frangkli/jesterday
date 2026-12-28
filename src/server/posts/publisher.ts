@@ -2,27 +2,32 @@ import { sql } from "kysely";
 
 import { db } from "../db.ts";
 import { env } from "../env.ts";
+import { logFailure } from "../errors.ts";
 import { cleanUpHourly } from "../media/clean-up.ts";
 import { BATCH, publishDue } from "./publish.ts";
 import { tellSome } from "./tell.ts";
 
 /** Longer than one round may take, and than a post that failed is left alone. */
 const TOO_LATE_MS = 120_000;
+/** So many late posts can't all be at fault themselves. */
+const TOO_MANY = 20;
 let lastRound = 0;
 
 /**
- * Whether posts go out on time: no post is late, whichever process should have sent it, and this one
- * looked for them a moment ago. When that is false, the log says which post it is and why.
+ * Whether posts go out, and how many are late, whichever process should have sent them. The log says
+ * which and why. A few alone don’t make the site unwell: nobody could start a version that repairs
+ * them.
  */
-export async function isPublishing() {
+export async function howPublishingGoes() {
   const late = await db()
     .selectFrom("posts")
     .select("id")
     .where("publishedAt", "is", null)
     .where("dueAt", "<", sql<Date>`now() - make_interval(secs => ${TOO_LATE_MS / 1000})`)
-    .limit(1)
-    .executeTakeFirst();
-  return !late && Date.now() - lastRound < TOO_LATE_MS;
+    .limit(TOO_MANY)
+    .execute();
+  const isWell = Date.now() - lastRound < TOO_LATE_MS && late.length < TOO_MANY;
+  return { isWell, late: late.length };
 }
 
 /** Returns a function that stops the loop and resolves once the batch in progress has committed. */
@@ -41,7 +46,7 @@ export function startPublisher() {
         isBusy = (await tellSome(db())) || isBusy;
       } while (isBusy && !stopped);
     } catch (error) {
-      console.error("[publisher]", error);
+      logFailure("[publisher]", error);
     }
     if (stopped) return;
     cleanUpHourly(db());

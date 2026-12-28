@@ -5,6 +5,7 @@ import { parseEntities } from "#/shared/text.ts";
 
 import { announce } from "../bus.ts";
 import { type Database, transact } from "../db.ts";
+import { logFailure } from "../errors.ts";
 import { refreshLink } from "../media/link.ts";
 import { MOST_TOLD, type Notice, notify } from "../notify.ts";
 import { addCounts } from "./counts.ts";
@@ -20,7 +21,7 @@ const TRY_AGAIN = 60_000;
 /** Lets go of a post for a minute, and says which one and why. */
 export function setAside(id: string, what: string, error: unknown) {
   failed.set(id, Date.now());
-  console.error(`[publisher] ${id}: ${what}:`, error);
+  logFailure(`[publisher] ${id}: ${what}`, error);
 }
 
 export function notSetAside(id: "id" | "postId") {
@@ -47,7 +48,7 @@ export async function publishDue(db: Database, limit = BATCH) {
   const { count, links } = await transact(db, (tx) =>
     publishBatch(tx, selectDue(tx).limit(limit)),
   ).catch((error: unknown) => {
-    console.error("[publisher] trying one by one, because together they failed:", error);
+    logFailure("[publisher] all at once, now one by one:", error);
     return publishOneByOne(db, limit);
   });
   // A page may have changed since the post was written.
