@@ -22,6 +22,8 @@ const TALLEST = 266;
 const NARROW = 400;
 /** A finger that rests this long picks a photo up. Before that it scrolls the page. */
 const HOLD_MS = 220;
+/** How far up a photo can be pulled. Further, and it would slip under the bar at the top of a phone. */
+const REACH = 36;
 /** A mouse that moves less than this only clicked. */
 const SLIP = 4;
 
@@ -36,7 +38,9 @@ function layOut(media: Attachment[], width: number) {
     const wide = Math.round(Math.min(width, TALLEST * ratio));
     return { size: { width: wide, height: Math.round(wide / ratio) }, columns: 1 };
   }
-  const columns = Math.min(media.length, width < NARROW ? 3 : 4);
+  const most = width < NARROW ? 3 : 4;
+  // With one too many for a row, that one would stand alone below the others.
+  const columns = media.length === most + 1 ? most - 1 : Math.min(media.length, most);
   const side = (width - GAP * (columns - 1)) / columns;
   return { size: { width: side, height: side }, columns };
 }
@@ -90,7 +94,8 @@ export function Attachments({ media, onChange, onDescribe }: AttachmentsProps) {
     onChange(media.filter((one) => one.key !== key));
   };
 
-  const onDrag = (next: Drag) => {
+  const onDrag = (to: Drag) => {
+    const next = { ...to, y: Math.max(to.y, -REACH) };
     setDrag(next);
     setTop(next.key);
     const column = Math.round(next.x / step.x);
