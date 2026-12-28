@@ -12,6 +12,7 @@ export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/setup.ts",
   workers: 4,
+  forbidOnly: Boolean(process.env.CI), // One `test.only` left behind would skip all others.
   use: {
     ...devices["Desktop Chrome"],
     baseURL: place.url,

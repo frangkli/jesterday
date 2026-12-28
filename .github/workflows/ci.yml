@@ -8,20 +8,34 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+# The same commands as on your own machine, side by side.
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      PLAYWRIGHT_BROWSERS_PATH: "0" # Same place as in playwright.config.ts.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: voidzero-dev/setup-vp@f73b5bad028718b08aaee25279c97aecd73644b3 # v1.23.2
-        with:
-          cache: true
+        with: { cache: true, cache-toolchain: true }
       - run: vp run check
-      - run: vp build
-      - run: vp run db
-      - run: vp test run
-      - run: vp exec playwright install --with-deps --only-shell chromium
-      - run: vp exec playwright test
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: voidzero-dev/setup-vp@f73b5bad028718b08aaee25279c97aecd73644b3 # v1.23.2
+        with: { cache: true, cache-toolchain: true }
+      - run: vp run test
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: voidzero-dev/setup-vp@f73b5bad028718b08aaee25279c97aecd73644b3 # v1.23.2
+        with: { cache: true, cache-toolchain: true }
+      - run: vp exec playwright install-deps chromium
+      - run: vp run test:e2e
+      # Each has every step with a picture. Open one with `vp exec playwright show-trace <file>`.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with: { name: traces, path: test-results }
