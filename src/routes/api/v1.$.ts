@@ -1,9 +1,10 @@
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
-import { onError, ORPCError } from "@orpc/server";
+import { onError } from "@orpc/server";
 import { BodyLimitPlugin } from "@orpc/server/fetch";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { router } from "#/server/api/router.ts";
+import { hideFailure } from "#/server/errors.ts";
 import { fromElsewhere } from "#/server/http.ts";
 
 /** A long thread as a draft is about half of this. Files don't come this way. */
@@ -11,11 +12,7 @@ const MAX_BODY = 2_000_000;
 
 const handler = new OpenAPIHandler(router, {
   plugins: [new BodyLimitPlugin({ maxBodySize: MAX_BODY })],
-  interceptors: [
-    onError((error) => {
-      if (!(error instanceof ORPCError) || error.status >= 500) console.error("[api]", error);
-    }),
-  ],
+  clientInterceptors: [onError(hideFailure)],
 });
 
 /** The server has a kind of request of its own, which the size limit above can't copy. */

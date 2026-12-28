@@ -1,4 +1,5 @@
 import type { Database } from "../db.ts";
+import { logFailure } from "../errors.ts";
 import { removeUnusedCards } from "./link.ts";
 import { removeUnusedUploads } from "./upload.ts";
 
@@ -10,5 +11,5 @@ export function cleanUpHourly(db: Database) {
   if (Date.now() < next) return;
   next = Date.now() + HOUR;
   for (const remove of [removeUnusedUploads, removeUnusedCards])
-    remove(db).catch((error: unknown) => console.error("[media]", error));
+    remove(db).catch((error: unknown) => logFailure("[media]", error));
 }

@@ -4,6 +4,7 @@ import { sql } from "kysely";
 import type { LinkCard } from "#/shared/contract.ts";
 
 import { type Database, transact } from "../db.ts";
+import { logFailure } from "../errors.ts";
 import { cardKey, toJson } from "../posts/parts.ts";
 import { readPage } from "./page.ts";
 import { copyPicture } from "./picture.ts";
@@ -49,7 +50,7 @@ async function refresh(db: Database, address: string) {
     const [known] = await findCards(db, address);
     if (!known?.isFresh && publicUrl(address)) await lookUp(db, address, address);
   } catch (error) {
-    console.error("[link]", error);
+    logFailure("[link]", error);
   }
 }
 

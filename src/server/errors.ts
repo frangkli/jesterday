@@ -1,4 +1,7 @@
+import { randomBytes } from "node:crypto";
+
 import { ORPCError } from "@orpc/server";
+import pg from "pg";
 
 export const notFound = (what = "That") =>
   new ORPCError("NOT_FOUND", { message: `${what} doesn’t exist.` });
@@ -7,11 +10,32 @@ export const invalid = (message: string) => new ORPCError("BAD_REQUEST", { messa
 export const unavailable = (message: string) => new ORPCError("SERVICE_UNAVAILABLE", { message });
 
 /**
- * Logs what broke and says only that something did. Over HTTP the API does this by itself, but a page
- * that is rendered here carries its errors along in the HTML.
+ * An error in words for the log, without what people wrote. Never log one as it is: Postgres adds the
+ * whole row that didn't fit, which can be a post that waits, and says a value that it can't read.
  */
-export function hideFailure(error: unknown) {
-  if (error instanceof ORPCError) return;
-  console.error("[api]", error);
-  throw new ORPCError("INTERNAL_SERVER_ERROR");
+function describe(error: unknown): string {
+  if (!(error instanceof Error)) return `something of the type ${typeof error} was thrown`;
+  const code = "code" in error ? ` ${String(error.code)}` : "";
+  const isAboutValue = error instanceof pg.DatabaseError && error.code?.startsWith("22");
+  const steps = error.stack?.split("\n").filter((line) => /^ +at /.test(line)) ?? [];
+  return [
+    `${error.name}${code}: ${isAboutValue ? "a value was refused" : error.message}`,
+    ...steps,
+    ...(error.cause === undefined ? [] : [`because of ${describe(error.cause)}`]),
+  ].join("\n");
+}
+
+/** Logs what broke and returns what to say about it: a number that finds it in the log. */
+export function logFailure(what: string, error: unknown): string {
+  const number = randomBytes(4).toString("hex");
+  console.error(`${what} failed, ${number}: ${describe(error)}`);
+  return `Something went wrong on our side. If you tell us about it, add this number: ${number}`;
+}
+
+/** For everything the API does, also while a page is rendered here. An answer of our own goes on. */
+export function hideFailure(error: unknown, { path }: { path: readonly string[] }) {
+  if (error instanceof ORPCError && error.code !== "INTERNAL_SERVER_ERROR") return;
+  throw new ORPCError("INTERNAL_SERVER_ERROR", {
+    message: logFailure(`[api] ${path.join(".")}`, error),
+  });
 }

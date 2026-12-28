@@ -34,7 +34,8 @@ const YEAR_SECONDS = 31_536_000;
  * All headers are ours, because not everything that can stand in front of us adds any.
  */
 export function finish(request: Request, response: Response) {
-  const { headers, body } = response;
+  // The server has a kind of response of its own, which takes other headers once the body is read.
+  const { body, headers } = response;
   const type = headers.get("content-type") ?? "";
   headers.set("x-content-type-options", "nosniff");
   headers.set("referrer-policy", "strict-origin-when-cross-origin");

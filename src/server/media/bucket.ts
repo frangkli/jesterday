@@ -37,7 +37,7 @@ export function bucket(): Storage {
     const response = await client.fetch(addressOf(key), request);
     await response.body?.cancel();
     if (!response.ok && response.status !== 404)
-      throw new Error(`The bucket answered ${response.status} to ${request.method} ${key}`);
+      throw new Error(`The bucket answered ${response.status} to ${request.method}`);
     return response.ok;
   };
 
