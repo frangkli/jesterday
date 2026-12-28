@@ -1,19 +1,11 @@
-import {
-  bucket,
-  defineRailway,
-  github,
-  postgres,
-  preserve,
-  project,
-  ref,
-  service,
-} from "railway/iac";
+import { bucket, defineRailway, postgres, preserve, project, ref, service } from "railway/iac";
 
-// What each setting is for is in src/server/env.ts. `preserve` keeps what was typed in on Railway.
+// Nothing reads this file by itself. docs/deploy.md says how to use it, and what each setting is for.
+// `preserve` leaves alone what was typed in on Railway.
 export default defineRailway(() => {
   const db = postgres("postgres");
   const media = bucket("media", {
-    region: "iad",
+    region: "iad", // In the east of the USA. Choose before the first time: it can't be changed later.
     // Browsers send photos and videos here themselves. What protects them is that every address is
     // signed for one file, so it doesn't matter which site asks.
     corsRules: [
@@ -26,12 +18,10 @@ export default defineRailway(() => {
     ],
   });
 
+  // Without a `source`, so it doesn't matter where the code comes from: `railway up` or your fork.
   const web = service("web", {
-    source: github("frangkli/jesterday", { branch: "main", checkSuites: true }), // Waits for CI.
-    build: { builder: "RAILPACK", buildCommand: "pnpm run build", railpackVersion: "0.46.2" },
-    // node, not `pnpm start`: SIGTERM reaches the server directly, and it uses less memory.
-    start: "node .output/server/index.mjs",
-    preDeploy: "node scripts/migrate.ts",
+    build: { builder: "DOCKERFILE" },
+    preDeploy: "node scripts/migrate.mjs",
     healthcheck: "/health",
     healthcheckTimeout: 60,
     deploy: {
@@ -42,17 +32,18 @@ export default defineRailway(() => {
     },
     env: {
       DATABASE_URL: db.env.DATABASE_URL, // Private network.
-      APP_URL: "https://${{RAILWAY_PUBLIC_DOMAIN}}",
-      RAILPACK_PRUNE_DEPS: "1",
       BUCKET_ENDPOINT: ref(media, "ENDPOINT"),
       BUCKET_NAME: ref(media, "BUCKET"),
       BUCKET_REGION: ref(media, "REGION"),
       BUCKET_KEY_ID: ref(media, "ACCESS_KEY_ID"),
       BUCKET_SECRET: ref(media, "SECRET_ACCESS_KEY"),
-      CLERK_SECRET_KEY: preserve(),
+      APP_URL: preserve(),
       CLERK_PUBLISHABLE_KEY: preserve(),
+      CLERK_SECRET_KEY: preserve(),
       CLERK_JWT_KEY: preserve(),
       KLIPY_KEY: preserve(),
+      TERMS_URL: preserve(),
+      PRIVACY_URL: preserve(),
     },
   });
 
