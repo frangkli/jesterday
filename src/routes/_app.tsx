@@ -43,7 +43,7 @@ function Frame() {
       <PhoneBar />
       <div className="group/page page-grid min-h-dvh">
         <Nav />
-        <main className="min-w-0 pb-24 max-tablet:pb-32">
+        <main className="min-w-0 pb-24 outline-none max-tablet:pb-32">
           <Outlet />
         </main>
         <Aside />

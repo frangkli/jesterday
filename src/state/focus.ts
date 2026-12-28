@@ -8,7 +8,11 @@ interface Row {
   ring: boolean;
 }
 
-/** Coming back to a page puts the keyboard on the post you left it by. */
+/**
+ * Another page takes the keyboard along, or it would stay in the navigation or be nowhere. Coming
+ * back puts it on the post you left the page by. Otherwise it goes to where the page begins, unless
+ * something on it has it already, such as a field or the tab that was pressed.
+ */
 export function watchFocus(router: AnyRouter) {
   const rows = new Map<string, Row>();
   router.subscribe("onBeforeLoad", ({ fromLocation }) => {
@@ -19,10 +23,19 @@ export function watchFocus(router: AnyRouter) {
       rows.set(pageKey(fromLocation), { post, ring: focused.matches(":focus-visible") });
   });
   router.subscribe("onRendered", ({ fromLocation, toLocation }) => {
-    const row = rows.get(pageKey(toLocation));
-    if (!row || !fromLocation || pageKey(fromLocation) === pageKey(toLocation)) return;
-    document
-      .querySelector<HTMLElement>(`[data-row][data-post="${row.post}"]`)
-      ?.focus({ preventScroll: true, focusVisible: row.ring });
+    if (!fromLocation || pageKey(fromLocation) === pageKey(toLocation)) return;
+    const left = rows.get(pageKey(toLocation));
+    const row = left && document.querySelector<HTMLElement>(`[data-row][data-post="${left.post}"]`);
+    if (row) row.focus({ preventScroll: true, focusVisible: left.ring });
+    else if (fromLocation.pathname !== toLocation.pathname) focusMain();
   });
+}
+
+function focusMain() {
+  const main = document.querySelector("main");
+  if (!main || main.contains(document.activeElement)) return;
+  // Only for now. Otherwise every click beside something would bring the keyboard here.
+  main.tabIndex = -1;
+  main.addEventListener("blur", () => main.removeAttribute("tabindex"), { once: true });
+  main.focus({ preventScroll: true });
 }

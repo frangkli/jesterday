@@ -68,6 +68,20 @@ function useNewPosts(name: string) {
   return data;
 }
 
+/** These buttons go once they were pressed. The keyboard then goes on to the first of the new ones. */
+function passOnFocus(button: HTMLElement) {
+  if (document.activeElement !== button) return;
+  const focusVisible = button.matches(":focus-visible");
+  const look = () => {
+    if (document.activeElement === button) requestAnimationFrame(look);
+    else if (document.activeElement === document.body)
+      document
+        .querySelector<HTMLElement>("main [data-row]")
+        ?.focus({ preventScroll: true, focusVisible });
+  };
+  look();
+}
+
 /** "3 new posts", with who wrote them. The server stops counting at a hundred. */
 function NewWords({ count, people, what }: Omit<NewButtonProps, "onPress">) {
   return (
@@ -111,9 +125,13 @@ export function NewPostsRow({ feed, onAway }: { feed: string; onAway: (isAway: b
             <button
               type="button"
               data-show-new
-              disabled={isRefreshing}
-              onClick={show}
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl text-14 font-medium text-ink hover-fade select-none hover:bg-fill disabled:text-ink-3 max-tablet:rounded-none"
+              // Not `disabled`, which would take the keyboard off it.
+              aria-disabled={isRefreshing}
+              onClick={({ currentTarget }) => {
+                passOnFocus(currentTarget);
+                show();
+              }}
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl text-14 font-medium text-ink hover-fade select-none hover:bg-fill aria-disabled:text-ink-3 max-tablet:rounded-none"
             >
               <NewWords
                 count={shown.count}
@@ -148,6 +166,7 @@ function useShowNew(feed: string) {
   return {
     isRefreshing,
     refresh: () => {
+      if (isRefreshing) return;
       setRefreshing(true);
       void refreshFeed(feed).then(() => setRefreshing(false));
     },
@@ -174,7 +193,10 @@ export function NewButton({ onPress, ...words }: NewButtonProps) {
           <m.button
             type="button"
             data-show-new
-            onClick={onPress}
+            onClick={({ currentTarget }) => {
+              passOnFocus(currentTarget);
+              onPress();
+            }}
             className="press hit pointer-events-auto flex h-9 items-center gap-2 rounded-full bg-floating pr-3.5 pl-2 text-14 font-medium shadow-floating select-none hover:bg-[color-mix(in_srgb,var(--floating),var(--ink)_4%)] max-tablet:pr-4 max-tablet:pl-3 touch:h-11"
             initial={{ opacity: 0, y: -14, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}

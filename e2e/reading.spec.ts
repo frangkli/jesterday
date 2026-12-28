@@ -173,6 +173,26 @@ test("one selection goes through a feed with the keyboard", async ({ page }) => 
   await expect(page).toHaveURL(/\/notifications$/);
 });
 
+test("the keyboard goes along to the page that opens, and to the posts that are new", async ({
+  page,
+  context,
+}) => {
+  await open(page, "/");
+  await page.getByRole("link", { name: /^Notifications/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("tab", { name: "Notifications" })).toBeFocused();
+
+  await open(page, "/");
+  const marta = await as(context, "martaruiz");
+  const id = await goOut(marta, unique("Read me first"));
+  await page.locator("[data-show-new]").focus();
+  await page.keyboard.press("Enter");
+  await expect(rowOf(page, id)).toBeFocused();
+  await marta.close();
+});
+
 test("a reply opens at itself, with the conversation above it", async ({ page, context }) => {
   const root = await goOut(context, unique("The start of it"));
   let last = root;
