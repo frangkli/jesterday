@@ -20,7 +20,7 @@ export async function tellSome(db: Database) {
       // First what nobody has heard of yet, so that a few people don't wait behind very many. Posts
       // are locked before people, and whoever has this one is deleting its author.
       const { rows } = await sql<Left>`
-        SELECT post_id, left_to_tell.kind, told_to, author_id
+        SELECT post_id, left_to_tell.kind, told_to, named, author_id
         FROM left_to_tell JOIN posts ON posts.id = post_id
         WHERE ${notSetAside("postId")}
         ORDER BY told_to LIMIT 1
@@ -43,16 +43,18 @@ interface Left {
   postId: string;
   kind: string;
   toldTo: string;
+  named: string[];
   authorId: string;
 }
 
-async function tellSlice(tx: Database, { postId, kind, toldTo, authorId }: Left) {
+async function tellSlice(tx: Database, { postId, kind, toldTo, named, authorId }: Left) {
   const isPoll = kind === "poll";
   const people = isPoll
     ? sql`SELECT user_id AS id FROM poll_votes WHERE post_id = ${postId}`
     : sql`SELECT follower_id AS id FROM follows WHERE followed_id = ${authorId} AND notified`;
   const { rows } = await sql<{ id: string }>`
-    SELECT id FROM (${people}) person WHERE id > ${toldTo} ORDER BY id LIMIT ${SLICE}`.execute(tx);
+    SELECT id FROM (${people}) person WHERE id > ${toldTo} AND id <> ALL(${named})
+    ORDER BY id LIMIT ${SLICE}`.execute(tx);
   await notify(
     tx,
     rows.map(({ id }): Notice => ({

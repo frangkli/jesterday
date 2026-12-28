@@ -97,8 +97,9 @@ async function publishBatch(tx: Database, posts: DuePosts) {
     tx,
     out.filter((post) => !post.repostOfId).map((post) => post.id),
   );
-  await notify(tx, await noticesFor(tx, out, targets));
-  await leaveToTell(tx, out);
+  const notices = await noticesFor(tx, out, targets);
+  await notify(tx, notices);
+  await leaveToTell(tx, out, notices);
   await markPublished(tx, due, new Set(out.map((post) => post.id)));
   await announce(
     tx,
@@ -167,18 +168,14 @@ async function countPosts(tx: Database, ids: string[]) {
 
 async function noticesFor(tx: Database, out: Due[], targets: Targets) {
   if (out.length === 0) return [];
-  const people = await tx
-    .selectFrom("postPeople")
-    .innerJoin("posts", "posts.id", "postId")
-    .innerJoin("users", "users.id", "userId")
-    .select(["postId", "userId", "how"])
-    .where(
-      "postId",
-      "in",
-      out.map((post) => post.id),
+  // The words once for each post, and not for each of the thousand people whom a thread can name.
+  const { rows: people } = await sql<{ postId: string; userId: string; how: string }>`
+    WITH written AS MATERIALIZED (
+      SELECT id, lower(parts::text) AS words FROM posts WHERE id = ANY(${out.map(({ id }) => id)})
     )
-    .orderBy(sql`strpos(lower(parts::text), '@' || lower(handle))`)
-    .execute();
+    SELECT post_id, user_id, how FROM written
+    JOIN post_people ON post_id = written.id JOIN users ON users.id = user_id
+    ORDER BY strpos(words, '@' || lower(handle))`.execute(tx);
   const byPost = Map.groupBy(people, (person) => person.postId);
 
   return out.flatMap(({ id, authorId, quoteId, repostOfId }): Notice[] => {
@@ -211,12 +208,18 @@ async function noticesFor(tx: Database, out: Due[], targets: Targets) {
 }
 
 /** Whoever asked to be told hears of it from tell.ts, because they can be very many. */
-async function leaveToTell(tx: Database, out: Due[]) {
+async function leaveToTell(tx: Database, out: Due[], notices: Notice[]) {
+  const posts = out
+    .filter((post) => !post.repostOfId)
+    .map(({ id, authorId }) => {
+      const named = notices.filter(({ postId }) => postId === id).map(({ to }) => to);
+      return { id, authorId, named };
+    });
   await sql`
-    INSERT INTO left_to_tell (post_id, kind)
-    SELECT id, 'post' FROM posts
-    WHERE id = ANY(${out.map(({ id }) => id)}) AND kind = 'post'
-      AND EXISTS (SELECT FROM follows WHERE followed_id = author_id AND notified)`.execute(tx);
+    INSERT INTO left_to_tell (post_id, kind, named)
+    SELECT id, 'post', named FROM jsonb_to_recordset(${JSON.stringify(posts)}::jsonb)
+      AS post(id text, "authorId" text, named text[])
+    WHERE EXISTS (SELECT FROM follows WHERE followed_id = "authorId" AND notified)`.execute(tx);
 }
 
 /**

@@ -47,6 +47,7 @@ export interface LeftToTell {
   postId: string;
   kind: string;
   toldTo: ColumnType<string, string | undefined, string>;
+  named: ColumnType<(string)[], (string)[] | undefined, (string)[]>;
 }
 
 export interface Likes {

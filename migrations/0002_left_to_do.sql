@@ -12,6 +12,8 @@ CREATE TABLE left_to_tell (
   kind text NOT NULL CHECK (kind IN ('post', 'poll')),
   -- Everyone up to this person has been told.
   told_to text COLLATE "C" NOT NULL DEFAULT '',
+  -- Those who were told the moment it went out, because it names or quotes them.
+  named text[] NOT NULL DEFAULT '{}',
   PRIMARY KEY (post_id, kind)
 );
 
