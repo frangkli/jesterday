@@ -3,6 +3,7 @@ import { PostMenus } from "#/features/feed/post-menus.tsx";
 import { HoverCardHost } from "#/features/people/hover-card.tsx";
 import { PersonMenus } from "#/features/people/person-menus.tsx";
 import { ProfilePhotoViewer } from "#/features/people/profile-photo-viewer.tsx";
+import { useCompose } from "#/state/compose.tsx";
 import { Toaster } from "#/ui/toaster.tsx";
 import { TooltipHost } from "#/ui/tooltip-host.tsx";
 
@@ -14,6 +15,7 @@ import { ShortcutsDialog } from "./shortcuts-dialog.tsx";
  * only someone with an account can open is in member-overlays.tsx.
  */
 export default function Overlays() {
+  const { isOpen } = useCompose();
   return (
     <>
       <PostMenus />
@@ -23,7 +25,7 @@ export default function Overlays() {
       <HoverCardHost />
       <TooltipHost />
       <ShortcutsDialog />
-      <Toaster />
+      <Toaster isRaised={isOpen} />
     </>
   );
 }

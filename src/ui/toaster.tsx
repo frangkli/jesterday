@@ -8,16 +8,22 @@ import { CheckIcon } from "./icons.tsx";
 import { Rolling } from "./rolling-text.tsx";
 import { WaitLine } from "./wait-line.tsx";
 
-export function Toaster() {
+interface ToasterProps {
+  /** Above what a phone says at the bottom about when a post goes out and who can answer it. */
+  isRaised: boolean;
+}
+
+export function Toaster({ isRaised }: ToasterProps) {
   return (
     <Toast.Provider limit={1} toastManager={manager}>
       <Toast.Portal>
         <Toast.Viewport
           className={cn(
             // Centred on the feed, not on the window.
-            "page-grid pointer-events-none fixed inset-x-0 bottom-[max(--spacing(6),env(safe-area-inset-bottom))] z-50 h-12 max-tablet:bottom-[calc(--spacing(22)+env(safe-area-inset-bottom))]",
-            // Above what a phone says there about when a post goes out and who can answer it.
-            "[body:has([data-open]_[data-composer=screen])_&]:bottom-[calc(--spacing(36)+env(safe-area-inset-bottom))]",
+            "page-grid pointer-events-none fixed inset-x-0 bottom-[max(--spacing(6),env(safe-area-inset-bottom))] z-50 h-12",
+            isRaised
+              ? "max-tablet:bottom-[calc(--spacing(36)+env(safe-area-inset-bottom))]"
+              : "max-tablet:bottom-[calc(--spacing(22)+env(safe-area-inset-bottom))]",
           )}
         >
           <div className="relative flex justify-center tablet:col-start-2">
