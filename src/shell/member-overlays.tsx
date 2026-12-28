@@ -13,7 +13,6 @@ import { AskHost } from "#/ui/dialog.tsx";
 
 import { AccountMenu } from "./account-menu.tsx";
 import { KeptWords } from "./kept-words.tsx";
-import { SkipDialog } from "./skip-time.tsx";
 
 /** What opens over a page for someone who is signed in. Readers do without, and it is a lot. */
 export default function MemberOverlays() {
@@ -32,7 +31,6 @@ export default function MemberOverlays() {
       <ComposerDialog />
       <ReplyDialog />
       <DraftsDialog handle={draftsAlone} />
-      <SkipDialog />
       <KeptWords />
     </>
   );

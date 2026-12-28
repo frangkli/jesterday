@@ -189,12 +189,12 @@ test("no address leads to a file that is not an upload", async () => {
 test("the local tools only work on a developer's machine, and only from this site", async () => {
   const cookie = await signIn("samwhitlock");
   expect(await apiWith(cookie).me.get()).toMatchObject({ person: { handle: "samwhitlock" } });
-  const skip = { action: "skip", days: 30 };
+  const asSam = { action: "sign-in", handle: "samwhitlock" };
   for (const [name, value] of [
     ["sec-fetch-site", "cross-site"],
     ["origin", "https://example.org"],
   ] as const)
-    expect((await post(`${url}/api/local`, skip, { [name]: value })).status).toBe(403);
+    expect((await post(`${url}/api/local`, asSam, { [name]: value })).status).toBe(403);
 
   // Someone new starts without a profile, like after a first sign-in at Clerk.
   const start = await post(`${url}/api/local`, { action: "newcomer" });
@@ -209,7 +209,7 @@ test("the local tools only work on a developer's machine, and only from this sit
   // As it is in production, where nobody sets LOCAL_TOOLS.
   const production = await startServer({ DATABASE_URL: world.url, LOCAL_TOOLS: "" });
   expect((await fetch(`${production.url}/api/local`)).status).toBe(404);
-  for (const action of [skip, { action: "sign-in", handle: "samwhitlock" }]) {
+  for (const action of [asSam, { action: "newcomer" }]) {
     const answer = await post(`${production.url}/api/local`, action);
     expect([answer.status, answer.headers.get("set-cookie")]).toEqual([404, null]);
   }

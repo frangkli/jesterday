@@ -522,6 +522,9 @@
     position: relative;
     display: inline-block;
     margin-block: calc(-1 * var(--fade));
+    /* Room for days that are longer than the last one. */
+    padding-left: 3em;
+    margin-left: -3em;
     white-space: nowrap;
     mask-image: linear-gradient(
       transparent,
@@ -530,25 +533,14 @@
       transparent
     );
   }
-  /* Room for days that are longer than the last one. */
-  .passing-days[data-side="right"] {
-    padding-left: 3em;
-    margin-left: -3em;
-  }
-  .passing-days[data-side="left"] {
-    padding-right: 3em;
-    margin-right: -3em;
-  }
   .passing-days > * {
     display: block;
     animation: passing-days 1300ms cubic-bezier(0.6, 0, 0.12, 1) var(--delay) backwards;
   }
   .passing-days > [aria-hidden] {
     position: absolute;
-    bottom: 100%;
-  }
-  .passing-days[data-side="right"] > [aria-hidden] {
     right: 0;
+    bottom: 100%;
   }
   .passing-day {
     display: block;

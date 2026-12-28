@@ -5,13 +5,11 @@ import { cn } from "#/lib/cn.ts";
 import { samplePeopleQuery, signInAs } from "#/lib/local.ts";
 import { useMe } from "#/lib/me.ts";
 import { Avatar } from "#/ui/avatar.tsx";
-import { CheckIcon, ChevronRightIcon, PlusIcon, SkipIcon, SmallPersonIcon } from "#/ui/icons.tsx";
+import { CheckIcon, ChevronRightIcon, PlusIcon, SmallPersonIcon } from "#/ui/icons.tsx";
 import { MenuItem, menuRow } from "#/ui/menu.tsx";
 import { useFloating } from "#/ui/surface.tsx";
 
-import { skipDays } from "./skip-time.tsx";
-
-/** For a developer's machine: be someone else, and see what a month from now looks like. */
+/** For a developer's machine: be someone else. */
 export function LocalTools() {
   const { person: me } = useMe();
   const { data: people = [] } = useQuery(samplePeopleQuery);
@@ -52,12 +50,6 @@ export function LocalTools() {
           </Base.Positioner>
         </Base.Portal>
       </Base.SubmenuRoot>
-      <MenuItem icon={<SkipIcon />} onClick={() => skipDays(7)}>
-        Skip a week
-      </MenuItem>
-      <MenuItem icon={<SkipIcon />} onClick={() => skipDays(30)}>
-        Skip a month
-      </MenuItem>
     </Base.Group>
   );
 }

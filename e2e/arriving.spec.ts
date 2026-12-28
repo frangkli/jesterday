@@ -96,29 +96,11 @@ test("a post that is out tells other sites what it is", async ({ page, request }
   expect(answer.headers()["content-type"]).toMatch(/^image\//);
 });
 
-test("skipping a week tells what went out, and signing out reaches the other tab", async ({
-  page,
-  context,
-}) => {
+test("signing out reaches the other tab", async ({ page, context }) => {
   await signIn(context, "kofimensah");
-  // Skipping for real would make the sample data older with every run.
-  await page.route("**/api/local", (route) =>
-    route.request().postDataJSON()?.action === "skip"
-      ? route.fulfill({ json: { mine: [], others: 3 } })
-      : route.continue(),
-  );
   const other = await context.newPage();
   await open(other, "/martaruiz");
   await open(page, "/");
-  await page.getByRole("button", { name: "Your account" }).click();
-  await page.getByRole("menuitem", { name: "Skip a week" }).click();
-  const dialog = page.getByRole("dialog", { name: "7 days later" });
-  await expect(dialog.getByText("3 posts by others went out.")).toBeVisible();
-  await dialog.getByRole("button", { name: "Skip 7 more days" }).click();
-  await expect(page.getByRole("dialog", { name: "14 days later" })).toBeVisible();
-  await page.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-
   await page.getByRole("button", { name: "Your account" }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(yourLine(page)).toBeVisible();

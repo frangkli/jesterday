@@ -15,7 +15,7 @@ vp run dev
 
 Open http://localhost:3000. The database comes with sample people and posts: sign in as any of them, or as someone new. Nothing needs an account or a key.
 
-The menu at the bottom left has **Local tools**: be someone else, or skip a week or a month and see what goes out.
+The menu at the bottom left has **Local tools**, to be someone else. There is no way to skip the wait, not even here. The sample people have posts waiting too, and the first ones go out within days.
 
 ### On a phone
 
@@ -69,7 +69,7 @@ Settings are environment variables, checked in `src/server/env.ts`. On your own 
 | `CLERK_JWT_KEY`                                                                     | Better with it        | The “JWKS Public Key” in the same place. Without it the server asks Clerk for it               |
 | `BUCKET_ENDPOINT`, `BUCKET_NAME`, `BUCKET_KEY_ID`, `BUCKET_SECRET`, `BUCKET_REGION` | On a server           | Any S3-compatible bucket, for photos and videos. Without one they go in the folder `MEDIA_DIR` |
 | `KLIPY_KEY`                                                                         | For GIFs              | From [KLIPY](https://klipy.com). Without it there is no GIF button                             |
-| `LOCAL_TOOLS`                                                                       | Never on a server     | Sample people and skipping time                                                                |
+| `LOCAL_TOOLS`                                                                       | Never on a server     | Sample people to sign in as                                                                    |
 
 **Clerk.** Under “User & authentication”: email on for sign-up and sign-in, with a verification code and without a password. Under “SSO connections”: X. The site keeps its own handles and names, so everything else there can stay off.
 

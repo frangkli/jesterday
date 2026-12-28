@@ -7,20 +7,17 @@ import type { CSSProperties } from "react";
  */
 export function PassingDays({
   days,
-  delay = 0,
-  side = "right",
+  delay,
 }: {
   days: string[];
   /** In milliseconds. */
-  delay?: number;
-  /** Where the dates line up. */
-  side?: "left" | "right";
+  delay: number;
 }) {
   const last = days.at(-1);
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- React has no type for these.
   const style = { "--delay": `${delay}ms`, "--steps": days.length - 1 } as CSSProperties;
   return (
-    <span className="passing-days" data-side={side} style={style}>
+    <span className="passing-days" style={style}>
       <span aria-hidden>
         {days.slice(0, -1).map((day, index) => (
           // They never change places.

@@ -2,21 +2,16 @@ import { createFileRoute } from "@tanstack/react-router";
 import { sql } from "kysely";
 import { z } from "zod";
 
-import type { Skipped } from "#/lib/local.ts";
-import { viewerOf } from "#/server/auth/viewer.ts";
 import { db } from "#/server/db.ts";
 import { env } from "#/server/env.ts";
 import { fromElsewhere } from "#/server/http.ts";
 import { signInAs, signInAsNewcomer, signOut } from "#/server/local/session.ts";
-import { skipDays } from "#/server/local/skip.ts";
 import { mediaUrl } from "#/server/media/url.ts";
-import { loadPosts } from "#/server/posts/read.ts";
 
 const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("sign-in"), handle: z.string() }),
   z.object({ action: z.literal("newcomer") }),
   z.object({ action: z.literal("sign-out") }),
-  z.object({ action: z.literal("skip"), days: z.int().min(1).max(550) }),
 ]);
 
 const samplePeople = () =>
@@ -33,25 +28,6 @@ const refuse = (status: number, message: string) => Response.json({ message }, {
 
 const answer = (cookies: string[]) =>
   Response.json({ ok: true }, { headers: cookies.map((cookie) => ["set-cookie", cookie]) });
-
-/** What of the viewer's own went out in that time, and how much by others. */
-async function skip(viewer: string | null, days: number) {
-  const out = await skipDays(db(), days);
-  const mine = out.filter(({ authorId }) => authorId === viewer);
-  const posts = await loadPosts(
-    db(),
-    viewer,
-    mine.map(({ postId }) => postId),
-  );
-  const skipped: Skipped = {
-    mine: mine.flatMap(({ postId, what, at }) => {
-      const post = posts.get(postId);
-      return post ? [{ what, post, at: at.toISOString() }] : [];
-    }),
-    others: out.length - mine.length,
-  };
-  return Response.json(skipped);
-}
 
 async function act(request: Request): Promise<Response> {
   if (fromElsewhere(request)) return refuse(403, "Only this site can do that.");
@@ -71,14 +47,12 @@ async function act(request: Request): Promise<Response> {
       return answer(signInAsNewcomer());
     case "sign-out":
       return answer(signOut);
-    case "skip":
-      return skip(await viewerOf(request.headers), wish.days);
   }
 }
 
 const off = () => new Response("Not found", { status: 404 });
 
-/** Sample people and skipping time, for a developer's machine. Elsewhere this address does not exist. */
+/** Sample people, for a developer's machine. Elsewhere this address does not exist. */
 export const Route = createFileRoute("/api/local")({
   server: {
     handlers: {

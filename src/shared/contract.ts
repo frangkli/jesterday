@@ -315,7 +315,7 @@ const Me = z.object({
     signIn: z.boolean(),
     /** Public by design: what a client needs to talk to Clerk. Null without `signIn`. */
     clerkKey: z.nullable(z.string()),
-    /** Sample people and skipping time. Only on a developer's machine. */
+    /** Sample people. Only on a developer's machine. */
     local: z.boolean(),
     /** The browser talks to KLIPY itself, so its key is public. Null hides the button. */
     klipyKey: z.nullable(z.string()),

@@ -5,6 +5,7 @@ A social site like X with one twist: posts, quotes and reposts go out later, nev
 ## Rules of the product
 
 - **The wait:** a week at least, a month by default, 18 months at most. Replies, likes, votes and follows are immediate.
+- **Nothing makes the wait shorter,** not even on a developer's machine: no skipping time, no going out early. A browser test that needs a post to be out makes that one post due in the database, with `makeDue` from `e2e/posts.ts`.
 - **No editing.** Only deleting, and a deletion leaves a note in the feed on the day the post was due.
 - **Nobody but its author may learn that a waiting post exists.** Not from a page, a count, a search, a notification, an error message or a live event. `src/server/posts/read.ts` decides what may be seen. Show posts only through it.
 - **Replies never get their own row in a home feed**, or people would use them to skip the wait.

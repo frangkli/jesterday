@@ -1,8 +1,10 @@
 import path from "node:path";
 
-import { type BrowserContext, devices, expect, type Page, test } from "@playwright/test";
+import { devices, expect, type Page, test } from "@playwright/test";
 
+import type { ScheduledItem } from "../src/shared/contract.ts";
 import { complaintsOf, open, postsOf, signIn } from "./people.ts";
+import { makeDue } from "./posts.ts";
 
 const photo = (name: string) => path.join(import.meta.dirname, "../sample/photos", name);
 /** Nobody else says exactly this. */
@@ -19,11 +21,6 @@ async function write(page: Page, words: string) {
 const post = (page: Page) => page.getByRole("button", { name: "Post", exact: true }).click();
 const waiting = (page: Page, words: string) =>
   page.getByRole("main").getByRole("article", { name: words });
-
-async function skip(context: BrowserContext, days: number) {
-  const answer = await context.request.post("/api/local", { data: { action: "skip", days } });
-  expect(answer.ok()).toBe(true);
-}
 
 test("a typed date decides when a post goes out", async ({ page }) => {
   await open(page, "/");
@@ -337,6 +334,11 @@ test("a deleted post leaves a note on its day, and the others arrive", async ({
     await post(page);
     await expect(page.getByRole("textbox", { name: "Write a post" })).toHaveValue("");
   }
+  const items: ScheduledItem[] = await (await context.request.get("/api/v1/scheduled")).json();
+  const both = items.filter(
+    (item) => "parts" in item.post && [kept, deleted].includes(item.post.parts[0]!.text),
+  );
+  expect(both).toHaveLength(2);
   await open(page, "/scheduled");
   const row = waiting(page, deleted);
   await row.getByRole("button", { name: "Delete this post" }).click();
@@ -351,12 +353,12 @@ test("a deleted post leaves a note on its day, and the others arrive", async ({
   await expect(theirs.getByText(kept)).toHaveCount(0);
   await expect(notes).toHaveCount(notesBefore);
 
-  await skip(context, 32);
+  await makeDue(...both.map((item) => item.id));
   await open(theirs, "/?feed=following");
   await expect(theirs.getByText(kept)).toBeVisible();
   await expect(theirs.getByText(deleted)).toHaveCount(0);
   await expect(notes.first()).toHaveText(
-    /(something|things) that (was|were) supposed to be posted yesterday/,
+    /(something|things) that (was|were) supposed to be posted today/,
   );
   // It is out, so it no longer waits.
   await page.reload();

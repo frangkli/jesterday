@@ -6,7 +6,7 @@ const Env = z
     /** Where people reach us, such as https://example.com. Left out locally. */
     APP_URL: z.url().optional(),
     PUBLISH_EVERY_MS: z.coerce.number().int().positive().default(1000),
-    /** Sample people and skipping time. */
+    /** Sample people, whom anyone can sign in as. */
     LOCAL_TOOLS: z.stringbool().default(false),
 
     /** Real accounts. Without both keys nobody can sign in, apart from the sample people. */

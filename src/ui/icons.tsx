@@ -279,11 +279,6 @@ export const SettingsIcon = icon(16, () => (
     <circle cx="5.6" cy="11" r="1.85" />
   </>
 ));
-export const SkipIcon = icon(16, () => (
-  <>
-    <path d="m3.5 4.5 4 3.5-4 3.5v-7ZM8.5 4.5l4 3.5-4 3.5v-7Z" />
-  </>
-));
 export const LogOutIcon = icon(16, () => (
   <>
     <path d="M6.25 2.75h-1.5a2 2 0 0 0-2 2v6.5a2 2 0 0 0 2 2h1.5" />

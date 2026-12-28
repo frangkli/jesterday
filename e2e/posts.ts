@@ -24,21 +24,29 @@ export async function send(
   expect(answer.ok(), `${path}: ${await answer.text()}`).toBe(true);
 }
 
-/** Posts something and lets it go out now, which nobody can do on the site. */
+/** Makes today the day of these posts and waits until they are out. Nobody can do that on the site. */
+export async function makeDue(...ids: string[]) {
+  const db = new pg.Client(process.env.DATABASE_URL);
+  await db.connect();
+  await db.query("UPDATE posts SET due_at = now() WHERE id = ANY($1)", [ids]);
+  await expect
+    .poll(async () => {
+      const { rows } = await db.query(
+        "SELECT count(published_at)::int AS out FROM posts WHERE id = ANY($1)",
+        [ids],
+      );
+      return rows[0].out;
+    })
+    .toBe(ids.length);
+  await db.end();
+}
+
+/** Posts something that goes out now. */
 export async function goOut(context: BrowserContext, text: string, more: object = {}) {
   const id = newId();
   const dueAt = new Date(Date.now() + 8 * 86_400_000).toISOString();
   await send(context.request, "POST", "/posts", { id, parts: [{ text }], dueAt, ...more });
-  const db = new pg.Client(process.env.DATABASE_URL);
-  await db.connect();
-  await db.query("UPDATE posts SET due_at = now() WHERE id = $1", [id]);
-  await expect
-    .poll(async () => {
-      const { rows } = await db.query("SELECT published_at FROM posts WHERE id = $1", [id]);
-      return rows[0].published_at;
-    })
-    .not.toBeNull();
-  await db.end();
+  await makeDue(id);
   return id;
 }
 
