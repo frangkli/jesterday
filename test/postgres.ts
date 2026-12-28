@@ -25,7 +25,7 @@ export function urlOf(database: string) {
 }
 
 /** For what can't be done from inside the database it is about. */
-export async function admin(statement: string) {
+async function admin(statement: string) {
   const client = new pg.Client(urlOf("postgres"));
   await client.connect();
   try {

@@ -86,13 +86,8 @@ export async function seed(db: Database) {
 }
 
 /** Another checkout uses the same database but has a folder of its own, where the photos are missing. */
-async function restoreFiles(db: Database) {
-  const { rows } = await sql<{ key: string }>`
-    SELECT unnest(ARRAY[key, small_key]) AS key FROM media
-    UNION SELECT unnest(ARRAY[avatar, photo, banner]) FROM users
-    UNION SELECT substring(card->>'image' FROM '[^/]+$') FROM link_cards`.execute(db);
-  const used = new Set(rows.map(({ key }) => key));
-  const files = [...new World(Date.now()).files].filter(([key]) => used.has(key));
+async function restoreFiles() {
+  const files = [...new World(Date.now()).files];
   const isThere = await Promise.all(files.map(([key]) => storage().has(key)));
   const missing = files.filter((_, index) => !isThere[index]);
   await Promise.all(missing.map(saveFile));
@@ -143,7 +138,7 @@ if (import.meta.main) {
     .limit(1)
     .execute();
   if (isThere.length > 0) {
-    await restoreFiles(db);
+    await restoreFiles();
     console.log("The sample people are already here. Start over with `vp run db --reset`.");
   } else {
     const { users, posts } = await seed(db);
