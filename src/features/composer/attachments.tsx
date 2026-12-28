@@ -22,7 +22,7 @@ const TALLEST = 266;
 const NARROW = 400;
 /** A finger that rests this long picks a photo up. Before that it scrolls the page. */
 const HOLD_MS = 220;
-/** How far up a photo can be pulled. Further, and it would slip under the bar at the top of a phone. */
+/** How far above and below the others a photo can be pulled: not under the bar at the top of a phone. */
 const REACH = 36;
 /** A mouse that moves less than this only clicked. */
 const SLIP = 4;
@@ -95,14 +95,12 @@ export function Attachments({ media, onChange, onDescribe }: AttachmentsProps) {
   };
 
   const onDrag = (to: Drag) => {
-    const next = { ...to, y: Math.max(to.y, -REACH) };
-    setDrag(next);
-    setTop(next.key);
-    const column = Math.round(next.x / step.x);
-    move(
-      next.key,
-      Math.round(next.y / step.y) * columns + Math.min(Math.max(column, 0), columns - 1),
-    );
+    // Never past the sides, or the page would get wider.
+    const x = Math.min(Math.max(to.x, 0), width - size.width);
+    const y = Math.min(Math.max(to.y, -REACH), (rows - 1) * step.y + REACH);
+    setDrag({ key: to.key, x, y });
+    setTop(to.key);
+    move(to.key, Math.round(y / step.y) * columns + Math.round(x / step.x));
   };
 
   return (
