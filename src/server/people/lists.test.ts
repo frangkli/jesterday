@@ -1,3 +1,4 @@
+import { sql } from "kysely";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vite-plus/test";
 
 import { newId } from "#/shared/id.ts";
@@ -134,6 +135,33 @@ test("at most five are pinned, and they come first in the order you pinned them"
     mine: { following: true, pinned: true },
     followers: 2,
   });
+});
+
+test("nobody makes lists without end, or puts everyone in them", async () => {
+  const { id } = await create(ann);
+  const made = await Promise.allSettled(Array.from({ length: 60 }, () => create(ann)));
+  expect(made.filter(({ status }) => status === "fulfilled")).toHaveLength(49);
+  // Sent again because the answer got lost.
+  const again = { id, name: "List", description: "", private: false };
+  expect(await world.as(ann).lists.create(again)).toMatchObject({ id });
+
+  const fill = (people: number) =>
+    sql`
+      WITH person AS (
+        INSERT INTO users (id, handle, name)
+        SELECT gen_random_uuid(), gen_random_uuid(), 'P' FROM generate_series(1, ${people}) RETURNING id
+      )
+      INSERT INTO list_members (list_id, user_id) SELECT ${id}, id FROM person`.execute(world.db);
+  const add = () => world.as(ann).lists.setMember({ id, personId: bob, on: true });
+  await fill(400);
+  await expect(add()).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+  await fill(600);
+  await sql`UPDATE list_members SET created_at = now() - interval '25 hours'`.execute(world.db);
+  await expect(add()).rejects.toThrow("1000 people");
+  await sql`DELETE FROM list_members WHERE user_id = (SELECT min(user_id) FROM list_members)`.execute(
+    world.db,
+  );
+  await add();
 });
 
 test("says who is in your own lists, and in no one else’s", async () => {

@@ -1,15 +1,17 @@
-import { sql } from "kysely";
+import { type RawBuilder, sql } from "kysely";
 
 import type { List, PersonCard } from "#/shared/contract.ts";
 
 import { type Database, transact } from "../db.ts";
 import { forbidden, invalid, notFound } from "../errors.ts";
-import { lockPerson } from "../pace.ts";
+import { checkPace, DAY, lockPerson } from "../pace.ts";
 import { oneLine } from "../text.ts";
 import { loadPeople, notBlocked, pageOfPeople, type Viewer } from "./read.ts";
 
 const MOST_PINNED = 5;
 const MOST_JOINED = 100;
+const MOST_LISTS = 50;
+const MOST_MEMBERS = 1000;
 
 /** A private list exists only for its owner, and nobody sees the lists of people they are apart from. */
 const maySee = (viewer: Viewer) => sql<boolean>`(
@@ -124,12 +126,15 @@ function tidy(list: ListFields): ListFields {
 /** The client picks the id, so sending the same list twice still makes one. */
 export async function createList(db: Database, viewer: string, list: ListFields): Promise<List> {
   await transact(db, async (tx) => {
+    await lockPerson(tx, viewer);
     await tx
       .insertInto("lists")
       .values({ ...tidy(list), ownerId: viewer })
       .onConflict((conflict) => conflict.doNothing())
       .execute();
     await requireOwn(tx, viewer, list.id);
+    if ((await count(tx, sql`lists WHERE owner_id = ${viewer}`)) > MOST_LISTS)
+      throw invalid(`You can make ${MOST_LISTS} lists. Delete one first.`);
     await tx
       .insertInto("listFollows")
       .values({ userId: viewer, listId: list.id })
@@ -184,27 +189,49 @@ export async function setMember(
   personId: string,
   on: boolean,
 ) {
-  if (on || personId !== viewer) await requireOwn(db, viewer, id);
-  if (!on) {
-    await db
-      .deleteFrom("listMembers")
-      .where("listId", "=", id)
-      .where("userId", "=", personId)
-      .execute();
-    return;
-  }
-  const person = await db
-    .selectFrom("users")
-    .select(notBlocked(viewer, "users.id").as("reachable"))
-    .where("id", "=", personId)
-    .executeTakeFirst();
-  if (!person) throw notFound("This person");
-  if (!person.reachable) throw forbidden("You can’t add this person to a list.");
+  if (on) return addMember(db, viewer, id, personId);
+  if (personId !== viewer) await requireOwn(db, viewer, id);
   await db
-    .insertInto("listMembers")
-    .values({ listId: id, userId: personId })
-    .onConflict((conflict) => conflict.doNothing())
+    .deleteFrom("listMembers")
+    .where("listId", "=", id)
+    .where("userId", "=", personId)
     .execute();
+}
+
+function addMember(db: Database, viewer: string, listId: string, userId: string) {
+  return transact(db, async (tx) => {
+    await requireOwn(tx, viewer, listId);
+    const person = await tx
+      .selectFrom("users")
+      .select(notBlocked(viewer, "users.id").as("reachable"))
+      .where("id", "=", userId)
+      .executeTakeFirst();
+    if (!person) throw notFound("This person");
+    if (!person.reachable) throw forbidden("You can’t add this person to a list.");
+    // They see the name of the list among those they are in.
+    await checkPace(
+      tx,
+      viewer,
+      "people in lists",
+      sql`SELECT list_members.created_at AS at FROM list_members JOIN lists ON lists.id = list_id
+        WHERE owner_id = ${viewer}`,
+      { most: 400, ...DAY },
+    );
+    await tx
+      .insertInto("listMembers")
+      .values({ listId, userId })
+      .onConflict((conflict) => conflict.doNothing())
+      .execute();
+    if ((await count(tx, sql`list_members WHERE list_id = ${listId}`)) > MOST_MEMBERS)
+      throw invalid(`A list can have ${MOST_MEMBERS} people. Remove someone first.`);
+  });
+}
+
+async function count(tx: Database, from: RawBuilder<unknown>) {
+  const { rows } = await sql<{ count: number }>`SELECT count(*)::int AS count FROM ${from}`.execute(
+    tx,
+  );
+  return rows[0]!.count;
 }
 
 export async function followList(db: Database, viewer: string, id: string, on: boolean) {
