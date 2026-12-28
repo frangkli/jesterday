@@ -1,6 +1,8 @@
 import { signOutLocally } from "#/lib/local.ts";
+import { explain } from "#/lib/query-client.ts";
 import { startOver } from "#/lib/session.ts";
 import { forgetPerson } from "#/lib/storage.ts";
+import { toast } from "#/lib/toast.ts";
 import type { Me } from "#/shared/contract.ts";
 
 import { saveAllDrafts } from "./account-drafts.ts";
@@ -14,5 +16,7 @@ export function signOut({ person, features: { local } }: Me) {
     if (local) await signOutLocally();
     if (person) forgetPerson(person.id);
   };
-  return startOver("/", leave, "left");
+  return startOver("/", leave, "left").catch((error: unknown) =>
+    toast(explain(error, "You’re still signed in."), undefined, "note"),
+  );
 }

@@ -17,6 +17,21 @@ test("after signing out, Back shows nothing of the person who left", async ({ co
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fscheduled$/);
 });
 
+test("signing out says so when it fails, also before there is a profile", async ({
+  context,
+  page,
+}) => {
+  const answer = await context.request.post("/api/local", { data: { action: "newcomer" } });
+  expect(answer.ok()).toBe(true);
+  await open(page, "/start");
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByText("You’re still signed in. Check your connection.")).toBeVisible();
+  await context.setOffline(false);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible();
+});
+
 test("a menu that is pressed before it is there opens once it is", async ({ context, page }) => {
   await signIn(context, "remy");
   await page.route(/\/member-overlays-/, async (route) => {

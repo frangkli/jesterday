@@ -2,7 +2,6 @@ import { useNavigate } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 
 import { useMe } from "#/lib/me.ts";
-import { toast } from "#/lib/toast.ts";
 import { useIsPhone } from "#/lib/use-media.ts";
 import { useCompose } from "#/state/compose.tsx";
 import { signOut } from "#/state/sign-out.ts";
@@ -40,11 +39,6 @@ export function AccountMenu() {
   const { setShortcutsOpen } = useCompose();
   if (!person) return null;
   const { handle } = person;
-  const leave = () => {
-    signOut(me).catch(() =>
-      toast("You’re still signed in. Check your connection.", undefined, "note"),
-    );
-  };
   return (
     <SharedMenu
       handle={accountMenu}
@@ -91,7 +85,7 @@ export function AccountMenu() {
               <MenuSeparator />
             </>
           )}
-          <MenuItem icon={<LogOutIcon />} onClick={leave}>
+          <MenuItem icon={<LogOutIcon />} onClick={() => void signOut(me)}>
             Sign out
           </MenuItem>
         </>
