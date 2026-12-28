@@ -1,7 +1,7 @@
 import { createContext, use, useSyncExternalStore } from "react";
 
-import { readCookie } from "#/lib/cookies.ts";
-import type { Clock } from "#/lib/dates.ts";
+import { readCookie } from "./cookies.ts";
+import type { Clock } from "./dates.ts";
 
 const TICK_MS = 20_000;
 

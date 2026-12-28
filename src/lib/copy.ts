@@ -1,4 +1,4 @@
-import { toast } from "#/ui/toast.ts";
+import { toast } from "./toast.ts";
 
 async function copy(text: string, done: string, failed: string) {
   try {

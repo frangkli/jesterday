@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/client";
 import { MutationCache, QueryClient } from "@tanstack/react-query";
 
-import { toast } from "#/ui/toast.ts";
+import { toast } from "./toast.ts";
 
 declare module "@tanstack/react-query" {
   interface Register {

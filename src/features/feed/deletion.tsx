@@ -1,14 +1,14 @@
 import type { ReactNode } from "react";
 
+import { useClock } from "#/lib/clock.ts";
 import { formatDay } from "#/lib/dates.ts";
 import { useMe } from "#/lib/me.ts";
 import { useDeletePost, useUnrepost } from "#/lib/posts.ts";
+import { toast } from "#/lib/toast.ts";
 import type { PlainPost } from "#/shared/contract.ts";
 import { dayPhrase, deletionText } from "#/shared/deletion.ts";
-import { useClock } from "#/state/clock.ts";
 import { ask } from "#/ui/ask.ts";
 import { Avatar } from "#/ui/avatar.tsx";
-import { toast } from "#/ui/toast.ts";
 
 interface TraceProps {
   what: "post" | "repost";

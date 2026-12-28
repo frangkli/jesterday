@@ -4,6 +4,19 @@ import react from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
 import { defineConfig } from "vite-plus";
 
+/**
+ * Folders of src in the order they build on each other. Each may import the ones before it. The
+ * server knows only `shared`, and `shared` nothing at all, because a phone app will use it too.
+ */
+const LAYERS = ["shared", "lib", "state", "ui", "features", "shell", "routes"];
+
+function cannotImport(folder: string, group: string[]) {
+  const message = `See LAYERS in vite.config.ts for what src/${folder} may import.`;
+  const rule: ["error", object] = ["error", { patterns: [{ group, message }] }];
+  return { files: [`src/${folder}/**`], rules: { "eslint/no-restricted-imports": rule } };
+}
+const folders = (names: string[]) => names.map((name) => `#/${name}/**`);
+
 export default defineConfig({
   // Tailscale, for trying it on a phone. Vite turns away every other name but localhost.
   server: { port: 3000, allowedHosts: [".ts.net"] },
@@ -70,5 +83,12 @@ export default defineConfig({
       "react/set-state-in-render": "error",
       "react/static-components": "error",
     },
+    overrides: [
+      cannotImport("shared", ["#/**", "react", "react-dom", "@tanstack/**", "node:*"]),
+      ...LAYERS.slice(1, -1).map((folder) =>
+        cannotImport(folder, folders([...LAYERS.slice(LAYERS.indexOf(folder) + 1), "server"])),
+      ),
+      cannotImport("server", folders(LAYERS.slice(1))),
+    ],
   },
 });

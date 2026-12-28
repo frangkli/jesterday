@@ -4,9 +4,9 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { api } from "#/lib/api.ts";
 import { useMe } from "#/lib/me.ts";
 import { explain } from "#/lib/query-client.ts";
-import { signOut } from "#/lib/sign-out.ts";
-import { TitleHeader } from "#/shell/page-header.tsx";
+import { signOut } from "#/state/sign-out.ts";
 import { Button } from "#/ui/button.tsx";
+import { TitleHeader } from "#/ui/page-header.tsx";
 import { TextField } from "#/ui/text-field.tsx";
 
 const KEPT = [

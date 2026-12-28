@@ -5,10 +5,10 @@ import { askReason } from "#/features/report/ask-reason.ts";
 import { copyLink } from "#/lib/copy.ts";
 import { useMe } from "#/lib/me.ts";
 import { useBlock, useMute, usePendingPerson, useReportPerson } from "#/lib/people.ts";
+import { toast } from "#/lib/toast.ts";
 import type { PersonCard } from "#/shared/contract.ts";
 import { BlockIcon, FlagIcon, LinkIcon, ListsIcon, MuteIcon } from "#/ui/icons.tsx";
 import { MenuItem, MenuSeparator, SharedMenu } from "#/ui/menu.tsx";
-import { toast } from "#/ui/toast.ts";
 
 import { askToBlock } from "./ask-to-block.ts";
 import { personMenu } from "./person-menu.tsx";

@@ -2,13 +2,13 @@ import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { useState } from "react";
 
+import { useClock } from "#/lib/clock.ts";
 import { cn } from "#/lib/cn.ts";
 import { formatLeft } from "#/lib/dates.ts";
 import { useMe } from "#/lib/me.ts";
 import { quick, settle } from "#/lib/motion.ts";
 import { useVote } from "#/lib/posts.ts";
 import type { PlainPost, Poll } from "#/shared/contract.ts";
-import { useClock } from "#/state/clock.ts";
 import { Count } from "#/ui/count.tsx";
 import { CheckIcon } from "#/ui/icons.tsx";
 

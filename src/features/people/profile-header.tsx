@@ -12,12 +12,12 @@ import { isApart, useMute, usePendingPerson } from "#/lib/people.ts";
 import { profileQuery } from "#/lib/queries.ts";
 import type { Profile } from "#/shared/contract.ts";
 import { displayUrl } from "#/shared/text.ts";
-import { AccountButton } from "#/shell/account-button.tsx";
-import { BackButton, PageHeader } from "#/shell/page-header.tsx";
+import { AccountButton } from "#/ui/account-button.tsx";
 import { Avatar } from "#/ui/avatar.tsx";
 import { Button, IconButton } from "#/ui/button.tsx";
 import { Count, formatCount } from "#/ui/count.tsx";
 import { SettingsIcon } from "#/ui/icons.tsx";
+import { BackButton, PageHeader } from "#/ui/page-header.tsx";
 import { Tabs } from "#/ui/tabs.tsx";
 import { Day } from "#/ui/time.tsx";
 

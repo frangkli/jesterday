@@ -16,13 +16,13 @@ import { LazyMotion, MotionConfig } from "motion/react";
 import { lazy, type ReactNode, Suspense, useEffect } from "react";
 
 import { LightboxProvider } from "#/features/feed/lightbox.tsx";
+import { FirstClock, readClock } from "#/lib/clock.ts";
 import { REMEMBER_CLICK, replayClick } from "#/lib/early-clicks.ts";
 import { meQuery, useMe } from "#/lib/me.ts";
 import { followOtherTabs } from "#/lib/session.ts";
 import { SITE, shareTags } from "#/lib/share.ts";
 import { keepClicksSteady } from "#/lib/steady-clicks.ts";
 import { TabTitle } from "#/shell/tab-title.tsx";
-import { FirstClock, readClock } from "#/state/clock.ts";
 import { ComposeProvider } from "#/state/compose.tsx";
 import { readTheme, START_SCRIPT, themeColor, themeInHtml, useDeviceTheme } from "#/state/theme.ts";
 

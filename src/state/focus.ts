@@ -1,6 +1,6 @@
 import type { AnyRouter } from "@tanstack/react-router";
 
-import { pageKey } from "./layers.ts";
+import { pageKey } from "#/lib/layers.ts";
 
 interface Row {
   post: string;

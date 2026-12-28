@@ -1,16 +1,16 @@
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
+import { api } from "#/lib/api.ts";
+import { isGone } from "#/lib/cache.ts";
+import { usePendingChanges, useSend } from "#/lib/changes.ts";
+import { readMe, useMe } from "#/lib/me.ts";
+import { refreshOwn } from "#/lib/posts.ts";
+import { linkQuery, scheduledQuery } from "#/lib/queries.ts";
 import type { Person, ScheduledItem } from "#/shared/contract.ts";
 import { isBlank } from "#/shared/text.ts";
-import { type Draft, isEmptyPart, lastLink, toBody } from "#/state/draft.ts";
 
-import { api } from "./api.ts";
-import { isGone } from "./cache.ts";
-import { usePendingChanges, useSend } from "./changes.ts";
-import { readMe, useMe } from "./me.ts";
-import { refreshOwn } from "./posts.ts";
-import { linkQuery, scheduledQuery } from "./queries.ts";
+import { type Draft, isEmptyPart, lastLink, toBody } from "./draft.ts";
 
 const KEY = ["schedule"] as const;
 

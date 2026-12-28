@@ -18,10 +18,14 @@ A social site like X with one twist: posts, quotes and reposts go out later, nev
 | `src/server`     | Queries, publishing, uploads, sign-in                                                                                       |
 | `src/server/api` | One file per part of the contract. Thin: check, call, return                                                                |
 | `src/routes`     | Pages and addresses. Thin too                                                                                               |
+| `src/shell`      | The frame around every page: navigation, side column, what opens over a page                                                |
 | `src/features`   | The screens, by subject                                                                                                     |
-| `src/ui`         | Buttons, menus, dialogs. Knows nothing about posts                                                                          |
+| `src/ui`         | Buttons, menus, dialogs, headers. Knows nothing about posts                                                                 |
+| `src/state`      | What outlives a page: drafts, theme, the composer, recent searches                                                          |
 | `src/lib`        | Browser helpers, the API client, the cache                                                                                  |
 | `migrations`     | Plain SQL. After a change run `vp run db` and `vp run db:types`                                                             |
+
+From `src/shell` down to `src/lib` each folder may import the ones below it, and `src/shared`, never one above. The server imports only `src/shared`. The linter knows this order, see `LAYERS` in `vite.config.ts`.
 
 ## Tools
 

@@ -3,20 +3,20 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { type ComponentProps, type ReactNode, type RefObject, useRef } from "react";
 
 import { useSignInFirst } from "#/lib/changes.ts";
+import { useClock } from "#/lib/clock.ts";
 import { cn } from "#/lib/cn.ts";
 import { formatDayOnly, formatWeekday } from "#/lib/dates.ts";
 import { useMe } from "#/lib/me.ts";
 import { plural } from "#/lib/plural.ts";
 import { useLike, useSave } from "#/lib/posts.ts";
 import { profileQuery } from "#/lib/queries.ts";
+import { toast } from "#/lib/toast.ts";
 import type { PlainPost, ReplyPolicy } from "#/shared/contract.ts";
-import { useClock } from "#/state/clock.ts";
 import { useCompose } from "#/state/compose.tsx";
 import { Count, formatCount } from "#/ui/count.tsx";
 import { HeartIcon, MoreIcon, ReplyIcon, RepostIcon, SaveIcon } from "#/ui/icons.tsx";
 import { createMenu, MenuTrigger } from "#/ui/menu-trigger.tsx";
 import { Reveal } from "#/ui/reveal.tsx";
-import { toast } from "#/ui/toast.ts";
 
 import { useIsSelective } from "./fold.tsx";
 import { postLink } from "./row.tsx";

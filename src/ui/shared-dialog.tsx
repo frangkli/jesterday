@@ -10,9 +10,9 @@ import {
 } from "react";
 
 import { cn } from "#/lib/cn.ts";
+import { useLayer } from "#/lib/layers.ts";
 import { isTouch, useIsPhone } from "#/lib/use-media.ts";
 import { useVisibleArea } from "#/lib/use-visible-area.ts";
-import { useLayer } from "#/state/layers.ts";
 
 import { IconButton } from "./button.tsx";
 import type { DialogHandle } from "./dialog-handle.ts";

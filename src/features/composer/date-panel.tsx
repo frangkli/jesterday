@@ -11,6 +11,7 @@ import {
   type RefObject,
 } from "react";
 
+import { useClock } from "#/lib/clock.ts";
 import { cn } from "#/lib/cn.ts";
 import {
   type Clock,
@@ -26,7 +27,6 @@ import { nearestTo, parseTime, suggestDates } from "#/lib/parse-date.ts";
 import { scheduledQuery } from "#/lib/queries.ts";
 import { isTouch } from "#/lib/use-media.ts";
 import { addMonths, soonestDue } from "#/shared/schedule.ts";
-import { useClock } from "#/state/clock.ts";
 import { AutoHeight } from "#/ui/auto-height.tsx";
 import { Button } from "#/ui/button.tsx";
 import {

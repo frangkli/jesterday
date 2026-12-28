@@ -3,11 +3,11 @@ import type { ReactNode } from "react";
 
 import { EditProfileButton } from "#/features/people/edit-profile-button.tsx";
 import { useMe } from "#/lib/me.ts";
-import { TitleHeader } from "#/shell/page-header.tsx";
 import { useCompose } from "#/state/compose.tsx";
 import { Avatar } from "#/ui/avatar.tsx";
 import { ChevronRightIcon } from "#/ui/icons.tsx";
 import { Kbd } from "#/ui/kbd.tsx";
+import { TitleHeader } from "#/ui/page-header.tsx";
 
 import { Appearance } from "./appearance.tsx";
 

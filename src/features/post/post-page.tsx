@@ -2,6 +2,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { ScriptOnce, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { MissingPage } from "#/features/errors/page-error.tsx";
 import { PostActions } from "#/features/feed/post-actions.tsx";
 import { GonePost, PostBody, PostHeader } from "#/features/feed/post.tsx";
 import { Row } from "#/features/feed/row.tsx";
@@ -10,10 +11,9 @@ import { isGone } from "#/lib/cache.ts";
 import { usePending } from "#/lib/posts.ts";
 import { postQuery, type ReplySort } from "#/lib/queries.ts";
 import type { Gone, Post } from "#/shared/contract.ts";
-import { MissingPage } from "#/shell/page-error.tsx";
-import { TitleHeader } from "#/shell/page-header.tsx";
 import { useReplyDraft } from "#/state/reply-drafts.ts";
 import { START_HERE, STARTS_HERE } from "#/state/start.ts";
+import { TitleHeader } from "#/ui/page-header.tsx";
 
 import { Answers } from "./answers.tsx";
 import { MainPost } from "./main-post.tsx";

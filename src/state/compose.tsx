@@ -1,11 +1,11 @@
 import { createContext, type ReactNode, use, useRef, useState } from "react";
 
 import { focusAtEnd } from "#/lib/focus-at-end.ts";
+import { useLayer } from "#/lib/layers.ts";
 import { useMe } from "#/lib/me.ts";
 import type { PlainPost } from "#/shared/contract.ts";
 
 import { readDraft, restoreDrafts, startDraft } from "./draft.ts";
-import { useLayer } from "./layers.ts";
 
 /** What a new post starts with. */
 interface Start {

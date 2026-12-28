@@ -2,12 +2,12 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
 import { Feed } from "#/features/feed/feed.tsx";
+import { useClock } from "#/lib/clock.ts";
 import { formatDay } from "#/lib/dates.ts";
 import { useMe } from "#/lib/me.ts";
 import { isApart, useBlock, usePendingPerson } from "#/lib/people.ts";
 import { personFeedQuery, profileQuery, type ProfileTab, scheduledQuery } from "#/lib/queries.ts";
 import type { Profile } from "#/shared/contract.ts";
-import { useClock } from "#/state/clock.ts";
 import { useCompose } from "#/state/compose.tsx";
 import { Empty } from "#/ui/empty.tsx";
 

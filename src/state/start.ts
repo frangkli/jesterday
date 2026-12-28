@@ -1,6 +1,6 @@
 import type { AnyRouter } from "@tanstack/react-router";
 
-import { pageKey } from "./layers.ts";
+import { pageKey } from "#/lib/layers.ts";
 
 /** Put it on what a page should start with when there is something above that. */
 export const STARTS_HERE = { "data-starts-here": "" } as const;

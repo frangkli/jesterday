@@ -1,8 +1,8 @@
 import { useMe } from "#/lib/me.ts";
 import { useBlock, useFollow, usePendingPerson } from "#/lib/people.ts";
+import { toast } from "#/lib/toast.ts";
 import type { PersonCard } from "#/shared/contract.ts";
 import { StateButton } from "#/ui/state-button.tsx";
-import { toast } from "#/ui/toast.ts";
 
 /** Follows someone, or unblocks them first. Not there for yourself, or when they blocked you. */
 export function FollowButton({ person }: { person: PersonCard }) {

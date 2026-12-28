@@ -1,4 +1,4 @@
-import { TitleHeader } from "#/shell/page-header.tsx";
+import { TitleHeader } from "#/ui/page-header.tsx";
 
 const ABOUT = [
   {

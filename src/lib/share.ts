@@ -1,10 +1,11 @@
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { getRequestUrl } from "@tanstack/react-start/server";
 
+// oxlint-disable-next-line eslint/no-restricted-imports -- Only in what the server runs.
 import { env } from "#/server/env.ts";
 import type { PlainPost, Profile } from "#/shared/contract.ts";
-import { readClock } from "#/state/clock.ts";
 
+import { readClock } from "./clock.ts";
 import { formatLong } from "./dates.ts";
 
 /** Where people reach us. Other sites only take whole addresses. */

@@ -3,11 +3,16 @@ import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import type { ReactNode } from "react";
 
-import { onDeviceQuery, useDeleteAccountDraft, useOpenAccountDraft } from "#/lib/drafts.ts";
 import { settle } from "#/lib/motion.ts";
 import { plural } from "#/lib/plural.ts";
 import { draftsQuery } from "#/lib/queries.ts";
+import { toast } from "#/lib/toast.ts";
 import type { DraftBody, Media } from "#/shared/contract.ts";
+import {
+  onDeviceQuery,
+  useDeleteAccountDraft,
+  useOpenAccountDraft,
+} from "#/state/account-drafts.ts";
 import { useCompose } from "#/state/compose.tsx";
 import { forgetDraft, openDraft, toBody } from "#/state/draft.ts";
 import { AutoHeight } from "#/ui/auto-height.tsx";
@@ -17,7 +22,6 @@ import { Empty } from "#/ui/empty.tsx";
 import { TrashIcon } from "#/ui/icons.tsx";
 import { SharedDialog } from "#/ui/shared-dialog.tsx";
 import { Day } from "#/ui/time.tsx";
-import { toast } from "#/ui/toast.ts";
 import { Tooltip } from "#/ui/tooltip.tsx";
 
 interface DraftsDialogProps {

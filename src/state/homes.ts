@@ -1,7 +1,7 @@
 import type { AnyRouter, HistoryState, RouterHistory } from "@tanstack/react-router";
 import { useSyncExternalStore } from "react";
 
-import { pageKey } from "./layers.ts";
+import { pageKey } from "#/lib/layers.ts";
 
 /* The browser finds the old place again with its Back button. For Home and its tabs, so does going there. */
 

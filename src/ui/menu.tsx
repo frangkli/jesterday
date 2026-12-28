@@ -2,8 +2,8 @@ import { Menu as Base } from "@base-ui/react/menu";
 import { type ComponentProps, type ReactElement, type ReactNode, useState } from "react";
 
 import { cn } from "#/lib/cn.ts";
+import { useLayer } from "#/lib/layers.ts";
 import { useIsPhone } from "#/lib/use-media.ts";
-import { useLayer } from "#/state/layers.ts";
 
 import { CheckIcon, ChevronRightIcon } from "./icons.tsx";
 import { createMenu, type MenuHandle, MenuTrigger } from "./menu-trigger.tsx";

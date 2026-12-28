@@ -6,8 +6,8 @@ import { FeedSkeleton } from "#/features/feed/skeleton.tsx";
 import { findPerson } from "#/lib/cache.ts";
 import { cn } from "#/lib/cn.ts";
 import { useMe } from "#/lib/me.ts";
-import { BackButton, PageHeader } from "#/shell/page-header.tsx";
 import { Avatar } from "#/ui/avatar.tsx";
+import { BackButton, PageHeader } from "#/ui/page-header.tsx";
 
 import { PeopleSkeleton } from "./people-skeleton.tsx";
 import { Name, placeOf } from "./places.tsx";

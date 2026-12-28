@@ -1,5 +1,5 @@
+import { useClock } from "#/lib/clock.ts";
 import { type Clock, formatAge, formatDay } from "#/lib/dates.ts";
-import { useClock } from "#/state/clock.ts";
 
 interface TimeProps {
   /** As it comes from the server. */

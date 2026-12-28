@@ -1,11 +1,11 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 
+import { MissingPerson } from "#/features/errors/page-error.tsx";
 import { PendingProfile } from "#/features/people/pending.tsx";
 import { ProfileHeader } from "#/features/people/profile-header.tsx";
 import { orNotFound, title } from "#/lib/load.ts";
 import { profileQuery } from "#/lib/queries.ts";
 import { canonical, sharedProfile, shareTags } from "#/lib/share.ts";
-import { MissingPerson } from "#/shell/page-error.tsx";
 
 /** What stays the same on every tab of someone's profile. */
 export const Route = createFileRoute("/_app/$handle/_profile")({

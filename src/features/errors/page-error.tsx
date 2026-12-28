@@ -7,8 +7,7 @@ import type { Missing } from "#/lib/load.ts";
 import { useBackOnline, useIsOffline } from "#/lib/use-online.ts";
 import { Empty } from "#/ui/empty.tsx";
 import { Offline } from "#/ui/offline.tsx";
-
-import { TitleHeader } from "./page-header.tsx";
+import { TitleHeader } from "#/ui/page-header.tsx";
 
 const WHY = {
   missing: {

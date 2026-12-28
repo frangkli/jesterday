@@ -1,9 +1,9 @@
 import { readFile, startUpload } from "#/lib/media/uploads.ts";
+import { toast } from "#/lib/toast.ts";
 import type { Media } from "#/shared/contract.ts";
 import { newId } from "#/shared/id.ts";
 import { LIMITS } from "#/shared/limits.ts";
 import type { Attachment } from "#/state/draft.ts";
-import { toast } from "#/ui/toast.ts";
 
 const MB = 1024 * 1024;
 const RULE = `There is room for ${LIMITS.mediaPerPart} photos, one GIF or one video`;

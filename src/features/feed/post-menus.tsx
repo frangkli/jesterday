@@ -6,6 +6,7 @@ import { REPLY_POLICIES } from "#/features/composer/reply-policy.tsx";
 import { listPicker } from "#/features/lists/open-dialogs.ts";
 import { askToBlock } from "#/features/people/ask-to-block.ts";
 import { askReason } from "#/features/report/ask-reason.ts";
+import { useClock } from "#/lib/clock.ts";
 import { copyLink } from "#/lib/copy.ts";
 import { formatWeekday } from "#/lib/dates.ts";
 import { useMe } from "#/lib/me.ts";
@@ -21,9 +22,9 @@ import {
   useUntag,
 } from "#/lib/posts.ts";
 import { profileQuery } from "#/lib/queries.ts";
+import { toast } from "#/lib/toast.ts";
 import type { Person, PlainPost, Profile, ReplyPolicy } from "#/shared/contract.ts";
 import { defaultDue } from "#/shared/schedule.ts";
-import { useClock } from "#/state/clock.ts";
 import { useCompose } from "#/state/compose.tsx";
 import {
   BellOffIcon,
@@ -48,7 +49,6 @@ import {
   UnfollowIcon,
 } from "#/ui/icons.tsx";
 import { MenuChoice, MenuItem, MenuSeparator, SharedMenu, SubMenu } from "#/ui/menu.tsx";
-import { toast } from "#/ui/toast.ts";
 
 import { useAskToDelete, useAskToUnrepost } from "./deletion.tsx";
 import { type Fold, foldPost } from "./fold.tsx";

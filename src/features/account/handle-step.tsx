@@ -6,9 +6,9 @@ import { cn } from "#/lib/cn.ts";
 import { useHandleCheck } from "#/lib/handle-check.ts";
 import { meQuery, useMe } from "#/lib/me.ts";
 import { explain } from "#/lib/query-client.ts";
-import { signOut } from "#/lib/sign-out.ts";
 import { useTypedEarly } from "#/lib/typed-early.ts";
 import type { Me } from "#/shared/contract.ts";
+import { signOut } from "#/state/sign-out.ts";
 import { Button, TextButton } from "#/ui/button.tsx";
 
 import { StepTitle } from "./frame.tsx";

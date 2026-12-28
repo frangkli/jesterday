@@ -1,9 +1,9 @@
 import { type CSSProperties, memo, type PointerEvent, useState } from "react";
 
+import { useClock } from "#/lib/clock.ts";
 import { cn } from "#/lib/cn.ts";
 import { formatDay, formatWeekday, monthFromNow, monthsFromNow, nextMonths } from "#/lib/dates.ts";
 import { MAX_MONTHS, MIN_DAYS } from "#/shared/schedule.ts";
-import { useClock } from "#/state/clock.ts";
 import { Day } from "#/ui/time.tsx";
 import { Tooltip } from "#/ui/tooltip.tsx";
 

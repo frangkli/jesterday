@@ -1,6 +1,6 @@
 import { Toast } from "@base-ui/react/toast";
 
-import type { Clock } from "#/lib/dates.ts";
+import type { Clock } from "./dates.ts";
 
 const ID = "status";
 /** What is said is shown by toaster.tsx, which the page doesn’t wait for. */

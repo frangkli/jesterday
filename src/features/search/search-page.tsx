@@ -11,11 +11,11 @@ import { PersonRow } from "#/features/people/person-row.tsx";
 import { useMe } from "#/lib/me.ts";
 import { calledQuery, searchPeopleQuery, searchPostsQuery } from "#/lib/queries.ts";
 import { parseQuery } from "#/shared/search.ts";
-import { PageHeader, useGoBack } from "#/shell/page-header.tsx";
 import { useCompose } from "#/state/compose.tsx";
 import { useRecentSearches } from "#/state/recent-searches.ts";
 import { Button } from "#/ui/button.tsx";
 import { Empty } from "#/ui/empty.tsx";
+import { PageHeader, useGoBack } from "#/ui/page-header.tsx";
 import { SearchInput } from "#/ui/search-input.tsx";
 import { Tabs } from "#/ui/tabs.tsx";
 

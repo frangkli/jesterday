@@ -7,12 +7,12 @@ import { useJoinedLists, useListChanges, useLists } from "#/lib/lists.ts";
 import { useMe } from "#/lib/me.ts";
 import { plural } from "#/lib/plural.ts";
 import type { List } from "#/shared/contract.ts";
-import { TitleHeader } from "#/shell/page-header.tsx";
 import { ask } from "#/ui/ask.ts";
 import { Button, IconButton } from "#/ui/button.tsx";
 import { Empty } from "#/ui/empty.tsx";
 import { Gliding, useSorting } from "#/ui/gliding.tsx";
 import { GripIcon, LockIcon, PinIcon, SmallPlusIcon } from "#/ui/icons.tsx";
+import { TitleHeader } from "#/ui/page-header.tsx";
 import { Tooltip } from "#/ui/tooltip.tsx";
 
 import { listForm } from "./open-dialogs.ts";

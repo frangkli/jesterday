@@ -1,7 +1,7 @@
 import { createContext, type ReactNode, use, useState } from "react";
 
+import { useLayer } from "#/lib/layers.ts";
 import type { Media, Post } from "#/shared/contract.ts";
-import { useLayer } from "#/state/layers.ts";
 
 export interface Box {
   left: number;

@@ -2,7 +2,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { type CSSProperties, useState } from "react";
 
 import { cn } from "#/lib/cn.ts";
-import { useLayer } from "#/state/layers.ts";
+import { useLayer } from "#/lib/layers.ts";
 import { IconButton } from "#/ui/button.tsx";
 import { CloseIcon } from "#/ui/icons.tsx";
 

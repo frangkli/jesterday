@@ -17,13 +17,13 @@ import { scrollBehavior, settle } from "#/lib/motion.ts";
 import { plural } from "#/lib/plural.ts";
 import { useDropRepost, useIsDeleting, useIsUnreposting } from "#/lib/posts.ts";
 import { scheduledQuery } from "#/lib/queries.ts";
-import { isGoingOut, useWaiting } from "#/lib/scheduled.ts";
 import type { Post, ScheduledItem } from "#/shared/contract.ts";
-import { TitleHeader } from "#/shell/page-header.tsx";
 import { useCompose } from "#/state/compose.tsx";
+import { isGoingOut, useWaiting } from "#/state/scheduled.ts";
 import { Button, IconButton } from "#/ui/button.tsx";
 import { Empty } from "#/ui/empty.tsx";
 import { SmallRepostIcon, TrashIcon } from "#/ui/icons.tsx";
+import { TitleHeader } from "#/ui/page-header.tsx";
 import { Day } from "#/ui/time.tsx";
 import { Tooltip } from "#/ui/tooltip.tsx";
 

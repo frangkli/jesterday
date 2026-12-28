@@ -23,9 +23,9 @@ import {
   suggestedQuery,
   trendsQuery,
 } from "#/lib/queries.ts";
-import { isGoingOut, useWaiting } from "#/lib/scheduled.ts";
 import type { Person, ScheduledItem } from "#/shared/contract.ts";
 import { useCompose } from "#/state/compose.tsx";
+import { isGoingOut, useWaiting } from "#/state/scheduled.ts";
 import { formatCount } from "#/ui/count.tsx";
 import { Glide } from "#/ui/glide.tsx";
 import { Day } from "#/ui/time.tsx";

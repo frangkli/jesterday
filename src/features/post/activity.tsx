@@ -5,8 +5,8 @@ import { PeopleList } from "#/features/people/people-list.tsx";
 import { isGone } from "#/lib/cache.ts";
 import { useMe } from "#/lib/me.ts";
 import { postPeopleQuery, postQuery } from "#/lib/queries.ts";
-import { TitleHeader } from "#/shell/page-header.tsx";
 import { Empty } from "#/ui/empty.tsx";
+import { TitleHeader } from "#/ui/page-header.tsx";
 import { Tabs } from "#/ui/tabs.tsx";
 
 const TABS = [

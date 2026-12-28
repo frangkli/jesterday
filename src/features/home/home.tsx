@@ -7,8 +7,8 @@ import { NewPostsButton, NewPostsRow, useRefreshFeed } from "#/features/feed/new
 import { useLists } from "#/lib/lists.ts";
 import { useMe } from "#/lib/me.ts";
 import { feedQuery } from "#/lib/queries.ts";
-import { PageHeader } from "#/shell/page-header.tsx";
 import { Mark } from "#/ui/logo.tsx";
+import { PageHeader } from "#/ui/page-header.tsx";
 import { Tabs } from "#/ui/tabs.tsx";
 
 import { NobodyYet, NothingYet } from "./nothing-yet.tsx";

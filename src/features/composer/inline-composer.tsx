@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 
+import { useClock } from "#/lib/clock.ts";
 import { cn } from "#/lib/cn.ts";
 import { formatDayShort, monthFromNow } from "#/lib/dates.ts";
 import { useMe } from "#/lib/me.ts";
-import { useClock } from "#/state/clock.ts";
+import { toast } from "#/lib/toast.ts";
 import { useCompose } from "#/state/compose.tsx";
 import { restoreDrafts } from "#/state/draft.ts";
 import { Avatar } from "#/ui/avatar.tsx";
 import { ChevronDownIcon } from "#/ui/icons.tsx";
-import { toast } from "#/ui/toast.ts";
 
 /** With whatever was being written when the page was closed. */
 async function loadComposer(personId: string) {

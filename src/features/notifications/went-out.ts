@@ -3,12 +3,12 @@ import { useRouter } from "@tanstack/react-router";
 
 import { plainWords } from "#/features/feed/words.ts";
 import { isGone } from "#/lib/cache.ts";
+import { useClock } from "#/lib/clock.ts";
 import { useLiveEvent } from "#/lib/live.ts";
 import { readMe } from "#/lib/me.ts";
 import { scheduledQuery } from "#/lib/queries.ts";
+import { toast, toastWait } from "#/lib/toast.ts";
 import type { ScheduledItem } from "#/shared/contract.ts";
-import { useClock } from "#/state/clock.ts";
-import { toast, toastWait } from "#/ui/toast.ts";
 
 function wordsOf({ what, post }: ScheduledItem) {
   if (isGone(post)) return "";

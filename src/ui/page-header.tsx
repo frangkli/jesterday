@@ -3,9 +3,10 @@ import type { ReactNode } from "react";
 
 import { cn } from "#/lib/cn.ts";
 import { useMe } from "#/lib/me.ts";
-import { IconButton } from "#/ui/button.tsx";
-import { BackIcon } from "#/ui/icons.tsx";
-import { Wordmark } from "#/ui/logo.tsx";
+
+import { IconButton } from "./button.tsx";
+import { BackIcon } from "./icons.tsx";
+import { Wordmark } from "./logo.tsx";
 
 /** Stays at the top of the column. Its line is the width of the text, like every other line. */
 export function PageHeader({ children, line = true }: { children: ReactNode; line?: boolean }) {

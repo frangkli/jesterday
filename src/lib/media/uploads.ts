@@ -2,8 +2,8 @@ import { useSyncExternalStore } from "react";
 
 import { api } from "#/lib/api.ts";
 import { explain } from "#/lib/query-client.ts";
+import { toast } from "#/lib/toast.ts";
 import type { Media } from "#/shared/contract.ts";
-import { toast } from "#/ui/toast.ts";
 
 import { preparePhoto } from "./photo.ts";
 

@@ -17,8 +17,8 @@ import { refreshMe, useMe } from "#/lib/me.ts";
 import { notificationsQuery, startAgain } from "#/lib/queries.ts";
 import { useIsAtTop } from "#/lib/use-is-at-top.ts";
 import type { Notification } from "#/shared/contract.ts";
-import { PageHeader } from "#/shell/page-header.tsx";
 import { Empty } from "#/ui/empty.tsx";
+import { PageHeader } from "#/ui/page-header.tsx";
 import { Tabs } from "#/ui/tabs.tsx";
 
 import { NoticeRow } from "./notice.tsx";

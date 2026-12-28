@@ -1,9 +1,9 @@
 import { useState } from "react";
 
 import { WritingDialog } from "#/features/composer/writing-dialog.tsx";
+import { useLayer } from "#/lib/layers.ts";
 import { useIsPhone } from "#/lib/use-media.ts";
 import { useCompose } from "#/state/compose.tsx";
-import { useLayer } from "#/state/layers.ts";
 
 import { ReplyForm } from "./reply-form.tsx";
 

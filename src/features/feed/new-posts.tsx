@@ -11,10 +11,10 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { api, orpc } from "#/lib/api.ts";
 import { scrollBehavior, settle } from "#/lib/motion.ts";
 import { feedQuery, startAgain } from "#/lib/queries.ts";
+import { toast } from "#/lib/toast.ts";
 import type { Person } from "#/shared/contract.ts";
 import { AvatarStack } from "#/ui/avatar.tsx";
 import { Glide } from "#/ui/glide.tsx";
-import { toast } from "#/ui/toast.ts";
 
 import { drawTop } from "./rows.tsx";
 

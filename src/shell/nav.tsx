@@ -5,9 +5,10 @@ import { useLanded } from "#/features/composer/fly.ts";
 import { useRefreshFeed } from "#/features/feed/new-posts.tsx";
 import { cn } from "#/lib/cn.ts";
 import { useMe } from "#/lib/me.ts";
-import { useWaitingCount } from "#/lib/scheduled.ts";
 import { useCompose } from "#/state/compose.tsx";
 import { useLastFeed } from "#/state/homes.ts";
+import { useWaitingCount } from "#/state/scheduled.ts";
+import { AccountButton } from "#/ui/account-button.tsx";
 import { Avatar } from "#/ui/avatar.tsx";
 import { Count } from "#/ui/count.tsx";
 import {
@@ -23,7 +24,6 @@ import {
 import { Mark, Wordmark } from "#/ui/logo.tsx";
 import { Tooltip } from "#/ui/tooltip.tsx";
 
-import { AccountButton } from "./account-button.tsx";
 import { SignInLink } from "./sign-in-link.tsx";
 
 type Icon = ComponentType<SVGProps<SVGSVGElement> & { filled?: boolean }>;

@@ -4,8 +4,8 @@ import { Link, useLocation, useParams } from "@tanstack/react-router";
 import { useMe } from "#/lib/me.ts";
 import { type Connection, connectionsQuery, profileQuery } from "#/lib/queries.ts";
 import type { PersonCard } from "#/shared/contract.ts";
-import { TitleHeader } from "#/shell/page-header.tsx";
 import { Empty } from "#/ui/empty.tsx";
+import { TitleHeader } from "#/ui/page-header.tsx";
 import { Tabs } from "#/ui/tabs.tsx";
 
 import { PeopleList } from "./people-list.tsx";

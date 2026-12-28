@@ -24,6 +24,7 @@ import { settled } from "#/lib/media/uploads.ts";
 import { quick } from "#/lib/motion.ts";
 import { useReply } from "#/lib/posts.ts";
 import { explain } from "#/lib/query-client.ts";
+import { toast } from "#/lib/toast.ts";
 import type { PlainPost } from "#/shared/contract.ts";
 import { newId } from "#/shared/id.ts";
 import { isBlank } from "#/shared/text.ts";
@@ -34,7 +35,6 @@ import { AutoHeight } from "#/ui/auto-height.tsx";
 import { Avatar } from "#/ui/avatar.tsx";
 import { Button } from "#/ui/button.tsx";
 import { createDialog } from "#/ui/dialog-handle.ts";
-import { toast } from "#/ui/toast.ts";
 
 interface ReplyFormProps {
   post: PlainPost;

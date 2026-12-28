@@ -6,6 +6,7 @@ import { api } from "#/lib/api.ts";
 import { useMe } from "#/lib/me.ts";
 import { type Gif, gifsQuery, reportPick } from "#/lib/media/gifs.ts";
 import { explain } from "#/lib/query-client.ts";
+import { toast } from "#/lib/toast.ts";
 import { usePaused } from "#/lib/use-paused.ts";
 import { newId } from "#/shared/id.ts";
 import type { Attachment } from "#/state/draft.ts";
@@ -13,7 +14,6 @@ import type { DialogHandle } from "#/ui/dialog-handle.ts";
 import { Empty } from "#/ui/empty.tsx";
 import { SearchInput } from "#/ui/search-input.tsx";
 import { SharedDialog } from "#/ui/shared-dialog.tsx";
-import { toast } from "#/ui/toast.ts";
 
 /** KLIPY counts how often it is asked, so it isn't asked for every letter. */
 const REST_MS = 300;

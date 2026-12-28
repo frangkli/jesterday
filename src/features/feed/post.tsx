@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { PersonAvatar, PersonName } from "#/features/people/person-link.tsx";
 import type { ShownRow } from "#/lib/cache.ts";
+import { useClock } from "#/lib/clock.ts";
 import { cn } from "#/lib/cn.ts";
 import { formatFull, formatLongWait } from "#/lib/dates.ts";
 import { useMe } from "#/lib/me.ts";
@@ -10,7 +11,6 @@ import { usePending, usePendingRow } from "#/lib/posts.ts";
 import type { Gone, LinkCard as Card, Part, PlainPost, Post } from "#/shared/contract.ts";
 import { dayPhrase, deletionText } from "#/shared/deletion.ts";
 import { parseEntities } from "#/shared/text.ts";
-import { useClock } from "#/state/clock.ts";
 import { Avatar } from "#/ui/avatar.tsx";
 import { Glide } from "#/ui/glide.tsx";
 import { PinIcon, SmallRepostIcon } from "#/ui/icons.tsx";

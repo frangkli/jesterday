@@ -1,8 +1,7 @@
 import type { BrowserClerk } from "@clerk/tanstack-react-start/types";
 import type { AnyRouter } from "@tanstack/react-router";
 
-import { pageKey } from "#/state/layers.ts";
-
+import { pageKey } from "./layers.ts";
 import { tabStorage } from "./storage.ts";
 
 declare global {

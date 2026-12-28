@@ -1,9 +1,9 @@
 import { useState, type KeyboardEvent } from "react";
 
+import { useClock } from "#/lib/clock.ts";
 import { formatTime } from "#/lib/dates.ts";
 import { withTime } from "#/lib/days.ts";
 import { couldBeTime, parseTime } from "#/lib/parse-date.ts";
-import { useClock } from "#/state/clock.ts";
 
 interface TimeFieldProps {
   value: Date;

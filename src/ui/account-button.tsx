@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 
-import { createMenu, MenuTrigger } from "#/ui/menu-trigger.tsx";
+import { createMenu, MenuTrigger } from "./menu-trigger.tsx";
 
 /** What is in it is in account-menu.tsx. */
 export const accountMenu = createMenu<undefined>();

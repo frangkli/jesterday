@@ -2,10 +2,10 @@ import { Toast } from "@base-ui/react/toast";
 
 import { cn } from "#/lib/cn.ts";
 import { formatDay, formatDayShort, formatWait } from "#/lib/dates.ts";
+import { manager, type Wait } from "#/lib/toast.ts";
 
 import { CheckIcon } from "./icons.tsx";
 import { Rolling } from "./rolling-text.tsx";
-import { manager, type Wait } from "./toast.ts";
 import { WaitLine } from "./wait-line.tsx";
 
 export function Toaster() {

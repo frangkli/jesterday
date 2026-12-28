@@ -6,11 +6,11 @@ import { useListChanges, useList } from "#/lib/lists.ts";
 import { useMe } from "#/lib/me.ts";
 import { feedQuery } from "#/lib/queries.ts";
 import type { List } from "#/shared/contract.ts";
-import { TitleHeader } from "#/shell/page-header.tsx";
 import { Button, IconButton } from "#/ui/button.tsx";
 import { Count } from "#/ui/count.tsx";
 import { Empty } from "#/ui/empty.tsx";
 import { LockIcon, PinIcon } from "#/ui/icons.tsx";
+import { TitleHeader } from "#/ui/page-header.tsx";
 import { StateButton } from "#/ui/state-button.tsx";
 import { Tooltip } from "#/ui/tooltip.tsx";
 

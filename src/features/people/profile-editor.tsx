@@ -12,6 +12,7 @@ import { uploadFace, uploadPhoto } from "#/lib/media/crop.ts";
 import { slide } from "#/lib/motion.ts";
 import { profileQuery } from "#/lib/queries.ts";
 import { explain } from "#/lib/query-client.ts";
+import { toast } from "#/lib/toast.ts";
 import type { Profile } from "#/shared/contract.ts";
 import { LIMITS } from "#/shared/limits.ts";
 import { isBlank } from "#/shared/text.ts";
@@ -20,7 +21,6 @@ import { Button } from "#/ui/button.tsx";
 import { CameraIcon, SmallCloseIcon } from "#/ui/icons.tsx";
 import { DialogBody, DialogButtons, SharedDialog, useUnsaved } from "#/ui/shared-dialog.tsx";
 import { TextField } from "#/ui/text-field.tsx";
-import { toast } from "#/ui/toast.ts";
 
 import { profileEditor } from "./edit-profile-button.tsx";
 import { HandleField } from "./handle-field.tsx";

@@ -2,9 +2,10 @@ import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { useEffect, useRef, useState } from "react";
 
 import { cn } from "#/lib/cn.ts";
-import { useSaveDraft } from "#/lib/drafts.ts";
+import { useLayer } from "#/lib/layers.ts";
 import { useMe } from "#/lib/me.ts";
 import { useIsPhone } from "#/lib/use-media.ts";
+import { useSaveDraft } from "#/state/account-drafts.ts";
 import { useCompose } from "#/state/compose.tsx";
 import {
   forgetDraft,
@@ -14,7 +15,6 @@ import {
   sendOff,
   useDraft,
 } from "#/state/draft.ts";
-import { useLayer } from "#/state/layers.ts";
 import { Button } from "#/ui/button.tsx";
 import { dialogClass } from "#/ui/dialog.tsx";
 

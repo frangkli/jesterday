@@ -3,12 +3,12 @@ import * as m from "motion/react-m";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { postLink } from "#/features/feed/row.tsx";
+import { useClock } from "#/lib/clock.ts";
 import { cn } from "#/lib/cn.ts";
 import { formatDay, monthFromNow } from "#/lib/dates.ts";
 import { quick } from "#/lib/motion.ts";
 import { useTypedEarly } from "#/lib/typed-early.ts";
 import { isBlank, MAX_WEIGHT } from "#/shared/text.ts";
-import { useClock } from "#/state/clock.ts";
 import { Avatar } from "#/ui/avatar.tsx";
 import { Button } from "#/ui/button.tsx";
 import { Wordmark } from "#/ui/logo.tsx";

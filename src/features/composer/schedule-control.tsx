@@ -1,10 +1,10 @@
 import { useRef } from "react";
 
+import { useClock } from "#/lib/clock.ts";
 import { cn } from "#/lib/cn.ts";
 import { formatDayShort, formatWhen, formatWhenShort } from "#/lib/dates.ts";
 import { MOD } from "#/lib/keys.ts";
 import { useIsNarrow, useIsPhone } from "#/lib/use-media.ts";
-import { useClock } from "#/state/clock.ts";
 import { ChevronDownIcon } from "#/ui/icons.tsx";
 import { Reveal } from "#/ui/reveal.tsx";
 import { RollingText } from "#/ui/rolling-text.tsx";

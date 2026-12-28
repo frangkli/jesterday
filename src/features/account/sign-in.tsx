@@ -1,7 +1,7 @@
 import { useKeptWords } from "#/features/home/kept-words.ts";
+import { useClock } from "#/lib/clock.ts";
 import { formatDay, monthFromNow } from "#/lib/dates.ts";
 import { useMe } from "#/lib/me.ts";
-import { useClock } from "#/state/clock.ts";
 
 import { AccountFrame, StepTitle } from "./frame.tsx";
 import { RealAccounts } from "./real-accounts.tsx";

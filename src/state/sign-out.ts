@@ -1,9 +1,9 @@
+import { signOutLocally } from "#/lib/local.ts";
+import { startOver } from "#/lib/session.ts";
+import { forgetPerson } from "#/lib/storage.ts";
 import type { Me } from "#/shared/contract.ts";
 
-import { saveAllDrafts } from "./drafts.ts";
-import { signOutLocally } from "./local.ts";
-import { startOver } from "./session.ts";
-import { forgetPerson } from "./storage.ts";
+import { saveAllDrafts } from "./account-drafts.ts";
 
 /** Signs out in every tab of this browser and goes to the welcome page. Drafts go to the account. */
 export function signOut({ person, features: { local } }: Me) {

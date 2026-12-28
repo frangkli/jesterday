@@ -2,13 +2,13 @@ import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { useEffect, useRef, useState, type KeyboardEvent, type TouchEvent } from "react";
 
+import { useClock } from "#/lib/clock.ts";
 import { cn } from "#/lib/cn.ts";
 import { formatLong } from "#/lib/dates.ts";
 import { addDays, clampDue, dayStatus, type DueRange, isSameDay, MONTHS } from "#/lib/days.ts";
 import { quick, settle } from "#/lib/motion.ts";
 import { isTouch } from "#/lib/use-media.ts";
 import { addMonths } from "#/shared/schedule.ts";
-import { useClock } from "#/state/clock.ts";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "#/ui/icons.tsx";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];

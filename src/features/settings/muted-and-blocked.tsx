@@ -3,8 +3,8 @@ import { PersonRow } from "#/features/people/person-row.tsx";
 import { useBlock, useMute, usePendingPerson } from "#/lib/people.ts";
 import { blockedQuery, mutedQuery } from "#/lib/queries.ts";
 import type { PersonCard } from "#/shared/contract.ts";
-import { TitleHeader } from "#/shell/page-header.tsx";
 import { Empty } from "#/ui/empty.tsx";
+import { TitleHeader } from "#/ui/page-header.tsx";
 import { StateButton } from "#/ui/state-button.tsx";
 
 export const MutedPeople = () => (

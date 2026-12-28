@@ -2,10 +2,12 @@ import { useNavigate } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 
 import { useMe } from "#/lib/me.ts";
-import { signOut } from "#/lib/sign-out.ts";
+import { toast } from "#/lib/toast.ts";
 import { useIsPhone } from "#/lib/use-media.ts";
 import { useCompose } from "#/state/compose.tsx";
+import { signOut } from "#/state/sign-out.ts";
 import { setTheme, type Theme, useTheme } from "#/state/theme.ts";
+import { accountMenu } from "#/ui/account-button.tsx";
 import {
   DisplayIcon,
   KeyboardIcon,
@@ -19,9 +21,7 @@ import {
 } from "#/ui/icons.tsx";
 import { Kbd } from "#/ui/kbd.tsx";
 import { MenuChoice, MenuItem, MenuSeparator, SharedMenu } from "#/ui/menu.tsx";
-import { toast } from "#/ui/toast.ts";
 
-import { accountMenu } from "./account-button.tsx";
 import { LocalTools } from "./local-tools.tsx";
 
 const THEMES = [

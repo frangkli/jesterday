@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type ClipboardEvent, useState } from "react";
 
-import { findQuotable } from "#/lib/drafts.ts";
+import { findQuotable } from "#/state/account-drafts.ts";
 import { type DraftPart, readDraft, updateDraft, updatePart } from "#/state/draft.ts";
 
 /** The post that an address of ours is about, also when it goes on to one of its photos. */
