@@ -82,6 +82,8 @@ test("the posts a feed gets later are drawn on the way to them", async ({ page }
   const first = await places.count();
   await scroll(page, 6000);
   await expect.poll(() => places.count()).toBeGreaterThan(first);
+  // As tall as a post usually is, because it was never drawn.
+  await expect(places.last()).toHaveCSS("height", "160px");
   await expect(places.last()).toBeEmpty();
   await places.nth(first + 1).scrollIntoViewIfNeeded();
   await expect(places.nth(first + 1).getByRole("article")).toBeInViewport();
@@ -201,6 +203,13 @@ test("the keyboard goes along to the page that opens, and to the posts that are 
   await page.locator("[data-show-new]").focus();
   await page.keyboard.press("Enter");
   await expect(rowOf(page, id)).toBeFocused();
+
+  // After a click nothing shows where it is, so J begins there instead of going on to the next.
+  const next = await goOut(marta, unique("And then me"));
+  await page.locator("[data-show-new]").click();
+  await expect(rowOf(page, next)).toBeFocused();
+  await page.keyboard.press("j");
+  await expect(page.locator("[data-row]:focus-visible")).toHaveAttribute("data-post", next);
   await marta.close();
 });
 

@@ -34,15 +34,20 @@ const isOnScreen = (element: Element) => {
  */
 function step(by: 1 | -1, isHeld: boolean) {
   const rows = [...document.querySelectorAll<HTMLElement>("[data-row][data-post]")];
-  const from = document.querySelector("main :focus");
+  const from = document.querySelector<HTMLElement>("main :focus");
   const follows = (row: Element) =>
     from !== null &&
     !row.contains(from) &&
     (from.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
   let next = rows.find(isOnScreen);
-  if (from && isOnScreen(from))
-    next =
-      by > 0 ? rows.find(follows) : rows.findLast((row) => !follows(row) && !row.contains(from));
+  if (from && isOnScreen(from)) {
+    if (rows.includes(from) && !from.matches(":focus-visible")) {
+      // A mouse left it on a post without a mark. That one comes first, and gets one by a new start.
+      from.blur();
+      next = from;
+    } else if (by > 0) next = rows.find(follows);
+    else next = rows.findLast((row) => !follows(row) && !row.contains(from));
+  }
   next?.focus({ preventScroll: true, focusVisible: true });
   next?.scrollIntoView({ block: "nearest", behavior: isHeld ? "instant" : scrollBehavior() });
 }

@@ -68,19 +68,17 @@ function useNewPosts(name: string) {
   return data;
 }
 
-/** These buttons go once they were pressed. The keyboard then goes on to the first of the new ones. */
-function passOnFocus(button: HTMLElement) {
-  if (document.activeElement !== button) return;
+/** For a button that goes once it was pressed. The keyboard goes on to the first of the new ones. */
+const passOnFocus = (button: HTMLElement | null) => () => {
+  if (!button || document.activeElement !== button) return;
   const focusVisible = button.matches(":focus-visible");
-  const look = () => {
-    if (document.activeElement === button) requestAnimationFrame(look);
-    else if (document.activeElement === document.body)
+  requestAnimationFrame(() => {
+    if (document.activeElement === document.body)
       document
         .querySelector<HTMLElement>("main [data-row]")
         ?.focus({ preventScroll: true, focusVisible });
-  };
-  look();
-}
+  });
+};
 
 /** "3 new posts", with who wrote them. The server stops counting at a hundred. */
 function NewWords({ count, people, what }: Omit<NewButtonProps, "onPress">) {
@@ -123,14 +121,12 @@ export function NewPostsRow({ feed, onAway }: { feed: string; onAway: (isAway: b
         {(shown) =>
           shown.kind === "new" && (
             <button
+              ref={passOnFocus}
               type="button"
               data-show-new
               // Not `disabled`, which would take the keyboard off it.
               aria-disabled={isRefreshing}
-              onClick={({ currentTarget }) => {
-                passOnFocus(currentTarget);
-                show();
-              }}
+              onClick={show}
               className="flex h-11 w-full items-center justify-center gap-2 rounded-xl text-14 font-medium text-ink hover-fade select-none hover:bg-fill aria-disabled:text-ink-3 max-tablet:rounded-none"
             >
               <NewWords
@@ -191,12 +187,10 @@ export function NewButton({ onPress, ...words }: NewButtonProps) {
       <AnimatePresence>
         {words.count > 0 && (
           <m.button
+            ref={passOnFocus}
             type="button"
             data-show-new
-            onClick={({ currentTarget }) => {
-              passOnFocus(currentTarget);
-              onPress();
-            }}
+            onClick={onPress}
             className="press hit pointer-events-auto flex h-9 items-center gap-2 rounded-full bg-floating pr-3.5 pl-2 text-14 font-medium shadow-floating select-none hover:bg-[color-mix(in_srgb,var(--floating),var(--ink)_4%)] max-tablet:pr-4 max-tablet:pl-3 touch:h-11"
             initial={{ opacity: 0, y: -14, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
