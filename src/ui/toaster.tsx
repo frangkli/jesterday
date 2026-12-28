@@ -12,8 +12,14 @@ export function Toaster() {
   return (
     <Toast.Provider limit={1} toastManager={manager}>
       <Toast.Portal>
-        {/* Centred on the feed, not on the window. */}
-        <Toast.Viewport className="page-grid pointer-events-none fixed inset-x-0 bottom-[max(--spacing(6),env(safe-area-inset-bottom))] z-50 h-12 max-tablet:bottom-[calc(--spacing(22)+env(safe-area-inset-bottom))]">
+        <Toast.Viewport
+          className={cn(
+            // Centred on the feed, not on the window.
+            "page-grid pointer-events-none fixed inset-x-0 bottom-[max(--spacing(6),env(safe-area-inset-bottom))] z-50 h-12 max-tablet:bottom-[calc(--spacing(22)+env(safe-area-inset-bottom))]",
+            // Above what a phone says there about when a post goes out and who can answer it.
+            "[body:has([data-open]_[data-composer=screen])_&]:bottom-[calc(--spacing(36)+env(safe-area-inset-bottom))]",
+          )}
+        >
           <div className="relative flex justify-center tablet:col-start-2">
             <Toasts />
           </div>
