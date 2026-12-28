@@ -159,3 +159,22 @@ test("someone signs in and posts a photo, which outlives the server until it is 
   await compose("stop", "web");
   expect(await compose("ps", "--all", "--format", "{{.Service}} {{.ExitCode}}")).toContain("web 0");
 });
+
+test("wrong settings are named before anything starts", async () => {
+  const example = path.resolve("deploy/.env.example");
+  const empty = {
+    ...env,
+    COMPOSE_PROJECT_NAME: `${env.COMPOSE_PROJECT_NAME}-empty`,
+    COMPOSE_ENV_FILES: example,
+    SETTINGS: example,
+  };
+  try {
+    await expect(run("deploy/up.sh", { env: empty })).rejects.toThrow(
+      /- DATABASE_PASSWORD is missing.*\n- APP_URL isn’t right.*\n- CLERK_PUBLISHABLE_KEY is/,
+    );
+    const { stdout } = await run("docker", ["compose", "ps", "--all", "--quiet"], { env: empty });
+    expect(stdout).toBe("");
+  } finally {
+    await run("docker", ["compose", "down", "--volumes"], { env: empty });
+  }
+});
