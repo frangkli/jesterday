@@ -40,7 +40,20 @@ It prints an `https://` address, which is also what adding the site to the home 
 
 ### Several copies
 
-All checkouts on a machine share one Postgres and one database. For a database of its own, or when port 54330 is taken, a checkout starts with `POSTGRES_PORT=54331 docker compose -p other up -d`, and has that port in the `DATABASE_URL` of its `.env.development.local`. Postgres runs until `docker compose down`.
+All checkouts on a machine share one Postgres and one database. To give a checkout its own, or when port 54330 is taken, write this in two files that Git ignores:
+
+```sh
+# .env
+COMPOSE_PROJECT_NAME=jesterday-two
+POSTGRES_PORT=54331
+```
+
+```sh
+# .env.development.local
+DATABASE_URL=postgres://postgres:postgres@127.0.0.1:54331/app
+```
+
+Postgres runs until `docker compose down`.
 
 ## Scripts
 
