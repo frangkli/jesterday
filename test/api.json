@@ -1,0 +1,1486 @@
+{
+  "routes": {
+    "GET /me": { "takes": { "type": "object" }, "gives": { "$ref": "#/$defs/Me" } },
+    "GET /handles/{handle}": {
+      "takes": {
+        "type": "object",
+        "properties": { "handle": { "type": "string", "maxLength": 40 } },
+        "required": ["handle"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": {
+          "problem": {
+            "anyOf": [
+              { "type": "string", "enum": ["short", "long", "characters", "reserved", "taken"] },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": ["problem"]
+      }
+    },
+    "POST /me/setup": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "handle": { "$ref": "#/$defs/Handle" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 50 },
+          "bio": { "type": "string", "maxLength": 160 },
+          "avatarId": { "anyOf": [{ "$ref": "#/$defs/Id" }, { "type": "null" }] }
+        },
+        "required": ["handle", "name"]
+      },
+      "gives": { "$ref": "#/$defs/PersonCard" },
+      "fails": { "HANDLE_TAKEN": { "status": 409 } }
+    },
+    "PATCH /me": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 50 },
+          "handle": { "$ref": "#/$defs/Handle" },
+          "bio": { "type": "string", "maxLength": 160 },
+          "location": { "type": "string", "maxLength": 30 },
+          "website": { "type": "string", "maxLength": 100 },
+          "avatarId": { "anyOf": [{ "$ref": "#/$defs/Id" }, { "type": "null" }] },
+          "bannerId": { "anyOf": [{ "$ref": "#/$defs/Id" }, { "type": "null" }] }
+        }
+      },
+      "gives": { "$ref": "#/$defs/Profile" },
+      "fails": { "HANDLE_TAKEN": { "status": 409 } }
+    },
+    "DELETE /me": {
+      "takes": {
+        "type": "object",
+        "properties": { "handle": { "type": "string" } },
+        "required": ["handle"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean", "const": true } },
+        "required": ["ok"]
+      }
+    },
+    "GET /me/muted": {
+      "takes": {
+        "type": "object",
+        "properties": { "cursor": { "type": "string", "maxLength": 200 } }
+      },
+      "gives": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/$defs/PersonCard" } },
+          "next": { "type": ["string", "null"] }
+        },
+        "required": ["items", "next"]
+      }
+    },
+    "GET /me/blocked": {
+      "takes": {
+        "type": "object",
+        "properties": { "cursor": { "type": "string", "maxLength": 200 } }
+      },
+      "gives": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/$defs/PersonCard" } },
+          "next": { "type": ["string", "null"] }
+        },
+        "required": ["items", "next"]
+      }
+    },
+    "GET /me/muted-words": {
+      "takes": { "type": "object" },
+      "gives": { "type": "array", "items": { "type": "string" } }
+    },
+    "PUT /me/muted-words": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "word": { "type": "string", "minLength": 1, "maxLength": 50 },
+          "on": { "type": "boolean" }
+        },
+        "required": ["word", "on"]
+      },
+      "gives": { "type": "array", "items": { "type": "string" } }
+    },
+    "GET /feeds/{name}": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "pattern": "^(for-you|following|list:[0-9a-z]{16})$" },
+          "cursor": { "type": "string", "maxLength": 200 },
+          "since": { "$ref": "#/$defs/When" }
+        },
+        "required": ["name"]
+      },
+      "gives": { "$ref": "#/$defs/FeedPage" }
+    },
+    "GET /feeds/{name}/fresh": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "pattern": "^(for-you|following|list:[0-9a-z]{16})$" },
+          "since": { "$ref": "#/$defs/When" }
+        },
+        "required": ["name", "since"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": {
+          "count": { "type": "integer" },
+          "people": { "type": "array", "items": { "$ref": "#/$defs/Person" } }
+        },
+        "required": ["count", "people"]
+      }
+    },
+    "POST /posts": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "id": { "$ref": "#/$defs/Id" },
+          "parts": {
+            "minItems": 1,
+            "maxItems": 25,
+            "type": "array",
+            "items": { "$ref": "#/$defs/NewPart" }
+          },
+          "dueAt": { "$ref": "#/$defs/When" },
+          "quoteId": { "anyOf": [{ "$ref": "#/$defs/Id" }, { "type": "null" }] },
+          "replyPolicy": { "default": "everyone", "$ref": "#/$defs/ReplyPolicy" },
+          "sensitive": { "default": false, "type": "boolean" },
+          "tagged": {
+            "default": [],
+            "maxItems": 10,
+            "type": "array",
+            "items": { "$ref": "#/$defs/Id" }
+          },
+          "draftId": { "anyOf": [{ "$ref": "#/$defs/Id" }, { "type": "null" }] }
+        },
+        "required": ["id", "parts", "dueAt"]
+      },
+      "gives": { "$ref": "#/$defs/ScheduledItem" },
+      "fails": {
+        "TOO_SOON": { "status": 422 },
+        "TOO_FAR": { "status": 422 },
+        "TOO_MANY": { "status": 422 }
+      }
+    },
+    "POST /posts/{postId}/replies": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "postId": { "$ref": "#/$defs/Id" },
+          "id": { "$ref": "#/$defs/Id" },
+          "text": { "$ref": "#/$defs/Text" },
+          "media": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "$ref": "#/$defs/Id" },
+                "alt": { "default": "", "type": "string", "maxLength": 1000 }
+              },
+              "required": ["id"]
+            }
+          },
+          "noLink": { "type": "boolean" },
+          "sensitive": { "default": false, "type": "boolean" }
+        },
+        "required": ["postId", "id", "text"]
+      },
+      "gives": { "$ref": "#/$defs/Post" }
+    },
+    "GET /posts/{id}": {
+      "takes": {
+        "type": "object",
+        "properties": { "id": { "$ref": "#/$defs/Id" } },
+        "required": ["id"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": {
+          "post": { "$ref": "#/$defs/Post" },
+          "above": {
+            "type": "array",
+            "items": { "anyOf": [{ "$ref": "#/$defs/Post" }, { "$ref": "#/$defs/Gone" }] }
+          }
+        },
+        "required": ["post", "above"]
+      },
+      "fails": { "DELETED": { "status": 410 }, "BLOCKED": { "status": 403 } }
+    },
+    "GET /posts/{id}/replies": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "id": { "$ref": "#/$defs/Id" },
+          "sort": {
+            "default": "relevant",
+            "type": "string",
+            "enum": ["relevant", "recent", "likes"]
+          },
+          "only": { "type": "string", "enum": ["hidden"] },
+          "cursor": { "type": "string", "maxLength": 200 }
+        },
+        "required": ["id"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "post": { "anyOf": [{ "$ref": "#/$defs/Post" }, { "$ref": "#/$defs/Gone" }] },
+                "below": { "type": "array", "items": { "$ref": "#/$defs/Post" } },
+                "more": { "type": "integer" }
+              },
+              "required": ["post", "below", "more"]
+            }
+          },
+          "next": { "type": ["string", "null"] },
+          "hidden": { "type": "integer" }
+        },
+        "required": ["items", "next", "hidden"]
+      }
+    },
+    "DELETE /posts/{id}": {
+      "takes": {
+        "type": "object",
+        "properties": { "id": { "$ref": "#/$defs/Id" } },
+        "required": ["id"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean", "const": true } },
+        "required": ["ok"]
+      }
+    },
+    "PUT /posts/{id}/like": {
+      "takes": {
+        "type": "object",
+        "properties": { "on": { "type": "boolean" }, "id": { "$ref": "#/$defs/Id" } },
+        "required": ["on", "id"]
+      },
+      "gives": { "$ref": "#/$defs/Counts" }
+    },
+    "PUT /posts/{id}/saved": {
+      "takes": {
+        "type": "object",
+        "properties": { "on": { "type": "boolean" }, "id": { "$ref": "#/$defs/Id" } },
+        "required": ["on", "id"]
+      },
+      "gives": { "$ref": "#/$defs/Counts" }
+    },
+    "PUT /posts/{id}/vote": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "id": { "$ref": "#/$defs/Id" },
+          "choice": { "type": "integer", "minimum": 0, "maximum": 3 }
+        },
+        "required": ["id", "choice"]
+      },
+      "gives": { "$ref": "#/$defs/Poll" },
+      "fails": { "CLOSED": { "status": 409 } }
+    },
+    "POST /posts/{postId}/repost": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "postId": { "$ref": "#/$defs/Id" },
+          "id": { "$ref": "#/$defs/Id" },
+          "dueAt": { "$ref": "#/$defs/When" }
+        },
+        "required": ["postId", "id", "dueAt"]
+      },
+      "gives": { "$ref": "#/$defs/ScheduledItem" },
+      "fails": {
+        "TOO_SOON": { "status": 422 },
+        "TOO_FAR": { "status": 422 },
+        "TOO_MANY": { "status": 422 }
+      }
+    },
+    "DELETE /posts/{postId}/repost": {
+      "takes": {
+        "type": "object",
+        "properties": { "postId": { "$ref": "#/$defs/Id" } },
+        "required": ["postId"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean", "const": true } },
+        "required": ["ok"]
+      }
+    },
+    "PUT /posts/{id}/pinned": {
+      "takes": {
+        "type": "object",
+        "properties": { "on": { "type": "boolean" }, "id": { "$ref": "#/$defs/Id" } },
+        "required": ["on", "id"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean", "const": true } },
+        "required": ["ok"]
+      }
+    },
+    "PUT /posts/{id}/reply-policy": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "id": { "$ref": "#/$defs/Id" },
+          "replyPolicy": { "$ref": "#/$defs/ReplyPolicy" }
+        },
+        "required": ["id", "replyPolicy"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean", "const": true } },
+        "required": ["ok"]
+      }
+    },
+    "PUT /posts/{id}/hidden": {
+      "takes": {
+        "type": "object",
+        "properties": { "on": { "type": "boolean" }, "id": { "$ref": "#/$defs/Id" } },
+        "required": ["on", "id"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean", "const": true } },
+        "required": ["ok"]
+      }
+    },
+    "PUT /posts/{id}/hidden-reply": {
+      "takes": {
+        "type": "object",
+        "properties": { "on": { "type": "boolean" }, "id": { "$ref": "#/$defs/Id" } },
+        "required": ["on", "id"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean", "const": true } },
+        "required": ["ok"]
+      }
+    },
+    "PUT /posts/{id}/muted": {
+      "takes": {
+        "type": "object",
+        "properties": { "on": { "type": "boolean" }, "id": { "$ref": "#/$defs/Id" } },
+        "required": ["on", "id"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean", "const": true } },
+        "required": ["ok"]
+      }
+    },
+    "POST /views": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "ids": { "maxItems": 100, "type": "array", "items": { "$ref": "#/$defs/Id" } }
+        },
+        "required": ["ids"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean", "const": true } },
+        "required": ["ok"]
+      }
+    },
+    "DELETE /posts/{id}/tagged/me": {
+      "takes": {
+        "type": "object",
+        "properties": { "id": { "$ref": "#/$defs/Id" } },
+        "required": ["id"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean", "const": true } },
+        "required": ["ok"]
+      }
+    },
+    "GET /posts/{id}/people/{what}": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "id": { "$ref": "#/$defs/Id" },
+          "what": { "type": "string", "enum": ["likes", "reposts"] },
+          "cursor": { "type": "string", "maxLength": 200 }
+        },
+        "required": ["id", "what"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/$defs/PersonCard" } },
+          "next": { "type": ["string", "null"] }
+        },
+        "required": ["items", "next"]
+      }
+    },
+    "GET /posts/{id}/quotes": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "id": { "$ref": "#/$defs/Id" },
+          "cursor": { "type": "string", "maxLength": 200 }
+        },
+        "required": ["id"]
+      },
+      "gives": { "$ref": "#/$defs/FeedPage" }
+    },
+    "POST /posts/{id}/report": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "id": { "$ref": "#/$defs/Id" },
+          "reason": { "$ref": "#/$defs/ReportReason" }
+        },
+        "required": ["id", "reason"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean", "const": true } },
+        "required": ["ok"]
+      }
+    },
+    "GET /saved": {
+      "takes": {
+        "type": "object",
+        "properties": { "cursor": { "type": "string", "maxLength": 200 } }
+      },
+      "gives": { "$ref": "#/$defs/FeedPage" }
+    },
+    "GET /scheduled": {
+      "takes": { "type": "object" },
+      "gives": { "type": "array", "items": { "$ref": "#/$defs/ScheduledItem" } }
+    },
+    "GET /drafts": {
+      "takes": { "type": "object" },
+      "gives": { "type": "array", "items": { "$ref": "#/$defs/Draft" } }
+    },
+    "PUT /drafts/{id}": {
+      "takes": {
+        "type": "object",
+        "properties": { "id": { "$ref": "#/$defs/Id" }, "body": { "$ref": "#/$defs/DraftBody" } },
+        "required": ["id", "body"]
+      },
+      "gives": { "$ref": "#/$defs/Draft" }
+    },
+    "DELETE /drafts/{id}": {
+      "takes": {
+        "type": "object",
+        "properties": { "id": { "$ref": "#/$defs/Id" } },
+        "required": ["id"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean", "const": true } },
+        "required": ["ok"]
+      }
+    },
+    "GET /people/{handle}": {
+      "takes": {
+        "type": "object",
+        "properties": { "handle": { "$ref": "#/$defs/Handle" } },
+        "required": ["handle"]
+      },
+      "gives": { "$ref": "#/$defs/Profile" }
+    },
+    "GET /people/{handle}/feed/{tab}": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "handle": { "$ref": "#/$defs/Handle" },
+          "tab": { "type": "string", "enum": ["posts", "replies", "reposts", "media", "likes"] },
+          "cursor": { "type": "string", "maxLength": 200 }
+        },
+        "required": ["handle", "tab"]
+      },
+      "gives": { "$ref": "#/$defs/FeedPage" }
+    },
+    "PUT /people/{id}/follow": {
+      "takes": {
+        "type": "object",
+        "properties": { "on": { "type": "boolean" }, "id": { "$ref": "#/$defs/Id" } },
+        "required": ["on", "id"]
+      },
+      "gives": { "$ref": "#/$defs/Relation" }
+    },
+    "PUT /people/{id}/notified": {
+      "takes": {
+        "type": "object",
+        "properties": { "on": { "type": "boolean" }, "id": { "$ref": "#/$defs/Id" } },
+        "required": ["on", "id"]
+      },
+      "gives": { "$ref": "#/$defs/Relation" }
+    },
+    "PUT /people/{id}/mute": {
+      "takes": {
+        "type": "object",
+        "properties": { "on": { "type": "boolean" }, "id": { "$ref": "#/$defs/Id" } },
+        "required": ["on", "id"]
+      },
+      "gives": { "$ref": "#/$defs/Relation" }
+    },
+    "PUT /people/{id}/block": {
+      "takes": {
+        "type": "object",
+        "properties": { "on": { "type": "boolean" }, "id": { "$ref": "#/$defs/Id" } },
+        "required": ["on", "id"]
+      },
+      "gives": { "$ref": "#/$defs/Relation" }
+    },
+    "GET /people/{handle}/connections/{what}": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "handle": { "$ref": "#/$defs/Handle" },
+          "what": { "type": "string", "enum": ["followers", "following", "known"] },
+          "cursor": { "type": "string", "maxLength": 200 }
+        },
+        "required": ["handle", "what"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/$defs/PersonCard" } },
+          "next": { "type": ["string", "null"] }
+        },
+        "required": ["items", "next"]
+      }
+    },
+    "GET /suggested": {
+      "takes": { "type": "object" },
+      "gives": { "type": "array", "items": { "$ref": "#/$defs/PersonCard" } }
+    },
+    "GET /find-people": {
+      "takes": {
+        "type": "object",
+        "properties": { "q": { "type": "string", "maxLength": 50 } },
+        "required": ["q"]
+      },
+      "gives": { "type": "array", "items": { "$ref": "#/$defs/Person" } }
+    },
+    "POST /people/{id}/report": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "id": { "$ref": "#/$defs/Id" },
+          "reason": { "$ref": "#/$defs/ReportReason" }
+        },
+        "required": ["id", "reason"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean", "const": true } },
+        "required": ["ok"]
+      }
+    },
+    "GET /search/posts": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "q": { "type": "string", "maxLength": 200 },
+          "sort": { "default": "top", "type": "string", "enum": ["top", "latest", "media"] },
+          "cursor": { "type": "string", "maxLength": 200 }
+        },
+        "required": ["q"]
+      },
+      "gives": { "$ref": "#/$defs/FeedPage" }
+    },
+    "GET /search/people": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "q": { "type": "string", "maxLength": 200 },
+          "match": { "default": "close", "type": "string", "enum": ["close", "exact"] },
+          "cursor": { "type": "string", "maxLength": 200 }
+        },
+        "required": ["q"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/$defs/PersonCard" } },
+          "next": { "type": ["string", "null"] }
+        },
+        "required": ["items", "next"]
+      }
+    },
+    "GET /trends": {
+      "takes": { "type": "object" },
+      "gives": { "type": "array", "items": { "$ref": "#/$defs/Trend" } }
+    },
+    "GET /find-tags": {
+      "takes": {
+        "type": "object",
+        "properties": { "q": { "type": "string", "maxLength": 50 } },
+        "required": ["q"]
+      },
+      "gives": { "type": "array", "items": { "$ref": "#/$defs/Trend" } }
+    },
+    "GET /notifications": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "tab": { "default": "all", "type": "string", "enum": ["all", "mentions"] },
+          "cursor": { "type": "string", "maxLength": 200 }
+        }
+      },
+      "gives": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/$defs/Notification" } },
+          "next": { "type": ["string", "null"] },
+          "asOf": { "$ref": "#/$defs/When" }
+        },
+        "required": ["items", "next", "asOf"]
+      }
+    },
+    "GET /notifications/fresh": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "tab": { "default": "all", "type": "string", "enum": ["all", "mentions"] },
+          "since": { "$ref": "#/$defs/When" }
+        },
+        "required": ["since"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": {
+          "count": { "type": "integer" },
+          "people": { "type": "array", "items": { "$ref": "#/$defs/Person" } }
+        },
+        "required": ["count", "people"]
+      }
+    },
+    "POST /notifications/seen": {
+      "takes": { "type": "object" },
+      "gives": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean", "const": true } },
+        "required": ["ok"]
+      }
+    },
+    "GET /lists": {
+      "takes": { "type": "object", "properties": { "personId": { "$ref": "#/$defs/Id" } } },
+      "gives": { "type": "array", "items": { "$ref": "#/$defs/List" } }
+    },
+    "GET /lists/joined": {
+      "takes": { "type": "object" },
+      "gives": { "type": "array", "items": { "$ref": "#/$defs/List" } }
+    },
+    "GET /lists/{id}": {
+      "takes": {
+        "type": "object",
+        "properties": { "id": { "$ref": "#/$defs/Id" } },
+        "required": ["id"]
+      },
+      "gives": { "$ref": "#/$defs/List" }
+    },
+    "POST /lists": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 25 },
+          "description": { "type": "string", "maxLength": 100 },
+          "private": { "type": "boolean" },
+          "id": { "$ref": "#/$defs/Id" }
+        },
+        "required": ["name", "description", "private", "id"]
+      },
+      "gives": { "$ref": "#/$defs/List" }
+    },
+    "PATCH /lists/{id}": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 25 },
+          "description": { "type": "string", "maxLength": 100 },
+          "private": { "type": "boolean" },
+          "id": { "$ref": "#/$defs/Id" }
+        },
+        "required": ["name", "description", "private", "id"]
+      },
+      "gives": { "$ref": "#/$defs/List" }
+    },
+    "DELETE /lists/{id}": {
+      "takes": {
+        "type": "object",
+        "properties": { "id": { "$ref": "#/$defs/Id" } },
+        "required": ["id"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean", "const": true } },
+        "required": ["ok"]
+      }
+    },
+    "GET /lists/{id}/people/{what}": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "id": { "$ref": "#/$defs/Id" },
+          "what": { "type": "string", "enum": ["members", "followers"] },
+          "cursor": { "type": "string", "maxLength": 200 }
+        },
+        "required": ["id", "what"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/$defs/PersonCard" } },
+          "next": { "type": ["string", "null"] }
+        },
+        "required": ["items", "next"]
+      }
+    },
+    "PUT /lists/{id}/members/{personId}": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "on": { "type": "boolean" },
+          "id": { "$ref": "#/$defs/Id" },
+          "personId": { "$ref": "#/$defs/Id" }
+        },
+        "required": ["on", "id", "personId"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean", "const": true } },
+        "required": ["ok"]
+      }
+    },
+    "PUT /lists/{id}/follow": {
+      "takes": {
+        "type": "object",
+        "properties": { "on": { "type": "boolean" }, "id": { "$ref": "#/$defs/Id" } },
+        "required": ["on", "id"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean", "const": true } },
+        "required": ["ok"]
+      }
+    },
+    "PUT /lists/{id}/pinned": {
+      "takes": {
+        "type": "object",
+        "properties": { "on": { "type": "boolean" }, "id": { "$ref": "#/$defs/Id" } },
+        "required": ["on", "id"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean", "const": true } },
+        "required": ["ok"]
+      }
+    },
+    "PUT /pinned-lists": {
+      "takes": {
+        "type": "object",
+        "properties": {
+          "ids": { "maxItems": 20, "type": "array", "items": { "$ref": "#/$defs/Id" } }
+        },
+        "required": ["ids"]
+      },
+      "gives": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean", "const": true } },
+        "required": ["ok"]
+      }
+    },
+    "POST /media": {
+      "takes": { "$ref": "#/$defs/NewMedia" },
+      "gives": {
+        "type": "object",
+        "properties": {
+          "media": { "$ref": "#/$defs/Media" },
+          "put": { "type": "string" },
+          "putSmall": { "type": ["string", "null"] }
+        },
+        "required": ["media", "put", "putSmall"]
+      }
+    },
+    "POST /gifs": { "takes": { "$ref": "#/$defs/NewGif" }, "gives": { "$ref": "#/$defs/Media" } },
+    "GET /link": {
+      "takes": {
+        "type": "object",
+        "properties": { "url": { "type": "string", "maxLength": 2048 } },
+        "required": ["url"]
+      },
+      "gives": { "anyOf": [{ "$ref": "#/$defs/LinkCard" }, { "type": "null" }] }
+    },
+    "GET /live": { "takes": { "type": "object" }, "gives": { "$ref": "#/$defs/LiveEvent" } }
+  },
+  "shapes": {
+    "Counts": {
+      "type": "object",
+      "properties": {
+        "replies": { "type": "integer" },
+        "reposts": { "type": "integer" },
+        "quotes": { "type": "integer" },
+        "likes": { "type": "integer" },
+        "saves": { "type": "integer" },
+        "views": { "type": "integer" }
+      },
+      "required": ["replies", "reposts", "quotes", "likes", "saves", "views"]
+    },
+    "Draft": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "updatedAt": { "$ref": "#/$defs/When" },
+        "body": { "$ref": "#/$defs/DraftBody" }
+      },
+      "required": ["id", "updatedAt", "body"]
+    },
+    "DraftBody": {
+      "type": "object",
+      "properties": {
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": { "$ref": "#/$defs/Text" },
+              "media": { "type": "array", "items": { "$ref": "#/$defs/Media" } },
+              "poll": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "options": { "type": "array", "items": { "type": "string" } },
+                      "minutes": { "type": "integer" }
+                    },
+                    "required": ["options", "minutes"]
+                  },
+                  { "type": "null" }
+                ]
+              },
+              "noLink": { "type": "boolean" }
+            },
+            "required": ["text", "media", "poll"]
+          }
+        },
+        "dueAt": { "anyOf": [{ "$ref": "#/$defs/When" }, { "type": "null" }] },
+        "quoteId": { "anyOf": [{ "$ref": "#/$defs/Id" }, { "type": "null" }] },
+        "replyPolicy": { "$ref": "#/$defs/ReplyPolicy" },
+        "sensitive": { "type": "boolean" },
+        "tagged": { "type": "array", "items": { "$ref": "#/$defs/Person" } }
+      },
+      "required": ["parts", "dueAt", "quoteId", "replyPolicy", "sensitive", "tagged"]
+    },
+    "FeedPage": {
+      "type": "object",
+      "properties": {
+        "rows": { "type": "array", "items": { "$ref": "#/$defs/FeedRow" } },
+        "next": { "type": ["string", "null"] },
+        "asOf": { "$ref": "#/$defs/When" }
+      },
+      "required": ["rows", "next", "asOf"]
+    },
+    "FeedRow": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": { "type": "string", "const": "post" },
+            "key": { "type": "string" },
+            "post": { "$ref": "#/$defs/Post" },
+            "repostedBy": { "anyOf": [{ "$ref": "#/$defs/Person" }, { "type": "null" }] },
+            "pinned": { "type": "boolean" },
+            "parent": {
+              "anyOf": [
+                { "anyOf": [{ "$ref": "#/$defs/Post" }, { "$ref": "#/$defs/Gone" }] },
+                { "type": "null" }
+              ]
+            },
+            "reply": { "anyOf": [{ "$ref": "#/$defs/Post" }, { "type": "null" }] }
+          },
+          "required": ["kind", "key", "post", "repostedBy", "pinned", "parent", "reply"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": { "type": "string", "const": "deleted" },
+            "key": { "type": "string" },
+            "author": { "$ref": "#/$defs/Person" },
+            "what": { "type": "string", "enum": ["post", "repost"] },
+            "count": { "type": "integer" },
+            "dueAt": { "$ref": "#/$defs/When" },
+            "wasLive": { "type": "boolean" }
+          },
+          "required": ["kind", "key", "author", "what", "count", "dueAt", "wasLive"]
+        }
+      ]
+    },
+    "Gone": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "gone": { "type": "string", "enum": ["deleted", "blocked", "missing"] }
+      },
+      "required": ["id", "gone"]
+    },
+    "Handle": { "type": "string", "pattern": "^[a-z0-9_]{3,15}$" },
+    "Id": { "type": "string", "pattern": "^[0-9a-z]{16}$" },
+    "LinkCard": {
+      "type": "object",
+      "properties": {
+        "url": { "type": "string" },
+        "site": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "image": { "type": ["string", "null"] }
+      },
+      "required": ["url", "site", "title", "description", "image"]
+    },
+    "List": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "owner": { "$ref": "#/$defs/Person" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "private": { "type": "boolean" },
+        "members": { "type": "integer" },
+        "followers": { "type": "integer" },
+        "mine": {
+          "type": "object",
+          "properties": {
+            "following": { "type": "boolean" },
+            "pinned": { "type": "boolean" },
+            "member": { "type": "boolean" }
+          },
+          "required": ["following", "pinned", "member"]
+        },
+        "has": { "type": ["boolean", "null"] }
+      },
+      "required": [
+        "id",
+        "owner",
+        "name",
+        "description",
+        "private",
+        "members",
+        "followers",
+        "mine",
+        "has"
+      ]
+    },
+    "LiveEvent": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "resync",
+            "published",
+            "deleted",
+            "counts",
+            "reply",
+            "inbox",
+            "scheduled",
+            "mine",
+            "profile"
+          ]
+        },
+        "id": { "type": "string" },
+        "authorId": { "type": "string" },
+        "repostOf": { "type": "string" },
+        "dueAt": { "$ref": "#/$defs/When" },
+        "parentId": { "type": "string" },
+        "rootId": { "type": "string" },
+        "posts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "counts": {
+                "type": "object",
+                "properties": {
+                  "replies": { "type": "integer" },
+                  "reposts": { "type": "integer" },
+                  "quotes": { "type": "integer" },
+                  "likes": { "type": "integer" },
+                  "saves": { "type": "integer" },
+                  "views": { "type": "integer" }
+                }
+              }
+            },
+            "required": ["id", "counts"]
+          }
+        },
+        "mine": {
+          "type": "object",
+          "properties": {
+            "liked": { "type": "boolean" },
+            "saved": { "type": "boolean" },
+            "repost": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": { "$ref": "#/$defs/Id" },
+                    "dueAt": { "$ref": "#/$defs/When" },
+                    "live": { "type": "boolean" }
+                  },
+                  "required": ["id", "dueAt", "live"]
+                },
+                { "type": "null" }
+              ]
+            },
+            "pinned": { "type": "boolean" },
+            "muted": { "type": "boolean" },
+            "hidReply": { "type": "boolean" }
+          }
+        }
+      },
+      "required": ["kind"]
+    },
+    "Me": {
+      "type": "object",
+      "properties": {
+        "person": { "anyOf": [{ "$ref": "#/$defs/PersonCard" }, { "type": "null" }] },
+        "setup": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "handle": { "type": "string" },
+                "name": { "type": "string" },
+                "avatar": { "type": ["string", "null"] }
+              },
+              "required": ["handle", "name", "avatar"]
+            },
+            { "type": "null" }
+          ]
+        },
+        "unread": { "type": "integer" },
+        "scheduled": { "type": "integer" },
+        "features": {
+          "type": "object",
+          "properties": {
+            "signIn": { "type": "boolean" },
+            "clerkKey": { "type": ["string", "null"] },
+            "local": { "type": "boolean" },
+            "klipyKey": { "type": ["string", "null"] }
+          },
+          "required": ["signIn", "clerkKey", "local", "klipyKey"]
+        }
+      },
+      "required": ["person", "setup", "unread", "scheduled", "features"]
+    },
+    "Media": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "type": "string", "enum": ["image", "gif", "video"] },
+        "url": { "type": "string" },
+        "small": { "type": "string" },
+        "poster": { "type": ["string", "null"] },
+        "width": { "type": "integer" },
+        "height": { "type": "integer" },
+        "seconds": { "type": ["number", "null"] },
+        "alt": { "type": "string" },
+        "color": { "type": ["string", "null"] }
+      },
+      "required": [
+        "id",
+        "kind",
+        "url",
+        "small",
+        "poster",
+        "width",
+        "height",
+        "seconds",
+        "alt",
+        "color"
+      ]
+    },
+    "Mine": {
+      "type": "object",
+      "properties": {
+        "liked": { "type": "boolean" },
+        "saved": { "type": "boolean" },
+        "repost": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": { "$ref": "#/$defs/Id" },
+                "dueAt": { "$ref": "#/$defs/When" },
+                "live": { "type": "boolean" }
+              },
+              "required": ["id", "dueAt", "live"]
+            },
+            { "type": "null" }
+          ]
+        },
+        "pinned": { "type": "boolean" },
+        "muted": { "type": "boolean" },
+        "hidReply": { "type": "boolean" }
+      },
+      "required": ["liked", "saved", "repost", "pinned", "muted"]
+    },
+    "NewGif": {
+      "type": "object",
+      "properties": {
+        "url": { "type": "string", "maxLength": 2048 },
+        "still": { "anyOf": [{ "type": "string", "maxLength": 2048 }, { "type": "null" }] },
+        "width": { "type": "integer", "exclusiveMinimum": 0, "maximum": 20000 },
+        "height": { "type": "integer", "exclusiveMinimum": 0, "maximum": 20000 }
+      },
+      "required": ["url", "width", "height"]
+    },
+    "NewMedia": {
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["image", "gif", "video"] },
+        "type": { "type": "string", "pattern": "^(image\\/(jpeg|png|webp|gif|avif)|video\\/mp4)$" },
+        "bytes": { "type": "integer", "exclusiveMinimum": 0, "maximum": 104857600 },
+        "width": { "type": "integer", "exclusiveMinimum": 0, "maximum": 20000 },
+        "height": { "type": "integer", "exclusiveMinimum": 0, "maximum": 20000 },
+        "seconds": { "type": ["number", "null"] },
+        "color": {
+          "anyOf": [{ "type": "string", "pattern": "^#[0-9a-f]{6}$" }, { "type": "null" }]
+        },
+        "smallBytes": { "type": "integer", "exclusiveMinimum": 0, "maximum": 5242880 },
+        "smallType": { "type": "string", "pattern": "^image\\/(jpeg|png|webp|avif)$" }
+      },
+      "required": ["kind", "type", "bytes", "width", "height"]
+    },
+    "NewPart": {
+      "type": "object",
+      "properties": {
+        "text": { "$ref": "#/$defs/Text" },
+        "media": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "$ref": "#/$defs/Id" },
+              "alt": { "default": "", "type": "string", "maxLength": 1000 }
+            },
+            "required": ["id"]
+          }
+        },
+        "poll": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "options": {
+                  "minItems": 2,
+                  "maxItems": 4,
+                  "type": "array",
+                  "items": { "type": "string", "minLength": 1, "maxLength": 25 }
+                },
+                "minutes": { "type": "integer", "minimum": 5, "maximum": 10080 }
+              },
+              "required": ["options", "minutes"]
+            },
+            { "type": "null" }
+          ]
+        },
+        "noLink": { "type": "boolean" }
+      },
+      "required": ["text"]
+    },
+    "Notification": {
+      "type": "object",
+      "properties": {
+        "key": { "type": "string" },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "like",
+            "repost",
+            "follow",
+            "reply",
+            "mention",
+            "quote",
+            "tag",
+            "post",
+            "published",
+            "poll"
+          ]
+        },
+        "people": { "type": "array", "items": { "$ref": "#/$defs/Person" } },
+        "total": { "type": "integer" },
+        "post": { "anyOf": [{ "$ref": "#/$defs/Post" }, { "type": "null" }] },
+        "at": { "$ref": "#/$defs/When" },
+        "unread": { "type": "boolean" }
+      },
+      "required": ["key", "kind", "people", "total", "post", "at", "unread"]
+    },
+    "Part": {
+      "type": "object",
+      "properties": {
+        "text": { "type": "string" },
+        "media": { "type": "array", "items": { "$ref": "#/$defs/Media" } },
+        "poll": { "anyOf": [{ "$ref": "#/$defs/Poll" }, { "type": "null" }] },
+        "link": { "anyOf": [{ "$ref": "#/$defs/LinkCard" }, { "type": "null" }] }
+      },
+      "required": ["text", "media", "poll", "link"]
+    },
+    "Person": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "handle": { "type": "string" },
+        "name": { "type": "string" },
+        "avatar": { "type": ["string", "null"] },
+        "hasBanner": { "type": "boolean" }
+      },
+      "required": ["id", "handle", "name", "avatar"]
+    },
+    "PersonCard": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "handle": { "type": "string" },
+        "name": { "type": "string" },
+        "avatar": { "type": ["string", "null"] },
+        "hasBanner": { "type": "boolean" },
+        "bio": { "type": "string" },
+        "followers": { "type": "integer" },
+        "following": { "type": "integer" },
+        "relation": { "anyOf": [{ "$ref": "#/$defs/Relation" }, { "type": "null" }] }
+      },
+      "required": ["id", "handle", "name", "avatar", "bio", "followers", "following", "relation"]
+    },
+    "PlainPost": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "author": { "$ref": "#/$defs/Person" },
+        "kind": { "type": "string", "enum": ["post", "reply"] },
+        "parts": { "type": "array", "items": { "$ref": "#/$defs/Part" } },
+        "partCount": { "type": "integer" },
+        "writtenAt": { "$ref": "#/$defs/When" },
+        "dueAt": { "$ref": "#/$defs/When" },
+        "publishedAt": { "anyOf": [{ "$ref": "#/$defs/When" }, { "type": "null" }] },
+        "replyTo": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": { "$ref": "#/$defs/Id" },
+                "rootId": { "$ref": "#/$defs/Id" },
+                "author": { "anyOf": [{ "$ref": "#/$defs/Person" }, { "type": "null" }] }
+              },
+              "required": ["id", "rootId", "author"]
+            },
+            { "type": "null" }
+          ]
+        },
+        "replyPolicy": { "$ref": "#/$defs/ReplyPolicy" },
+        "canReply": { "type": "boolean" },
+        "sensitive": { "type": "boolean" },
+        "tagged": { "type": "array", "items": { "$ref": "#/$defs/Person" } },
+        "counts": { "$ref": "#/$defs/Counts" },
+        "mine": { "$ref": "#/$defs/Mine" }
+      },
+      "required": [
+        "id",
+        "author",
+        "kind",
+        "parts",
+        "partCount",
+        "writtenAt",
+        "dueAt",
+        "publishedAt",
+        "replyTo",
+        "replyPolicy",
+        "canReply",
+        "sensitive",
+        "tagged",
+        "counts",
+        "mine"
+      ]
+    },
+    "Poll": {
+      "type": "object",
+      "properties": {
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": { "label": { "type": "string" }, "votes": { "type": "integer" } },
+            "required": ["label", "votes"]
+          }
+        },
+        "total": { "type": "integer" },
+        "minutes": { "type": "integer" },
+        "closesAt": { "anyOf": [{ "$ref": "#/$defs/When" }, { "type": "null" }] },
+        "closed": { "type": "boolean" },
+        "choice": { "type": ["integer", "null"] }
+      },
+      "required": ["options", "total", "minutes", "closesAt", "closed", "choice"]
+    },
+    "Post": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "author": { "$ref": "#/$defs/Person" },
+        "kind": { "type": "string", "enum": ["post", "reply"] },
+        "parts": { "type": "array", "items": { "$ref": "#/$defs/Part" } },
+        "partCount": { "type": "integer" },
+        "writtenAt": { "$ref": "#/$defs/When" },
+        "dueAt": { "$ref": "#/$defs/When" },
+        "publishedAt": { "anyOf": [{ "$ref": "#/$defs/When" }, { "type": "null" }] },
+        "replyTo": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": { "$ref": "#/$defs/Id" },
+                "rootId": { "$ref": "#/$defs/Id" },
+                "author": { "anyOf": [{ "$ref": "#/$defs/Person" }, { "type": "null" }] }
+              },
+              "required": ["id", "rootId", "author"]
+            },
+            { "type": "null" }
+          ]
+        },
+        "replyPolicy": { "$ref": "#/$defs/ReplyPolicy" },
+        "canReply": { "type": "boolean" },
+        "sensitive": { "type": "boolean" },
+        "tagged": { "type": "array", "items": { "$ref": "#/$defs/Person" } },
+        "counts": { "$ref": "#/$defs/Counts" },
+        "mine": { "$ref": "#/$defs/Mine" },
+        "quote": {
+          "anyOf": [
+            { "anyOf": [{ "$ref": "#/$defs/PlainPost" }, { "$ref": "#/$defs/Gone" }] },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "author",
+        "kind",
+        "parts",
+        "partCount",
+        "writtenAt",
+        "dueAt",
+        "publishedAt",
+        "replyTo",
+        "replyPolicy",
+        "canReply",
+        "sensitive",
+        "tagged",
+        "counts",
+        "mine",
+        "quote"
+      ]
+    },
+    "Profile": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "handle": { "type": "string" },
+        "name": { "type": "string" },
+        "avatar": { "type": ["string", "null"] },
+        "hasBanner": { "type": "boolean" },
+        "bio": { "type": "string" },
+        "followers": { "type": "integer" },
+        "following": { "type": "integer" },
+        "relation": { "anyOf": [{ "$ref": "#/$defs/Relation" }, { "type": "null" }] },
+        "photo": { "type": ["string", "null"] },
+        "banner": { "type": ["string", "null"] },
+        "location": { "type": "string" },
+        "website": { "type": "string" },
+        "joinedAt": { "$ref": "#/$defs/When" },
+        "posts": { "type": "integer" },
+        "waiting": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "count": { "type": "integer" },
+                "nextAt": { "anyOf": [{ "$ref": "#/$defs/When" }, { "type": "null" }] }
+              },
+              "required": ["count", "nextAt"]
+            },
+            { "type": "null" }
+          ]
+        },
+        "known": {
+          "type": "object",
+          "properties": {
+            "people": { "type": "array", "items": { "$ref": "#/$defs/Person" } },
+            "total": { "type": "integer" }
+          },
+          "required": ["people", "total"]
+        }
+      },
+      "required": [
+        "id",
+        "handle",
+        "name",
+        "avatar",
+        "bio",
+        "followers",
+        "following",
+        "relation",
+        "photo",
+        "banner",
+        "location",
+        "website",
+        "joinedAt",
+        "posts",
+        "waiting",
+        "known"
+      ]
+    },
+    "Relation": {
+      "type": "object",
+      "properties": {
+        "following": { "type": "boolean" },
+        "notified": { "type": "boolean" },
+        "followsYou": { "type": "boolean" },
+        "muting": { "type": "boolean" },
+        "blocking": { "type": "boolean" },
+        "blockedBy": { "type": "boolean" }
+      },
+      "required": ["following", "notified", "followsYou", "muting", "blocking", "blockedBy"]
+    },
+    "ReplyPolicy": { "type": "string", "enum": ["everyone", "following", "mentioned"] },
+    "ReportReason": {
+      "type": "string",
+      "enum": ["spam", "impersonation", "abuse", "hate", "violence", "sexual", "self-harm", "other"]
+    },
+    "ScheduledItem": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "what": { "type": "string", "enum": ["post", "repost"] },
+        "writtenAt": { "$ref": "#/$defs/When" },
+        "dueAt": { "$ref": "#/$defs/When" },
+        "post": { "anyOf": [{ "$ref": "#/$defs/Post" }, { "$ref": "#/$defs/Gone" }] },
+        "originalAuthor": { "$ref": "#/$defs/Person" }
+      },
+      "required": ["id", "what", "writtenAt", "dueAt", "post"]
+    },
+    "Text": { "type": "string", "maxLength": 10000 },
+    "Trend": {
+      "type": "object",
+      "properties": { "tag": { "type": "string" }, "posts": { "type": "integer" } },
+      "required": ["tag", "posts"]
+    },
+    "When": { "type": "string", "format": "date-time" }
+  }
+}

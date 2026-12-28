@@ -1,11 +1,11 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { Kysely, PostgresDialect } from "kysely";
 import pg from "pg";
 
-// Writes src/server/schema.gen.ts from the live database. `--verify` only fails if it is out of date.
-const FILE = path.join(import.meta.dirname, "../src/server/schema.gen.ts");
+// Writes src/server/schema.gen.ts from the live database.
+export const FILE = path.join(import.meta.dirname, "../src/server/schema.gen.ts");
 
 /** What pg returns for each column type, and what it accepts if that differs. Extend when a migration needs it. */
 const TYPES: Record<string, [read: string, write?: string]> = {
@@ -63,9 +63,4 @@ import type { StoredPart } from "./posts/parts.ts";\n`,
   ].join("\n");
 }
 
-if (import.meta.main) {
-  const source = await generate(process.env.DATABASE_URL!);
-  if (!process.argv.includes("--verify")) await writeFile(FILE, source);
-  else if (source !== (await readFile(FILE, "utf8")))
-    throw new Error("schema.gen.ts is out of date. Run `vp run db:types`.");
-}
+if (import.meta.main) await writeFile(FILE, await generate(process.env.DATABASE_URL!));

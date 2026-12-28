@@ -11,6 +11,7 @@
     "check": "vp check && tsrs",
     "db": "docker compose up -d --wait && node --env-file=.env.development --env-file-if-exists=.env.development.local scripts/migrate.ts && node --env-file=.env.development --env-file-if-exists=.env.development.local scripts/seed.ts",
     "db:types": "node --env-file=.env.development --env-file-if-exists=.env.development.local scripts/types.ts",
+    "api": "node scripts/api.ts && vp fmt test/api.json",
     "build": "vp build",
     "start": "node .output/server/index.mjs",
     "test:e2e": "vp build && playwright test"

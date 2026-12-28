@@ -7,7 +7,8 @@ import { MAX_TEXT_UNITS } from "./text.ts";
 
 /**
  * Everything a client may ask for. Phones keep old versions for months, so in v1 only add:
- * new routes, new optional inputs, new output fields. Never rename, remove or tighten.
+ * new routes, new optional inputs, new output fields. Never rename, remove or tighten. A test compares
+ * it with test/api.json, and `vp run api` adds what is new there.
  * JSON types only, with dates as ISO strings, so what is on the wire is what the types say.
  *
  * Some answers are about days, such as "deleted something that was supposed to be posted today". Those
@@ -791,4 +792,40 @@ export const contract = {
   },
 
   live: get("/live").output(eventIterator(LiveEvent)),
+};
+
+/** Those that test/api.json calls by their name, instead of writing them out each time. */
+export const shapes = {
+  Id,
+  When,
+  Handle,
+  Text,
+  Person,
+  Relation,
+  PersonCard,
+  Profile,
+  Media,
+  Poll,
+  LinkCard,
+  Part,
+  ReplyPolicy,
+  Counts,
+  Mine,
+  Gone,
+  PlainPost,
+  Post,
+  FeedRow,
+  FeedPage,
+  NewPart,
+  DraftBody,
+  Draft,
+  ScheduledItem,
+  NewGif,
+  NewMedia,
+  Me,
+  Notification,
+  Trend,
+  List,
+  ReportReason,
+  LiveEvent,
 };
