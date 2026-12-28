@@ -4,8 +4,9 @@ import { afterAll, beforeAll, expect, test } from "vite-plus/test";
 import { LIMITS } from "#/shared/limits.ts";
 import { isValidText } from "#/shared/text.ts";
 
+import { World as SampleWorld } from "../../../sample/world.ts";
 import { seed } from "../../../scripts/seed.ts";
-import { createWorld, type World } from "../../../test/world.ts";
+import { createWorld, DAY, type World } from "../../../test/world.ts";
 import { removePeople } from "../auth/remove.ts";
 import { storage } from "../media/storage.ts";
 
@@ -59,6 +60,11 @@ test("the first person finds something on every page", async () => {
   };
   for (const [page, count] of Object.entries(found))
     expect([page, count > 1]).toEqual([page, true]);
+});
+
+test("a photo has the same key every time, so it can be put back", () => {
+  const [now, later] = [Date.now(), Date.now() + 40 * DAY].map((at) => new SampleWorld(at).files);
+  expect(later).toEqual(now);
 });
 
 test("removing people leaves the others with the right numbers, and no files behind", async () => {

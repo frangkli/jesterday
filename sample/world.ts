@@ -4,7 +4,7 @@ import path from "node:path";
 
 import type { Insertable } from "kysely";
 
-import { type FileType, newKey, typeOf } from "#/server/media/file.ts";
+import { typeOf } from "#/server/media/file.ts";
 import { mediaUrl } from "#/server/media/url.ts";
 import { type StoredMedia, type StoredPart, toJson } from "#/server/posts/parts.ts";
 import type { DB } from "#/server/schema.gen.ts";
@@ -26,12 +26,6 @@ import {
 import { between, draw, random } from "./random.ts";
 import { FIRST_NAMES, LAST_NAMES } from "./readers.ts";
 
-const TYPES: Record<string, FileType> = {
-  ".gif": "image/gif",
-  ".jpg": "image/jpeg",
-  ".mp4": "video/mp4",
-  ".webp": "image/webp",
-};
 const DELETED = "(deleted)";
 
 const MINUTE = 60_000;
@@ -120,11 +114,13 @@ export class World {
     return post;
   }
 
+  /** Its key is the same every time, so `vp run db` can put it back in a folder that lost it. */
   private keepFile(file: string) {
-    const type = TYPES[path.extname(file)];
-    if (!type) throw new Error(`${file} is not a kind of file we keep`);
-    const key = newKey(type);
-    this.files.set(key, path.join(import.meta.dirname, file));
+    const from = path.join(import.meta.dirname, file);
+    const uses = this.files.values().filter((known) => known === from);
+    const name = createHash("sha1").update(`${file} ${uses.toArray().length}`).digest("hex");
+    const key = `${name}${path.extname(file)}`;
+    this.files.set(key, from);
     return key;
   }
 
