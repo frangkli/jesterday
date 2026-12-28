@@ -17,9 +17,7 @@ export function SignIn({ next, isBackFromX }: { next: string; isBackFromX: boole
       {features.signIn ? (
         <RealAccounts title={title} next={next} isBackFromX={isBackFromX} />
       ) : (
-        <StepTitle title={title}>
-          {!features.local && "It isn’t possible yet, because this server has no keys for it."}
-        </StepTitle>
+        <StepTitle title={title} />
       )}
       {features.local && (
         <div className={features.signIn ? "mt-10 border-t border-line pt-6" : undefined}>

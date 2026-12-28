@@ -19,11 +19,8 @@ let known: Keys | null | undefined;
 function keys() {
   if (known !== undefined) return known;
   const { CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY, CLERK_JWT_KEY, APP_URL } = env();
-  const isComplete = /^pk_(test|live)_/.test(CLERK_PUBLISHABLE_KEY ?? "") && CLERK_SECRET_KEY;
-  if (!isComplete && (CLERK_PUBLISHABLE_KEY || CLERK_SECRET_KEY))
-    console.error("[auth] Clerk needs both of its keys. Until then nobody can sign in.");
   known =
-    CLERK_PUBLISHABLE_KEY && isComplete
+    CLERK_PUBLISHABLE_KEY && CLERK_SECRET_KEY
       ? {
           publishableKey: CLERK_PUBLISHABLE_KEY,
           secretKey: CLERK_SECRET_KEY,

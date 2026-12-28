@@ -9,6 +9,7 @@ import { contract } from "#/shared/contract.ts";
 import { newId } from "#/shared/id.ts";
 
 import { seed } from "../scripts/seed.ts";
+import { startClerk } from "./clerk.ts";
 import { allRoutes, call, goodInputs } from "./routes.ts";
 import { startServer, stopServers } from "./server.ts";
 import { createWorld, type World } from "./world.ts";
@@ -232,7 +233,13 @@ test("the local tools only work on a developer's machine, and only from this sit
   await apiWith(newcomer).me.remove({ handle: "just_arrived" });
 
   // As it is in production, where nobody sets LOCAL_TOOLS.
-  const production = await startServer({ DATABASE_URL: world.url, LOCAL_TOOLS: "" });
+  const clerk = await startClerk();
+  const production = await startServer({
+    DATABASE_URL: world.url,
+    LOCAL_TOOLS: "",
+    APP_URL: "https://our.example.org",
+    ...clerk.env,
+  });
   expect((await fetch(`${production.url}/api/local`)).status).toBe(404);
   for (const action of [asSam, { action: "newcomer" }]) {
     const answer = await post(`${production.url}/api/local`, action);
@@ -248,4 +255,5 @@ test("the local tools only work on a developer's machine, and only from this sit
   }
   const drafts = await fetch(`${production.url}/api/v1/drafts`, { headers: { cookie } });
   expect(drafts.status).toBe(401);
+  clerk.close();
 });

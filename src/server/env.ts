@@ -1,43 +1,135 @@
 import { z } from "zod";
 
-const Env = z
-  .object({
-    DATABASE_URL: z.url(),
-    /** Where people reach us, such as https://example.com. Left out locally. */
-    APP_URL: z.url().optional(),
-    PUBLISH_EVERY_MS: z.coerce.number().int().positive().default(1000),
-    /** Sample people, whom anyone can sign in as. */
-    LOCAL_TOOLS: z.stringbool().default(false),
+const isLocal = (url: string) =>
+  /^(localhost|127\.0\.0\.1)$/.test(URL.parse(url)?.hostname ?? "localhost");
+/** Clerk's public key holds the address of Clerk for this site and a dollar sign, so a cut one shows. */
+const isPublicKey = (key: string) =>
+  /^pk_(test|live)_./.test(key) &&
+  Buffer.from(key.slice("pk_test_".length), "base64").toString().endsWith("$");
+/** "test" or "live". */
+const kindOf = (key: string | undefined) => key?.split("_")[1];
 
-    /** Real accounts. Without both keys nobody can sign in, apart from the sample people. */
-    CLERK_PUBLISHABLE_KEY: z.string().optional(),
-    CLERK_SECRET_KEY: z.string().optional(),
-    /** "JWKS Public Key" in Clerk's dashboard. With it, sessions are checked without asking Clerk. */
-    CLERK_JWT_KEY: z.string().optional(),
+const WHAT = {
+  site: "where people reach the site, such as https://example.com",
+  publicKey: "the whole Publishable Key from Clerk, which begins with pk_live_ or pk_test_",
+  secretKey: "the whole Secret Key from Clerk, which begins with sk_live_ or sk_test_",
+};
 
-    /** Uploads go to this folder, unless a bucket is set. */
-    MEDIA_DIR: z.string().default(".data/media"),
-    BUCKET_ENDPOINT: z.url().optional(),
-    BUCKET_NAME: z.string().optional(),
-    BUCKET_REGION: z.string().default("auto"),
-    /** For services that want the bucket's name in the path and not in front of the host. */
-    BUCKET_PATH_STYLE: z.stringbool().default(false),
-    BUCKET_KEY_ID: z.string().optional(),
-    BUCKET_SECRET: z.string().optional(),
+/**
+ * Every setting there is. An `error` ends the sentence "It should be …", which is all that someone
+ * who sets up a server gets to see. docs/deploy.md explains them too.
+ */
+const settings = z.object({
+  DATABASE_URL: z.url({
+    protocol: /^postgres(ql)?$/,
+    error: "the address of Postgres, such as postgres://user:password@host:5432/app",
+  }),
+  APP_URL: z
+    .string({ error: WHAT.site })
+    .refine((url) => /^https?:$/.test(URL.parse(url)?.protocol ?? ""), { error: WHAT.site })
+    .refine((url) => !url.startsWith("http:") || isLocal(url), {
+      error: "an address with https://, or browsers don’t keep people signed in",
+    })
+    .refine((url) => (URL.parse(url)?.pathname ?? "/") === "/", {
+      error: "an address with nothing after the name, because the site needs one of its own",
+    }),
+  PUBLISH_EVERY_MS: z.coerce.number({ error: "a number" }).int().positive().default(1000),
+  /** Sample people, whom anyone can sign in as. */
+  LOCAL_TOOLS: z.stringbool({ error: "true or false" }).default(false),
 
-    /** Public by design: KLIPY only answers browsers. */
-    KLIPY_KEY: z.string().optional(),
-  })
-  .refine((set) => !(set.LOCAL_TOOLS && set.CLERK_PUBLISHABLE_KEY?.startsWith("pk_live_")), {
-    error: "LOCAL_TOOLS lets anyone sign in as anyone. Turn it off where real accounts are used.",
-  });
+  /** Real accounts. */
+  CLERK_PUBLISHABLE_KEY: z
+    .string({ error: WHAT.publicKey })
+    .refine(isPublicKey, { error: WHAT.publicKey }),
+  CLERK_SECRET_KEY: z
+    .string({ error: WHAT.secretKey })
+    .regex(/^sk_(test|live)_\w+$/, { error: WHAT.secretKey }),
+  /** With it, sessions are checked without asking Clerk. */
+  CLERK_JWT_KEY: z
+    .string()
+    .regex(/^-----BEGIN PUBLIC KEY-----[^-]+-----END PUBLIC KEY-----\s*$/, {
+      error: "the whole JWKS Public Key from Clerk, with its first and last line",
+    })
+    .optional(),
 
-let parsed: z.infer<typeof Env> | undefined;
+  /** Uploads go to this folder, unless there is a bucket. */
+  MEDIA_DIR: z.string().default(".data/media"),
+  BUCKET_ENDPOINT: z.url({ error: "the address of the bucket’s service, without the bucket" }),
+  BUCKET_NAME: z.string({ error: "the name of the bucket" }),
+  BUCKET_REGION: z.string().default("auto"),
+  /** For services that want the bucket's name in the path and not in front of the host. */
+  BUCKET_PATH_STYLE: z.stringbool({ error: "true or false" }).default(false),
+  BUCKET_KEY_ID: z.string({ error: "the id of the key to the bucket" }),
+  BUCKET_SECRET: z.string({ error: "the secret of the key to the bucket" }),
+
+  /** Public by design: KLIPY only answers browsers. */
+  KLIPY_KEY: z.string().optional(),
+});
+
+const SITE = { APP_URL: true } as const;
+const CLERK = { CLERK_PUBLISHABLE_KEY: true, CLERK_SECRET_KEY: true } as const;
+const BUCKET = {
+  BUCKET_ENDPOINT: true,
+  BUCKET_NAME: true,
+  BUCKET_KEY_ID: true,
+  BUCKET_SECRET: true,
+} as const;
+const everything = settings.partial({ ...SITE, ...CLERK, ...BUCKET });
+type Env = z.infer<typeof everything>;
+type Given = Record<string, string | undefined>;
+
+/** Without the sample people there have to be real ones. A bucket has all of its settings or none. */
+export function readEnv(given: Given): Env {
+  const has = (names: object) => Object.keys(names).some((name) => given[name]);
+  const isSample = settings.shape.LOCAL_TOOLS.safeParse(given.LOCAL_TOOLS).data;
+  const result = settings
+    .partial({
+      ...(isSample && SITE),
+      ...(isSample && !has(CLERK) && CLERK),
+      ...(!has(BUCKET) && BUCKET),
+    })
+    .safeParse(given);
+  const problems = result.success
+    ? findClashes(result.data)
+    : result.error.issues.map(({ path: [name], message }) => {
+        const isMissing = given[String(name)] === undefined;
+        return `${String(name)} ${isMissing ? "is missing" : "isn’t right"}. It should be ${message}.`;
+      });
+  if (result.success && problems.length === 0) return result.data;
+  const lines = [...new Set(problems)].map((words) => `- ${words}`);
+  throw new Error(
+    ["These settings have to change first:", ...lines, "docs/deploy.md explains them."].join("\n"),
+  );
+}
+
+function findClashes({ CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY, LOCAL_TOOLS }: Env) {
+  const kind = kindOf(CLERK_PUBLISHABLE_KEY);
+  return [
+    ...(kind === kindOf(CLERK_SECRET_KEY)
+      ? []
+      : ["One of the two keys from Clerk is a test key, and the other is not."]),
+    ...(LOCAL_TOOLS && kind === "live"
+      ? ["LOCAL_TOOLS lets anyone sign in as anyone. Turn it off where real accounts are used."]
+      : []),
+  ];
+}
+
+let known: Env | undefined;
 
 /** Read on first use, so a build or a component test needs no environment. */
 export function env() {
   // An empty value is how some hosts write "not set".
-  return (parsed ??= Env.parse(
+  return (known ??= readEnv(
     Object.fromEntries(Object.entries(process.env).filter(([, value]) => value !== "")),
   ));
+}
+
+/** For whatever starts by itself: says what is wrong, without the lines of code it was found in. */
+export function envOrExit() {
+  try {
+    return env();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
 }

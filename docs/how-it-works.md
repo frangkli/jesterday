@@ -50,4 +50,4 @@ What you write is kept in the browser with every letter, and in your account whe
 
 ## Sign-in
 
-[Clerk](https://clerk.com) checks who somebody is, with a code by email or with X. Names, handles and everything else are kept here. Without Clerk’s keys the site runs, and nobody can sign in apart from the sample people on a developer’s machine. → [clerk.ts](../src/server/auth/clerk.ts)
+[Clerk](https://clerk.com) checks who somebody is, with a code by email or with X. Names, handles and everything else are kept here. Without Clerk’s keys a server only starts on a developer’s machine, with the sample people. → [clerk.ts](../src/server/auth/clerk.ts)

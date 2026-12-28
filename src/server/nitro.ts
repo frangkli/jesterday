@@ -1,6 +1,10 @@
 import { defineServerEntry } from "nitro";
 import { fetchService } from "nitro/services";
 
+import { envOrExit } from "./env.ts";
+
+envOrExit();
+
 /** Nitro loads the app on the first request. Load it at boot, so publishing does not wait for a visitor. */
 queueMicrotask(() => void fetchService("ssr", "http://localhost/health").catch(console.error));
 
