@@ -5,7 +5,12 @@ import { Kysely, PostgresDialect, sql } from "kysely";
 import { type Migration, Migrator } from "kysely/migration";
 import pg from "pg";
 
-/** Applies migrations/*.sql in name order. Kysely takes a database lock, so two runs at once are safe. */
+import { envOrExit } from "#/server/env.ts";
+
+/**
+ * Applies migrations/*.sql in name order, all of them or none. Kysely takes a database lock, so two
+ * runs at once are safe.
+ */
 export async function migrate(
   connectionString: string,
   dir = path.join(import.meta.dirname, "../migrations"),
@@ -28,7 +33,11 @@ export async function migrate(
             },
           ];
         };
-        return Object.fromEntries(await Promise.all(names.map(load)));
+        // Going back to an older version leaves what a newer one did to the database, which has to
+        // suit both anyway. Kysely wants to hear of every migration there was.
+        const { rows } = await sql<{ name: string }>`SELECT name FROM kysely_migration`.execute(db);
+        const newer = rows.map(({ name }): [string, Migration] => [name, { async up() {} }]);
+        return Object.fromEntries([...newer, ...(await Promise.all(names.map(load)))]);
       },
     },
   });
@@ -42,6 +51,14 @@ export async function migrate(
 }
 
 if (import.meta.main) {
-  const applied = await migrate(process.env.DATABASE_URL!);
-  console.log(applied.length > 0 ? `Applied ${applied.join(", ")}` : "Already up to date");
+  // Looks at all settings, not only the one it needs. This runs first, and what would stop the site
+  // had better stop it now, while the version before it still runs.
+  const { DATABASE_URL } = envOrExit();
+  try {
+    const applied = await migrate(DATABASE_URL);
+    console.log(applied.length > 0 ? `Applied ${applied.join(", ")}` : "Already up to date");
+  } catch (error) {
+    console.error("The database is as it was, because this went wrong:", error);
+    process.exitCode = 1;
+  }
 }
