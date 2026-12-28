@@ -23,9 +23,9 @@ vi.mock("#/server/media/page.ts", () => ({
       ? { url: new URL(address), title: "Quokka news", description: "Some words", image: null }
       : null,
 }));
-async function previewAsAnn() {
+async function previewAsAnn(url = PAGE) {
   internet.isUp = true;
-  const card = await world.as(ann).media.link({ url: PAGE });
+  const card = await world.as(ann).media.link({ url });
   internet.isUp = false;
   expect(card).toMatchObject({ title: "Quokka news" });
 }
@@ -380,13 +380,15 @@ test("using its id for something else says the same as for any other taken id", 
 });
 
 test("whoever writes the same link sees what the page says to them, and nothing of ann's card", async () => {
-  const text = `Look at ${PAGE}`;
-  await previewAsAnn();
+  // Nobody asked for this one before.
+  const url = "https://quokka.org/other";
+  const text = `Look at ${url}`;
+  await previewAsAnn(url);
   const { post } = await world
     .as(ann)
     .posts.schedule({ id: newId(), parts: [{ text }], dueAt: inDays(30) });
   expect(post).toMatchObject({ parts: [{ link: { title: "Quokka news" } }] });
   const reply = await world.as(eve).posts.reply({ id: newId(), postId: original, text });
   expect(reply.parts[0]!.link).toBeNull();
-  expect(await world.as(eve).media.link({ url: PAGE })).toBeNull();
+  expect(await world.as(eve).media.link({ url })).toBeNull();
 });
