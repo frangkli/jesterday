@@ -76,6 +76,17 @@ test("someone who comes back after hours finds what is new, and their place", as
   await marta.close();
 });
 
+test("the posts a feed gets later are drawn on the way to them", async ({ page }) => {
+  await open(page, "/");
+  const places = page.getByRole("main").locator("[data-key]");
+  const first = await places.count();
+  await scroll(page, 6000);
+  await expect.poll(() => places.count()).toBeGreaterThan(first);
+  await expect(places.last()).toBeEmpty();
+  await places.nth(first + 1).scrollIntoViewIfNeeded();
+  await expect(places.nth(first + 1).getByRole("article")).toBeInViewport();
+});
+
 test("a post that is put away leaves a line that brings it back", async ({ page, context }) => {
   const yuki = await as(context, "yukitan");
   const older = await goOut(yuki, unique("The first of two"));

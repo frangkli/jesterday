@@ -18,6 +18,8 @@ import { Gliding } from "#/ui/gliding.tsx";
  * can grow for as long as you like, and coming back to it costs no more than its first page.
  */
 const NEAR = 1200;
+/** About as tall as a row with a few words. For those that were never drawn. */
+const USUAL = 160;
 
 /** How tall each row was when it was last drawn. */
 const heights = new Map<string, number>();
@@ -69,6 +71,7 @@ export function Rows<Item extends object>({ name, items, keyOf, row }: RowsProps
   // Coming back, the page is about to scroll to where it was. What is there has to be drawn now.
   const saved = useElementScrollRestoration({ getElement: () => window, getKey: pageKey });
   const [holes] = useState(() => findHoles(name, keys, saved?.scrollY ?? 0));
+  const [atFirst] = useState(items.length);
 
   // Measured all at once as the list goes away. One by one, each would lay out the page again.
   const list = useRef<HTMLDivElement>(null);
@@ -85,7 +88,7 @@ export function Rows<Item extends object>({ name, items, keyOf, row }: RowsProps
   return (
     <Gliding box={list} letsIn>
       <div ref={list}>
-        {items.map((item) => {
+        {items.map((item, index) => {
           const key = keyOf(item);
           return (
             <Place
@@ -93,6 +96,7 @@ export function Rows<Item extends object>({ name, items, keyOf, row }: RowsProps
               name={key}
               // Taken once. Later the row measures itself.
               hole={holes.get(key)}
+              isLater={index >= atFirst}
               item={item}
               // Memo has no generics, but `item` and `row` belong together by the types above.
               // oxlint-disable-next-line typescript/no-unsafe-type-assertion
@@ -124,11 +128,20 @@ interface PlaceProps {
   item: object;
   row: ComponentType<{ item: object }>;
   hole: number | undefined;
+  /** The list has grown by it. Twenty at once would hold up a phone, and most are far away. */
+  isLater: boolean;
 }
 
-const Place = memo(function Place({ name, item, row: Row, hole: firstHole }: PlaceProps) {
+const Place = memo(function Place({ name, item, row: Row, isLater, ...first }: PlaceProps) {
   const box = useRef<HTMLDivElement>(null);
-  const [hole, setHole] = useState(firstHole);
+  const [hole, setHole] = useState(isLater ? USUAL : first.hole);
+
+  // Unless someone was faster than the list, and is waiting at its end.
+  useLayoutEffect(() => {
+    if (isLater && box.current && box.current.getBoundingClientRect().top < innerHeight)
+      // oxlint-disable-next-line react/set-state-in-effect -- Only now is it known where it is.
+      setHole(undefined);
+  }, [isLater]);
 
   useEffect(() => {
     if (!box.current) return;
