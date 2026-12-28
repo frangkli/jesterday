@@ -31,7 +31,7 @@ export function tokenBefore(text: string): Token | null {
 
 /** As many as fit without scrolling. */
 const SHOWN = 6;
-const PAUSE_MS = 120;
+const PAUSE_MS = 250;
 
 interface Suggestion {
   /** What it puts in the text. */
@@ -39,24 +39,33 @@ interface Suggestion {
   person?: Person;
 }
 
+/** Whether one of its words starts with what was typed. */
+const fits = ({ text, person }: Suggestion, typed: string) =>
+  ` ${text.slice(1)} ${person?.name ?? ""}`.toLowerCase().includes(` ${typed.toLowerCase()}`);
+
 function useMatches(token: Token | null): Suggestion[] {
-  const paused = usePaused(token ? token.kind + token.words : "", PAUSE_MS);
-  const [kind, words] = [paused.slice(0, 1), paused.slice(1)];
+  const { kind, words = "" } = token ?? {};
+  // The first letter is looked up at once, and the rest once someone pauses.
+  const [first = ""] = words;
+  const q = usePaused(words, PAUSE_MS) || first;
   const people = useQuery({
-    ...orpc.people.find.queryOptions({ input: { q: words } }),
-    enabled: kind === "@",
+    ...orpc.people.find.queryOptions({ input: { q } }),
+    enabled: kind === "@" && q !== "",
     placeholderData: keepPreviousData,
   });
   const tags = useQuery({
-    ...orpc.search.tags.queryOptions({ input: { q: words } }),
-    enabled: kind === "#",
+    ...orpc.search.tags.queryOptions({ input: { q } }),
+    enabled: kind === "#" && q !== "",
     placeholderData: keepPreviousData,
   });
-  // The last ones stay until the next are here, but not the tags for a name.
-  if (token?.kind !== kind) return [];
-  if (kind === "@")
-    return (people.data ?? []).map((person) => ({ text: `@${person.handle}`, person }));
-  return (tags.data ?? []).map(({ tag }) => ({ text: `#${tag}` }));
+  const { isPlaceholderData } = kind === "@" ? people : tags;
+  const found: Suggestion[] =
+    kind === "@"
+      ? (people.data ?? []).map((person) => ({ text: `@${person.handle}`, person }))
+      : (tags.data ?? []).map(({ tag }) => ({ text: `#${tag}` }));
+  if (q === words && !isPlaceholderData) return found;
+  // The answer for this word is on its way. Until then Enter must not put in someone it isn't about.
+  return found.filter((one) => fits(one, words));
 }
 
 interface Options {

@@ -98,6 +98,16 @@ test("every part that was taken out can be brought back for a while", async ({ p
     await expect(parts.nth(index)).toHaveValue(words);
 });
 
+test("Enter puts in who was typed, however fast", async ({ page }) => {
+  await open(page, "/");
+  await write(page, "@d");
+  const first = page.getByRole("option").first();
+  await expect(first).toContainText("@danoye");
+  await page.keyboard.type("evc");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("textbox", { name: "Write a post" })).toHaveValue("@devchatterjee ");
+});
+
 test("a poll goes out with its answers", async ({ page }) => {
   await open(page, "/");
   const words = unique("Tea or coffee?");
