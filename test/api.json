@@ -1014,10 +1014,21 @@
             "properties": {
               "signIn": { "type": "boolean" },
               "clerkKey": { "type": ["string", "null"] },
+              "signInWithX": { "type": "boolean" },
               "local": { "type": "boolean" },
-              "klipyKey": { "type": ["string", "null"] }
+              "klipyKey": { "type": ["string", "null"] },
+              "termsUrl": { "type": ["string", "null"] },
+              "privacyUrl": { "type": ["string", "null"] }
             },
-            "required": ["signIn", "clerkKey", "local", "klipyKey"]
+            "required": [
+              "signIn",
+              "clerkKey",
+              "signInWithX",
+              "local",
+              "klipyKey",
+              "termsUrl",
+              "privacyUrl"
+            ]
           }
         },
         "required": ["person", "setup", "unread", "scheduled", "features"]

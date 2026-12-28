@@ -1,5 +1,3 @@
-
-
 import { defineConfig, devices } from "@playwright/test";
 
 import { place } from "./e2e/place.ts";
