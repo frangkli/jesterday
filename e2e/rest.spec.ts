@@ -35,12 +35,22 @@ test("a menu whose file didn’t come gets it later, and the others open meanwhi
   await signIn(context, "remy");
   let isBroken = true;
   await page.route(/\/member-overlays-/, (route) => (isBroken ? route.abort() : route.continue()));
-  await page.goto("/about");
-  await page.getByRole("button", { name: "Your account" }).click();
-  await page.keyboard.press("?");
-  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  await page.goto("/");
+  const menu = page.getByRole("menu");
+  await page.getByRole("button", { name: "More" }).first().click();
+  await expect(menu).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+
   isBroken = false;
+  const account = page.getByRole("button", { name: "Your account" });
+  await expect(account).toHaveAttribute("aria-expanded", "false");
+  // The one that was opened and closed again stays closed, also a frame later.
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve))),
+  );
+  await expect(menu).toHaveCount(0);
+  await account.click();
   await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
 });
 

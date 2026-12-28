@@ -16,7 +16,12 @@ export const REMEMBER_CLICK =
 /** Call it when more can be opened than before. In the next frame its buttons know of it. */
 export function replayClick() {
   requestAnimationFrame(() => {
-    // It only says so once there is something behind it, and then nothing was opened yet.
+    // A button of what is still on its way doesn’t say yet whether it is open.
     if (window.earlyClick?.matches("[aria-expanded=false]")) window.earlyClick.click();
   });
+}
+
+/** Call it when something opens, or it would open again as the next file comes. */
+export function forgetClick() {
+  window.earlyClick = null;
 }
