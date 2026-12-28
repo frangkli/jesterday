@@ -85,11 +85,13 @@ services:
 
 configs:
   account:
-    # The site owns its database, and has no say over the rest of the server. Runs the first time only.
+    # The site owns its database, and has no say over the rest of the server. Nobody can be postgres
+    # from outside this container: in here that needs no password. Runs the first time only.
     content: |
       psql -v ON_ERROR_STOP=1 -v password="$$POSTGRES_PASSWORD" <<'SQL'
       CREATE ROLE site LOGIN PASSWORD :'password';
       ALTER DATABASE app OWNER TO site;
+      ALTER ROLE postgres PASSWORD NULL;
       SQL
 
 volumes:

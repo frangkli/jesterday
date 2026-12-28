@@ -22,14 +22,17 @@ let settings: string;
 async function fillIn(origin: string) {
   const values = {
     APP_URL: origin,
-    DATABASE_PASSWORD: "p@ss/w#rd %41", // Signs that mean something in an address.
+    DATABASE_PASSWORD: "p@ss/w#rd $x %41", // Signs that mean something in an address or to Docker.
     TERMS_URL: TERMS,
     ...CLERK_KEYS,
   };
   let text = await readFile("deploy/.env.example", "utf8");
   for (const [name, value] of Object.entries(values)) {
     expect(text).toMatch(new RegExp(`^${name}=`, "m"));
-    text = text.replace(new RegExp(`^${name}=.*$`, "m"), () => `${name}="${value.trim()}"`);
+    text = text.replace(
+      new RegExp(`^${name}=(["']?).*$`, "m"),
+      (_line, quote: string) => `${name}=${quote}${value.trim()}${quote}`,
+    );
   }
   return `${text}
 CLERK_API_URL=http://clerk:8080
@@ -134,7 +137,11 @@ test("someone signs in and posts a photo, which outlives the server until it is 
   await compose("down");
   await up();
   expect(await sql("SELECT DISTINCT tableowner FROM pg_tables WHERE schemaname = 'public'")).toBe(
-    "site\n", // Not the account that may do everything.
+    "site\n",
+  );
+  // Whoever has the password still can't do everything.
+  expect(await sql("SELECT rolname, rolsuper FROM pg_authid WHERE rolpassword IS NOT NULL")).toBe(
+    "site|f\n",
   );
   await page.goto(address);
   await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
