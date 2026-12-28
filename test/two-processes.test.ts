@@ -1,4 +1,5 @@
 import { once } from "node:events";
+import http from "node:http";
 
 import { sql } from "kysely";
 import { afterAll, beforeAll, expect, test } from "vite-plus/test";
@@ -152,4 +153,18 @@ test("two processes publish everything once, and one can leave", { timeout: 60_0
   await allOut();
   await world.db.deleteFrom("notifications").where("kind", "=", "reply").execute();
   await expectOnce([...ids, ...late]);
+});
+
+test("a page that comes back to a server that stops doesn’t hold it up", async () => {
+  const { url, child } = await startApp("stopping");
+  const exit = once(child, "exit");
+  // As a proxy does it: one connection, on which the second stream follows the first.
+  const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+  const ask = () => http.get(`${url}/api/v1/live`, { agent });
+  const [first, second] = [ask(), ask()];
+  first.on("response", (stream) => stream.resume());
+  await once(first, "response");
+  child.kill("SIGTERM");
+  expect(await once(second, "error")).toMatchObject([{ code: "ECONNREFUSED" }]);
+  expect(await exit).toEqual([0, null]);
 });

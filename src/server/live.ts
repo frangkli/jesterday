@@ -34,6 +34,7 @@ subscribe((message) => {
 });
 
 let stopping = new AbortController();
+export const isStopping = () => stopping.signal.aborted;
 
 /** One open page. Starts with `resync`: Postgres does not store NOTIFY, so every (re)connect fetches again. */
 export async function* liveEvents(
@@ -41,6 +42,8 @@ export async function* liveEvents(
   signal?: AbortSignal,
 ): AsyncGenerator<LiveEvent, void> {
   const stop = AbortSignal.any([stopping.signal, ...(signal ? [signal] : [])]);
+  // The page tries again a second later, and finds the next server.
+  if (stop.aborted) return;
   const messages = publisher.subscribe("message", { signal: stop });
   yield { kind: "resync" };
   try {
@@ -56,8 +59,10 @@ export async function* liveEvents(
   }
 }
 
-/** Ends every open stream, so the process can exit. */
-export function closeStreams() {
-  stopping.abort();
+/** Ends every open stream and starts no more, so the process can exit. */
+export const closeStreams = () => stopping.abort();
+
+/** While developing, a server that stopped starts again in the same process. */
+export function openStreams() {
   stopping = new AbortController();
 }

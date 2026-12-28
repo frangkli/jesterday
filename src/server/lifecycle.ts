@@ -1,5 +1,5 @@
 import { startBus } from "./bus.ts";
-import { closeStreams } from "./live.ts";
+import { closeStreams, openStreams } from "./live.ts";
 import { startPublisher } from "./posts/publisher.ts";
 
 declare global {
@@ -14,6 +14,7 @@ declare global {
 export async function startBackground() {
   if (globalThis.stopBackground) {
     await globalThis.stopBackground();
+    openStreams();
   } else {
     process.once("SIGTERM", () => void globalThis.stopBackground?.());
     process.once("SIGINT", () => void globalThis.stopBackground?.());

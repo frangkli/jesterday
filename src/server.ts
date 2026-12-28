@@ -5,6 +5,7 @@ import { createServerEntry } from "@tanstack/react-start/server-entry";
 import { logFailure } from "./server/errors.ts";
 import { finish } from "./server/http.ts";
 import { startBackground } from "./server/lifecycle.ts";
+import { isStopping } from "./server/live.ts";
 
 void startBackground();
 
@@ -43,6 +44,11 @@ export default createServerEntry({
     // Someone who leaves before their page is written is no error, and with a status nobody logs one.
     const { signal } = request;
     signal.addEventListener("abort", () => Object.assign(Object(signal.reason), { status: 499 }));
-    return finish(request, await handle(request));
+    const response = finish(request, await handle(request));
+    // A proxy keeps its connections, and we can only stop once nobody has one. A stream is the last
+    // thing on its own, because it may end when we stop.
+    if (isStopping() || response.headers.get("content-type") === "text/event-stream")
+      response.headers.set("connection", "close");
+    return response;
   },
 });
