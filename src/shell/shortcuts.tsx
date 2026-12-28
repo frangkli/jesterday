@@ -80,7 +80,11 @@ export function useShortcuts() {
         },
         ".": () => click("[data-show-new]"),
         "?": () => compose.setShortcutsOpen(true),
-        "/": () => document.querySelector<HTMLElement>("[data-search]")?.focus(),
+        "/": () => {
+          const field = document.querySelector<HTMLElement>("[data-search]");
+          if (field) field.focus();
+          else void router.navigate({ to: "/search" });
+        },
         l: post && (() => like(post)),
         s: save,
         b: save,

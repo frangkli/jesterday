@@ -222,6 +222,28 @@ test("another tab of a profile starts at its top, and coming back finds the old 
   await expect.poll(async () => (await same.boundingBox())?.y).toBeCloseTo(y, -1);
 });
 
+test("the field at the side opens search with a press or Enter, not by passing it", async ({
+  page,
+  context,
+}) => {
+  await signIn(context, "remy");
+  await open(page, "/about");
+  const side = page.getByRole("complementary").getByRole("link", { name: "Search" });
+  const field = page.getByRole("main").getByLabel("Search");
+  await page.getByRole("button", { name: "Back" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(side).toBeFocused();
+  await expect(page).toHaveURL(/\/about$/);
+  await page.keyboard.press("Enter");
+  await expect(field).toBeFocused();
+  await page.goBack();
+  await side.hover();
+  await page.mouse.down();
+  await expect(field).toBeFocused();
+  await page.mouse.up();
+  await expect(field).toBeFocused();
+});
+
 test("search suggests while you type, and marks what it found", async ({ page, context }) => {
   await signIn(context, "remy");
   await open(page, "/");
