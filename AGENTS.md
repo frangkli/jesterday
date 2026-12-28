@@ -46,6 +46,7 @@ From `src/shell` down to `src/lib` each folder may import the ones below it, and
 - The reader's time zone says when a day begins: use `startOfDay` and `endOfDay` from `src/server/zone.ts` in queries.
 - Transactions go through `transact` in `src/server/db.ts`. Lock posts before people, newer posts before older ones, and people by id.
 - What reaches other people at once has a limit: `checkPace` in `src/server/pace.ts`.
+- What fails goes into the log through `logFailure` in `src/server/errors.ts`, never as it is: Postgres repeats whole rows in its errors, and one can be a post that waits.
 - Something that several server processes must know goes through `announce` in `src/server/bus.ts`, inside the transaction.
 
 ### Data in the browser
