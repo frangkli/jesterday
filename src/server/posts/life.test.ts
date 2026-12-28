@@ -171,7 +171,7 @@ test("a post that can’t go out does not hold up the others, and is tried again
   await world.publish();
   await sql`DROP FUNCTION refuse CASCADE`.execute(world.db);
   expect(await world.told()).toEqual(["ann: published"]);
-  expect(complaints).toHaveBeenLastCalledWith(expect.stringContaining(bad.id), expect.any(Error));
+  expect(complaints).toHaveBeenLastCalledWith(expect.stringContaining(bad.id));
   complaints.mockRestore();
 
   expect(await publishDue(world.db)).toBe(0);

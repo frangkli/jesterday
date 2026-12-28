@@ -271,7 +271,9 @@ test("the date sheet stays under the finger that pulls it, and goes on from ther
   await page.getByRole("button", { name: /^Goes out/ }).tap();
   const sheet = page.getByRole("dialog", { name: "When it goes out" });
   const topOf = () => sheet.evaluate((element) => element.getBoundingClientRect().top);
-  await expect.poll(async () => (await topOf()) === (await topOf())).toBe(true);
+  await sheet.evaluate((element) =>
+    Promise.all(element.getAnimations().map((one) => one.finished)),
+  );
   const top = await topOf();
   const finger = await phone.newCDPSession(page);
   const touch = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
@@ -283,8 +285,8 @@ test("the date sheet stays under the finger that pulls it, and goes on from ther
   for (let by = 10; by <= 100; by += 10) await touch("touchMove", top + 8 + by);
   // It takes a few pixels to tell a pull from a tap.
   const SLACK = 20;
+  await expect.poll(async () => (await topOf()) - top).toBeGreaterThanOrEqual(100 - SLACK);
   const pulled = (await topOf()) - top;
-  expect(pulled).toBeGreaterThanOrEqual(100 - SLACK);
   expect(pulled).toBeLessThanOrEqual(100);
   await sheet.evaluate((element) => {
     const tops: number[] = [];
