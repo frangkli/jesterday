@@ -116,7 +116,7 @@ async function getReady(
 const put = (address: string, file: Blob, signal: AbortSignal, onSent: (bytes: number) => void) =>
   new Promise<void>((resolve, reject) => {
     const request = new XMLHttpRequest();
-    const fail = () => reject(new Error("The upload was interrupted"));
+    const fail = () => reject(new Error("Network error"));
     const refuse = () => reject(new ORPCError("BAD_GATEWAY"));
     request.open("PUT", address);
     request.setRequestHeader("content-type", file.type);
