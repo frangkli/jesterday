@@ -181,7 +181,7 @@ export async function listPeople(
   });
 }
 
-/** Only the owner decides who is in a list. But everyone may leave. */
+/** Only the owner decides who is in a list. But everyone may leave, and then stays out of it. */
 export async function setMember(
   db: Database,
   viewer: string,
@@ -191,11 +191,20 @@ export async function setMember(
 ) {
   if (on) return addMember(db, viewer, id, personId);
   if (personId !== viewer) await requireOwn(db, viewer, id);
-  await db
-    .deleteFrom("listMembers")
-    .where("listId", "=", id)
-    .where("userId", "=", personId)
-    .execute();
+  await transact(db, async (tx) => {
+    const gone = await tx
+      .deleteFrom("listMembers")
+      .where("listId", "=", id)
+      .where("userId", "=", personId)
+      .returning(["listId", "userId"])
+      .execute();
+    if (personId === viewer && gone.length > 0)
+      await tx
+        .insertInto("listLeavers")
+        .values(gone)
+        .onConflict((conflict) => conflict.doNothing())
+        .execute();
+  });
 }
 
 function addMember(db: Database, viewer: string, listId: string, userId: string) {
@@ -224,6 +233,10 @@ function addMember(db: Database, viewer: string, listId: string, userId: string)
       .execute();
     if ((await count(tx, sql`list_members WHERE list_id = ${listId}`)) > MOST_MEMBERS)
       throw invalid(`A list can have ${MOST_MEMBERS} people. Remove someone first.`);
+    // Only now, because they may have left while this was on its way. Your own list you can always leave.
+    const left = sql`list_leavers WHERE list_id = ${listId} AND user_id = ${userId}`;
+    if (userId !== viewer && (await count(tx, left)) > 0)
+      throw forbidden("They left this list, so you can’t add them again.");
   });
 }
 
