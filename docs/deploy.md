@@ -14,6 +14,9 @@ There are two ways, and both run the same thing: on [a server of your own](#on-a
 
 ## Clerk
 
+> [!NOTE]
+> These steps follow Clerk’s documentation, but signing in was only tested with a stand-in for Clerk, never with real keys. If something is wrong, please open an issue.
+
 Do this first, because the site doesn’t start without Clerk’s keys. All of it is in the [Clerk Dashboard](https://dashboard.clerk.com).
 
 1. Create an application.
