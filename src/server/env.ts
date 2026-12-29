@@ -12,6 +12,7 @@ const kindOf = (key: string | undefined) => key?.split("_")[1];
 const WHAT = {
   site: "where people reach the site, such as https://example.com",
   publicKey: "the whole Publishable Key from Clerk, which begins with pk_live_ or pk_test_",
+  megabytes: "a whole number from 150 up, so that at least one long video fits",
   page: "the address of a page, such as https://example.com/terms",
   secretKey: "the whole Secret Key from Clerk, which begins with sk_live_ or sk_test_",
 };
@@ -80,6 +81,12 @@ const settings = z.object({
   BUCKET_PATH_STYLE: z.stringbool({ error: "true or false" }).default(false),
   BUCKET_KEY_ID: z.string({ error: "the id of the key to the bucket" }),
   BUCKET_SECRET: z.string({ error: "the secret of the key to the bucket" }),
+  /** What one person may send in a day. Enough for two of the longest posts, full of videos. */
+  UPLOAD_MB_PER_DAY: z.coerce
+    .number({ error: WHAT.megabytes })
+    .int({ error: WHAT.megabytes })
+    .min(150, { error: WHAT.megabytes })
+    .default(5000),
 
   /** Public by design: KLIPY only answers browsers. */
   KLIPY_KEY: z.string().optional(),

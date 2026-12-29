@@ -43,6 +43,7 @@ export default defineRailway(() => {
       CLERK_JWT_KEY: preserve(),
       SIGN_IN_WITH_X: preserve(),
       KLIPY_KEY: preserve(),
+      UPLOAD_MB_PER_DAY: preserve(),
       TERMS_URL: preserve(),
       PRIVACY_URL: preserve(),
     },

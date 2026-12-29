@@ -68,6 +68,7 @@ test.each([
     { CLERK_JWT_KEY: "-----BEGIN PUBLIC KEY-----" },
     "CLERK_JWT_KEY",
   ],
+  ["less than one video a day", { UPLOAD_MB_PER_DAY: "50" }, "UPLOAD_MB_PER_DAY"],
   ["a page without its site", { TERMS_URL: "/terms" }, "TERMS_URL"],
   ["a test key with a real one", { CLERK_PUBLISHABLE_KEY: publicKey("test") }, "One"],
   ["sample people beside real ones", { LOCAL_TOOLS: "true" }, "LOCAL_TOOLS"],

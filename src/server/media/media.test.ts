@@ -16,6 +16,7 @@ const photo = new Uint8Array(await readFile("sample/photos/birds.webp"));
 let world: World;
 let ann: string;
 beforeAll(async () => {
+  process.env.UPLOAD_MB_PER_DAY = "350";
   world = await createWorld();
   ann = await world.person("ann");
 });
@@ -145,8 +146,8 @@ test("kinds, sizes and the number of uploads have limits", async () => {
     height: 6,
     seconds: 100,
   } as const;
-  const sent = await Promise.allSettled(Array.from({ length: 60 }, () => cat.media.start(video)));
-  expect(sent.filter(({ status }) => status === "fulfilled")).toHaveLength(50);
+  const sent = await Promise.allSettled(Array.from({ length: 10 }, () => cat.media.start(video)));
+  expect(sent.filter(({ status }) => status === "fulfilled")).toHaveLength(3);
   await expect(cat.media.start(video)).rejects.toThrow("tomorrow");
 });
 

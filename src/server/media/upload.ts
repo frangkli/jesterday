@@ -5,6 +5,7 @@ import { newId } from "#/shared/id.ts";
 import { LIMITS } from "#/shared/limits.ts";
 
 import { type Database, transact } from "../db.ts";
+import { env } from "../env.ts";
 import { invalid } from "../errors.ts";
 import { checkPace, tooMuch } from "../pace.ts";
 import { toMedia } from "../posts/read.ts";
@@ -14,8 +15,6 @@ import { letGo, storage } from "./storage.ts";
 
 /** Enough for two of the longest posts, full of photos. */
 const UPLOADS_PER_HOUR = 2 * LIMITS.partsPerPost * LIMITS.mediaPerPart;
-/** The same, full of videos. */
-const BYTES_PER_DAY = 2 * LIMITS.partsPerPost * LIMITS.videoBytes;
 const KINDS: Record<Media["kind"], { types: FileType[]; bytes: number }> = {
   image: {
     types: ["image/jpeg", "image/png", "image/webp", "image/avif"],
@@ -49,7 +48,7 @@ export const saveUpload = (db: Database, upload: Insertable<DB["media"]>) =>
       { most: UPLOADS_PER_HOUR, minutes: 60, again: "in an hour" },
     );
     const { rows } = await sql<{ isOver: boolean }>`
-      SELECT sum(bytes) + ${bytes} > ${BYTES_PER_DAY} AS is_over FROM media
+      SELECT sum(bytes) + ${bytes} > ${env().UPLOAD_MB_PER_DAY * 1024 * 1024} AS is_over FROM media
       WHERE owner_id = ${ownerId} AND created_at > now() - interval '1 day'`.execute(tx);
     if (rows[0]?.isOver) throw tooMuch("uploads", "tomorrow");
     await tx.insertInto("media").values(upload).execute();
