@@ -8,13 +8,15 @@ export const IsOutOfSight = createContext(false);
 /**
  * In the first HTML, photos give way to the scripts, and the ones further down also to those in sight:
  * `load` comes once all of these are there. On a slow connection a page full of photos would otherwise
- * stay dead until it has every one of them. See `data-loaded` in styles.css.
+ * stay dead until it has every one of them. Faces are small, and come with the words. Whoever scrolls
+ * down doesn't wait for `load`. See `data-loaded` in styles.css.
  */
-const inHtml = (isOutOfSight: boolean) =>
-  isOutOfSight
-    ? ({ loading: "lazy" } as const)
-    : ({ loading: "eager", fetchPriority: "low" } as const);
-export const SHOW_BELOW = `addEventListener("load",()=>document.documentElement.dataset.loaded="")`;
+function inHtml(isOutOfSight: boolean, isPhoto: boolean): Partial<ComponentProps<"img">> {
+  if (isOutOfSight) return { loading: "lazy" };
+  return isPhoto ? { loading: "eager", fetchPriority: "low" } : {};
+}
+export const SHOW_BELOW = `for(const event of ["load","scroll"])
+addEventListener(event,()=>{document.documentElement.dataset.loaded=""},{once:true})`;
 
 interface PictureProps extends Omit<ComponentProps<"img">, "ref" | "onError"> {
   src: string;
@@ -35,7 +37,7 @@ export function Picture({ src, alt, instead = null, onFail, ...props }: PictureP
   return (
     <img
       {...props}
-      {...(import.meta.env.SSR && inHtml(isOutOfSight))}
+      {...(import.meta.env.SSR && inHtml(isOutOfSight, props.loading === "lazy"))}
       suppressHydrationWarning
       ref={(image) => {
         // It can have failed before the page came alive to hear of it.
