@@ -369,6 +369,8 @@ test(
   },
 );
 
+// That an id is taken can't be hidden, because the browser makes them up. SECURITY.md says so too. But
+// not by whom or for what.
 test("using its id for something else says the same as for any other taken id", async () => {
   const { id: waiting } = await world
     .as(ann)
