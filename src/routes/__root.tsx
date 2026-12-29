@@ -13,7 +13,14 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import { LazyMotion, MotionConfig } from "motion/react";
-import { lazy, type ReactNode, Suspense, useEffect } from "react";
+import {
+  type ComponentType,
+  type ReactNode,
+  startTransition,
+  Suspense,
+  useEffect,
+  useState,
+} from "react";
 
 import { LightboxProvider } from "#/features/feed/lightbox.tsx";
 import { FirstClock, readClock } from "#/lib/clock.ts";
@@ -48,9 +55,9 @@ const loadMotion = async () => {
   await moving;
   return (await insist(() => import("#/lib/motion-features.ts"))).default;
 };
-const KeepSession = lazy(() => insist(() => import("#/features/account/clerk.tsx")));
-const Overlays = lazy(() => insist(() => import("#/shell/overlays.tsx")));
-const MemberOverlays = lazy(() => insist(() => import("#/shell/member-overlays.tsx")));
+const loadSession = () => import("#/features/account/clerk.tsx");
+const loadOverlays = () => import("#/shell/overlays.tsx");
+const loadMemberOverlays = () => import("#/shell/member-overlays.tsx");
 
 /** Where someone was going, before signing in and setting up got in between. Not said for home. */
 function wantedOf({ pathname, href, searchStr }: ParsedLocation) {
@@ -123,15 +130,25 @@ function WhenOpenable() {
   return null;
 }
 
-/** The page can be read without it. When it is late or fails, everything else goes on. */
-const Part = ({ children }: { children: ReactNode }) => (
-  <CatchBoundary getResetKey={() => "part"} errorComponent={Nothing}>
-    <Suspense>
-      {children}
-      <WhenOpenable />
-    </Suspense>
-  </CatchBoundary>
-);
+/**
+ * The page can be read without it. When it is late or fails, everything else goes on. Only drawn once
+ * its file is there: each time a Suspense starts to wait, React lets the rest of the page wait as well.
+ */
+function Part({ load }: { load: () => Promise<{ default: ComponentType }> }) {
+  const [Contents, setContents] = useState<ComponentType>();
+  useEffect(() => {
+    void insist(load).then((file) => startTransition(() => setContents(() => file.default)));
+  }, [load]);
+  if (!Contents) return null;
+  return (
+    <CatchBoundary getResetKey={() => "part"} errorComponent={Nothing}>
+      <Suspense>
+        <Contents />
+        <WhenOpenable />
+      </Suspense>
+    </CatchBoundary>
+  );
+}
 
 /** What comes once the page is alive. The welcome page has nothing that opens or moves. */
 function Later() {
@@ -145,19 +162,9 @@ function Rest() {
   useEffect(startMoving, []);
   return (
     <>
-      <Part>
-        <Overlays />
-      </Part>
-      {person && (
-        <Part>
-          <MemberOverlays />
-        </Part>
-      )}
-      {features.signIn && (person || setup) && (
-        <Part>
-          <KeepSession />
-        </Part>
-      )}
+      <Part load={loadOverlays} />
+      {person && <Part load={loadMemberOverlays} />}
+      {features.signIn && (person || setup) && <Part load={loadSession} />}
     </>
   );
 }
