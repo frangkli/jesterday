@@ -28,7 +28,8 @@ export function StateButton({ isOn, start, now, stop, about, onPress }: StateBut
     <Button
       size={32}
       variant={isOn ? "soft" : "outline"}
-      aria-label={`${isOn ? stop : start} ${about}`}
+      // With the word that shows, for whoever presses it by saying that.
+      aria-label={isOn ? `${now}. ${stop} ${about}` : `${start} ${about}`}
       onClick={() => {
         setPressed(true);
         onPress();

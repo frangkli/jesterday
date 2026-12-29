@@ -167,7 +167,7 @@ export function Nav() {
           <AccountButton>
             <button
               type="button"
-              aria-label="Your account"
+              aria-label={`${person.name} @${person.handle}, your account`}
               className="press -mx-2 mt-auto flex h-13 items-center gap-2.5 rounded-[10px] px-2 text-left select-none hover:bg-fill data-popup-open:bg-fill max-wide:mx-0"
             >
               <Avatar person={person} size={32} />

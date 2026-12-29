@@ -12,8 +12,8 @@ declare const window: {
 
 const EVERYTHING: RunOptions = {
   rules: {
-    // “Following” is read out as “Unfollow Kofi Mensah”, because that is what pressing it does.
-    "label-content-name-mismatch": { enabled: false },
+    // Off at first. Whoever speaks to their computer presses a button by the words on it.
+    "label-content-name-mismatch": { enabled: true },
     // An open menu is at the end of the page, outside of its parts, and has the focus.
     region: { enabled: false },
   },

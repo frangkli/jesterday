@@ -291,7 +291,6 @@ export function LinkCard({ link }: { link: Card }) {
   return (
     <a
       href={url}
-      aria-label={`${title}, ${site}`}
       target="_blank"
       rel="noreferrer nofollow ugc"
       className="press mt-2.5 mb-1.5 flex overflow-hidden rounded-xl shadow-[inset_0_0_0_1px_var(--ring)] hover:bg-fill active:scale-100!"
