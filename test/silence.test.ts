@@ -16,6 +16,16 @@ afterAll(async () => {
   await world.end();
 });
 
+test("a lost connection fails the transaction that used it, and nothing else", async () => {
+  const lost = world.db.transaction().execute(async (tx) => {
+    const { rows } = await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(tx);
+    await sql`SELECT pg_terminate_backend(${rows[0]!.pid}, 1000)`.execute(world.db);
+    await sql`SELECT 1`.execute(tx);
+  });
+  await expect(lost).rejects.toThrow(/connection/i);
+  await sql`SELECT 1`.execute(world.db);
+});
+
 /** Stands between the server and Postgres, and can fall silent without closing a connection. */
 async function startProxy(database: URL) {
   let ends: net.Socket[] = [];

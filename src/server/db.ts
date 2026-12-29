@@ -46,6 +46,8 @@ export function connect(connectionString: string, max = 10): Database {
   });
   // Without a listener, a dropped idle connection crashes the process.
   pool.on("error", (error) => console.error("[db] idle connection failed:", error.message));
+  // The same goes for one in use, inside a transaction. Whatever is asked there next then fails.
+  pool.on("connect", (client) => client.on("error", () => {}));
   return new Kysely<DB>({
     dialect: new PostgresDialect({ pool }),
     // Leaves what is inside jsonb alone: its keys are already ours.
