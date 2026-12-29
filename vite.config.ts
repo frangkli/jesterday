@@ -17,6 +17,9 @@ function cannotImport(folder: string, group: string[]) {
 }
 const folders = (names: string[]) => names.map((name) => `#/${name}/**`);
 
+/** Fails when the React Compiler can't take a component, which it would otherwise pass over silently. */
+const compiled = react({ compiler: { panicThreshold: "all_errors" } });
+
 export default defineConfig({
   // Tailscale, for trying it on a phone. Vite turns away every other name but localhost.
   server: { port: 3000, allowedHosts: [".ts.net"] },
@@ -27,7 +30,7 @@ export default defineConfig({
   optimizeDeps: { include: ["mediabunny"] },
   // Nitro would start the whole server inside every test run.
   plugins: process.env.VITEST
-    ? [react({ compiler: true })]
+    ? [compiled]
     : [
         nitro({
           serverEntry: "./src/server/nitro.ts",
@@ -35,7 +38,7 @@ export default defineConfig({
           sourcemap: true,
         }),
         tanstackStart(),
-        react({ compiler: true }),
+        compiled,
         tailwindcss(),
       ],
 
