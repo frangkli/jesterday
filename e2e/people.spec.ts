@@ -152,7 +152,7 @@ test("a pinned list is a tab on Home, in the order you give it", async ({ page, 
   const field = page.getByRole("searchbox", { name: "Add people" });
   await field.pressSequentially("laylaman", { delay: 50 });
   await page.getByRole("button", { name: /^Add / }).first().click();
-  await expect(page.getByRole("button", { name: /^Added. Remove / }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Added\. Remove / }).first()).toBeVisible();
   // Not about every letter.
   expect(asked.filter((url) => url.includes("/search/people")).length).toBeLessThan(4);
 

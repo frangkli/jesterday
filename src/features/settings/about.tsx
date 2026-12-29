@@ -43,10 +43,12 @@ export const About = () => (
       ))}
       <p className="flex gap-5 pt-7 max-tablet:px-4">
         <SitePages className={quietLink} />
-        {/* Of what this is built with, which asks for that. */}
-        <a href="/licenses.txt" target="_blank" rel="noreferrer" className={quietLink}>
-          Licences
-        </a>
+        {/* Of what this is built with, which asks for that. Only a build writes the file. */}
+        {import.meta.env.PROD && (
+          <a href="/licenses.txt" target="_blank" rel="noreferrer" className={quietLink}>
+            Licences
+          </a>
+        )}
       </p>
     </div>
   </>

@@ -233,7 +233,7 @@ function addMember(db: Database, viewer: string, listId: string, userId: string)
       .execute();
     if ((await count(tx, sql`list_members WHERE list_id = ${listId}`)) > MOST_MEMBERS)
       throw invalid(`A list can have ${MOST_MEMBERS} people. Remove someone first.`);
-    // Only now, because they may have left while this was on its way. Your own list you can always leave.
+    // Only now, because they may have left while this was on its way. In your own list you come and go.
     const left = sql`list_leavers WHERE list_id = ${listId} AND user_id = ${userId}`;
     if (userId !== viewer && (await count(tx, left)) > 0)
       throw forbidden("They left this list, so you can’t add them again.");

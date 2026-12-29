@@ -12,7 +12,7 @@ declare const window: {
 
 const EVERYTHING: RunOptions = {
   rules: {
-    // Off at first. Whoever speaks to their computer presses a button by the words on it.
+    // Axe leaves it out unless asked. Whoever speaks to their computer presses what they can read.
     "label-content-name-mismatch": { enabled: true },
     // An open menu is at the end of the page, outside of its parts, and has the focus.
     region: { enabled: false },
