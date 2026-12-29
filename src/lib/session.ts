@@ -1,5 +1,6 @@
 import type { BrowserClerk } from "@clerk/tanstack-react-start/types";
 import type { AnyRouter } from "@tanstack/react-router";
+import * as z from "zod/mini";
 
 import { continueAs, pageKey } from "./history.ts";
 import { tabStorage } from "./storage.ts";
@@ -62,6 +63,7 @@ export async function sessionToken() {
 }
 
 const PLACE = "came-from";
+const LeftPage = z.object({ href: z.string(), key: z.string() });
 
 /** Remembers where someone was when an action led them to the sign-in page. */
 export function rememberPlace(router: AnyRouter) {
@@ -79,10 +81,8 @@ export function rememberPlace(router: AnyRouter) {
  * are where they were in it.
  */
 export function returnToPlace() {
-  const place = tabStorage.read(PLACE);
-  if (!place || history.state) return;
-  const { href, key }: { href: string; key: string } = JSON.parse(place);
-  if (href !== location.pathname + location.search) return;
+  const left = tabStorage.readAs(LeftPage, PLACE);
+  if (history.state || left?.href !== location.pathname + location.search) return;
   tabStorage.remove(PLACE);
-  continueAs(key);
+  continueAs(left.key);
 }

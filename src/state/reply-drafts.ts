@@ -1,3 +1,5 @@
+import * as z from "zod/mini";
+
 import { createOutside } from "#/lib/outside.ts";
 import { tabStorage } from "#/lib/storage.ts";
 
@@ -15,11 +17,15 @@ export interface ReplyDraft {
   sentAs: SentAs | null;
 }
 
-export interface SentAs {
-  id: string;
+const SentAs = z.object({
+  id: z.string(),
   /** How many replies there are with this one. */
-  replies: number;
-}
+  replies: z.number(),
+});
+export type SentAs = z.infer<typeof SentAs>;
+
+/** The words also survive a reload. Photos don't, because their files are gone by then. */
+const KeptReply = z.object({ text: z.string(), sentAs: z.catch(z.nullable(SentAs), null) });
 
 const EMPTY_REPLY: ReplyDraft = { text: "", media: [], closedLink: null, sentAs: null };
 
@@ -28,14 +34,10 @@ const replyName = (postId: string) => `reply-1 ${postId}`;
 const replyDrafts = new Map<string, ReplyDraft>();
 const repliesShown = createOutside();
 
-/** The words also survive a reload. Photos don't, because their files are gone by then. */
 export function readReply(postId: string) {
   const known = replyDrafts.get(postId);
   if (known) return known;
-  const draft: ReplyDraft = {
-    ...EMPTY_REPLY,
-    ...JSON.parse(tabStorage.read(replyName(postId)) ?? "{}"),
-  };
+  const draft: ReplyDraft = { ...EMPTY_REPLY, ...tabStorage.readAs(KeptReply, replyName(postId)) };
   replyDrafts.set(postId, draft);
   return draft;
 }

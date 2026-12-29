@@ -76,6 +76,7 @@ export default defineConfig({
       "eslint/no-unmodified-loop-condition": "off", // Does not see changes made by closures.
       "unicorn/consistent-function-scoping": "off",
       "typescript/consistent-return": "off", // Effects only sometimes need cleaning up.
+      "promise/valid-params": "off", // Takes the `catch` of zod for one of a promise.
       "jsx-a11y/no-autofocus": "off", // Used only in things the reader just opened.
       // Rows, menus and the calendar are ARIA widgets. Their keys are handled one level up.
       "jsx-a11y/prefer-tag-over-role": "off",

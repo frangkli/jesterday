@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from "vite-plus/test";
 
 import type { Media } from "#/shared/contract.ts";
 
-import { plainPost } from "../../test/posts.ts";
+import { person, plainPost } from "../../test/posts.ts";
 import {
   bringBackDraft,
   canPost,
@@ -16,6 +16,7 @@ import {
   newPoll,
   openDraft,
   readDraft,
+  restoreDrafts,
   sendOff,
   startDraft,
   toDraftBody,
@@ -122,4 +123,57 @@ test("one that wasn’t sent comes back with the uploads that arrived meanwhile"
   expect(readDraft().parts[0]!.text).toBe("Something new");
   openDraft(again);
   expect(readDraft().id).toBe(id);
+});
+
+/** As the page finds it after a reload. */
+const leave = (name: string, draft: object) =>
+  localStorage.setItem(`draft-1 ${name}`, JSON.stringify({ at: 1, draft }));
+
+test("a draft comes back whole after a reload", async () => {
+  write("With everything");
+  updateDraft({
+    parts: [
+      {
+        ...readDraft().parts[0]!,
+        media: [{ key: "a", shown: media("a"), saved: media("a"), alt: "A door" }],
+        closedLink: "https://example.com",
+      },
+      { ...newPart("And a poll"), poll: newPoll() },
+    ],
+    dueAt: "2027-03-01T12:00:00.000Z",
+    isTimed: true,
+    quote: plainPost("0123456789abcdef"),
+    replyPolicy: "following",
+    sensitive: true,
+    tagged: [person("ada")],
+    account: { updatedAt: "2026-12-24T00:00:00.000Z", body: "{}" },
+  });
+  const draft = readDraft();
+  leave("ada whole", draft);
+  forgetDraft(sendOff().id);
+  await restoreDrafts("ada");
+  expect(readDraft()).toEqual(draft);
+});
+
+test("the words come back whatever an older version left around them", async () => {
+  localStorage.setItem("draft-1 bob cut", '{"at":3,"dra');
+  leave("bob odd", { id: "odd" });
+  leave("bob older", {
+    id: "older",
+    parts: [{ key: "a", text: "Still here", media: [{ url: "/old" }] }],
+    quote: { id: "quoted" },
+    replyPolicy: "friends",
+  });
+  await restoreDrafts("bob");
+  expect(readDraft()).toEqual({
+    id: "older",
+    parts: [{ key: "a", text: "Still here", media: [], poll: null, closedLink: null }],
+    dueAt: null,
+    isTimed: false,
+    quote: null,
+    replyPolicy: "everyone",
+    sensitive: false,
+    tagged: [],
+    account: null,
+  });
 });

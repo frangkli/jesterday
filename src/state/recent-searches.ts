@@ -1,3 +1,5 @@
+import * as z from "zod/mini";
+
 import { useMe } from "#/lib/me.ts";
 import { createOutside } from "#/lib/outside.ts";
 import { deviceStorage } from "#/lib/storage.ts";
@@ -10,7 +12,8 @@ const searchesShown = createOutside();
 const searchesByName = new Map<string, string[]>();
 
 function readSearches(name: string): string[] {
-  const kept = searchesByName.get(name) ?? JSON.parse(deviceStorage.read(name) ?? "[]");
+  const kept =
+    searchesByName.get(name) ?? deviceStorage.readAs(z.array(z.string()), name) ?? NO_SEARCHES;
   searchesByName.set(name, kept);
   return kept;
 }

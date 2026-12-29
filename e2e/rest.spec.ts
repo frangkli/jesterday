@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 
 import { expect, type Page, test } from "@playwright/test";
 
-import { open, postsOf, signIn } from "./people.ts";
+import { complaintsOf, open, postsOf, signIn } from "./people.ts";
 import { as, goOut, rowOf, unique } from "./posts.ts";
 
 test("after signing out, Back shows nothing of the person who left", async ({ context, page }) => {
@@ -30,6 +30,39 @@ test("signing out says so when it fails, also before there is a profile", async 
   await context.setOffline(false);
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible();
+});
+
+test("broken leftovers in the browser break no page, and nobody has to stay signed in", async ({
+  context,
+  page,
+}) => {
+  await signIn(context, "remy");
+  await open(page, "/");
+  const complaints = complaintsOf(page);
+  const { person } = await (await context.request.get("/api/v1/me")).json();
+  const post = postsOf(page).first();
+  const id = await post.getAttribute("data-post");
+  const address = await post.locator("a[href*='/post/']").first().getAttribute("href");
+  await page.evaluate(
+    ([mine, answered]) => {
+      localStorage.setItem(`draft-1 ${mine} 0123456789abcdef`, '{"at":1,"dra');
+      localStorage.setItem(`recent-searches ${mine}`, '[{"words":"bread"}]');
+      sessionStorage.setItem(`reply-1 ${answered}`, '{"text":null}');
+      sessionStorage.setItem("came-from", '"/about"');
+    },
+    [person.id, id],
+  );
+  await open(page, address!);
+  await expect(page.getByRole("textbox", { name: "Your reply" })).toBeVisible();
+  await open(page, "/search");
+  await page.getByRole("main").getByLabel("Search").click();
+  await expect(page.getByRole("main").getByRole("heading").first()).toBeVisible();
+  await open(page, "/");
+  await page.getByRole("textbox", { name: "Write a post" }).fill("Hello");
+  await page.getByRole("button", { name: "Your account" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible();
+  expect(complaints).toEqual([]);
 });
 
 test("a menu that is pressed before it is there opens once it is", async ({ context, page }) => {

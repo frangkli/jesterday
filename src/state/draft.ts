@@ -1,63 +1,67 @@
+import * as z from "zod/mini";
+
 import { type Clock, monthFromNow } from "#/lib/dates.ts";
 import { clampDue, dueRange, withTime } from "#/lib/days.ts";
 import { createOutside } from "#/lib/outside.ts";
 import { deviceStorage, tabStorage } from "#/lib/storage.ts";
-import type {
-  Draft as AccountDraft,
-  DraftBody,
-  Media,
-  Person,
-  PlainPost,
-  ReplyPolicy,
+import {
+  type Draft as AccountDraft,
+  type DraftBody,
+  type PlainPost,
+  shapes,
 } from "#/shared/contract.ts";
 import { newId } from "#/shared/id.ts";
 import { isBlank, MAX_WEIGHT, parseEntities, weightedLength } from "#/shared/text.ts";
 
+/*
+ * These are read back from the device, where an older version of the site may have left them. The words
+ * have to be there. Anything else that doesn't fit is as if it had never been chosen.
+ */
+
 /** A photo, GIF or video that someone added. */
-export interface Attachment {
-  key: string;
+const Attachment = z.object({
+  key: z.string(),
   /** What to show. It stays the file on this device after the upload, so nothing flickers. */
-  shown: Media;
+  shown: shapes.Media,
   /** The same on the server. Null until it is there. */
-  saved: Media | null;
-  alt: string;
-}
+  saved: z.nullable(shapes.Media),
+  alt: z.string(),
+});
+export type Attachment = z.infer<typeof Attachment>;
 
 /** An answer has a name of its own, so removing one closes that row and not the last one. */
-export interface PollAnswer {
-  key: string;
-  text: string;
-}
+const PollAnswer = z.object({ key: z.string(), text: z.string() });
+export type PollAnswer = z.infer<typeof PollAnswer>;
 
-export interface DraftPoll {
-  answers: PollAnswer[];
-  minutes: number;
-}
+const DraftPoll = z.object({ answers: z.array(PollAnswer), minutes: z.number() });
+export type DraftPoll = z.infer<typeof DraftPoll>;
 
-export interface DraftPart {
-  key: string;
-  text: string;
-  media: Attachment[];
-  poll: DraftPoll | null;
+const DraftPart = z.object({
+  key: z.string(),
+  text: z.string(),
+  media: z.catch(z.array(Attachment), []),
+  poll: z.catch(z.nullable(DraftPoll), null),
   /** The link whose preview was closed. Another link shows its own again. */
-  closedLink: string | null;
-}
+  closedLink: z.catch(z.nullable(z.string()), null),
+});
+export type DraftPart = z.infer<typeof DraftPart>;
 
-export interface Draft {
+const Draft = z.object({
   /** Also what the post will be called, so however often it is sent, it is one post. */
-  id: string;
-  parts: DraftPart[];
+  id: z.string(),
+  parts: z.array(DraftPart).check(z.minLength(1)),
   /** Null until someone chooses a day. Until then it is always a month from now. */
-  dueAt: string | null;
+  dueAt: z.catch(z.nullable(shapes.When), null),
   /** Whether they also chose a time. Until then it is the time at which they press Post. */
-  isTimed: boolean;
-  quote: PlainPost | null;
-  replyPolicy: ReplyPolicy;
-  sensitive: boolean;
-  tagged: Person[];
+  isTimed: z.catch(z.boolean(), false),
+  quote: z.catch(z.nullable(shapes.PlainPost), null),
+  replyPolicy: z.catch(shapes.ReplyPolicy, "everyone"),
+  sensitive: z.catch(z.boolean(), false),
+  tagged: z.catch(z.array(shapes.Person), []),
   /** What it was when it came from the account's drafts, as text to compare it with. */
-  account: { updatedAt: string; body: string } | null;
-}
+  account: z.catch(z.nullable(z.object({ updatedAt: z.string(), body: z.string() })), null),
+});
+export type Draft = z.infer<typeof Draft>;
 
 const DAY_MINUTES = 24 * 60;
 
@@ -193,10 +197,8 @@ function unlockDraft(name: string) {
   locks.delete(name);
 }
 
-export interface KeptDraft {
-  at: number;
-  draft: Draft;
-}
+const KeptDraft = z.object({ at: z.number(), draft: Draft });
+export type KeptDraft = z.infer<typeof KeptDraft>;
 
 function keepOnDevice(draft: Draft) {
   const name = keptName(draft.id);
@@ -224,7 +226,7 @@ const readKept = (from = prefix): KeptDraft[] =>
   deviceStorage
     .names()
     .filter((name) => name.startsWith(from))
-    .flatMap((name): KeptDraft | [] => JSON.parse(deviceStorage.read(name) ?? "[]"))
+    .flatMap((name) => deviceStorage.readAs(KeptDraft, name) ?? [])
     .toSorted((a, b) => b.at - a.at);
 
 /** Also those that are open in another tab, as far as they got. */

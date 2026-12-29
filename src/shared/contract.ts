@@ -799,7 +799,7 @@ export const contract = {
   live: get("/live").output(eventIterator(LiveEvent)),
 };
 
-/** Those that test/api.json calls by their name, instead of writing them out each time. */
+/** For checking what else has one of these, and for test/api.json, which calls them by their name. */
 export const shapes = {
   Id,
   When,

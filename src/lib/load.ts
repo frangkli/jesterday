@@ -56,7 +56,6 @@ export const title = (words: string) => ({ title: `${words} · jesterday` });
 
 /** For what is in an address after the question mark. What makes no sense there is left out. */
 export const param = <Schema extends z.ZodMiniType>(schema: Schema) =>
-  // oxlint-disable-next-line promise/valid-params -- This is the catch of zod.
   z.catch(z.optional(schema), undefined);
 
 /**
