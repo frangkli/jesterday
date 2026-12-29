@@ -22,7 +22,7 @@ A social site like X with one twist: posts, quotes and reposts go out later, nev
 | `src/features`   | The screens, by subject                                                                                                     |
 | `src/ui`         | Buttons, menus, dialogs, headers. Knows nothing about posts                                                                 |
 | `src/state`      | What outlives a page: drafts, theme, the composer, recent searches                                                          |
-| `src/lib`        | Browser helpers, the API client, the cache                                                                                  |
+| `src/lib`        | What people do to posts, people and lists, the cache, the API client, browser helpers                                       |
 | `migrations`     | Plain SQL. After a change run `vp run db` and `vp run db:types`                                                             |
 
 From `src/shell` down to `src/lib` each folder may import the ones below it, and `src/shared`, never one above. The server imports only `src/shared`. The linter knows this order, see `LAYERS` in `vite.config.ts`.

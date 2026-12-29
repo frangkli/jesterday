@@ -87,7 +87,8 @@ Postgres runs until `docker compose down`.
 | `src/shell`                        | The frame around every page                                                                  |
 | `src/features`                     | The screens, by subject                                                                      |
 | `src/ui`                           | Buttons, menus, dialogs, icons                                                               |
-| `src/state`, `src/lib`             | What outlives a page, and browser helpers                                                    |
+| `src/state`                        | What outlives a page: drafts, theme, the composer                                            |
+| `src/lib`                          | What people do to posts, people and lists, the cache, the API client, browser helpers        |
 | `migrations`                       | The tables, in plain SQL                                                                     |
 | `sample`                           | The people and posts it comes with, all of them invented                                     |
 | `test`, `e2e`                      | Tests that need the whole server, and tests in a browser. Others stand beside what they test |
