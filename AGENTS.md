@@ -48,6 +48,7 @@ From `src/shell` down to `src/lib` each folder may import the ones below it, and
 - What reaches other people at once has a limit: `checkPace` in `src/server/pace.ts`. Call it inside the transaction that does the thing, after locking posts, because it locks the person.
 - Telling very many people of a post goes through `left_to_tell` and `src/server/posts/tell.ts`, never inside the transaction that publishes it.
 - A stored file is let go with `letGo` inside the transaction and deleted with `removeFiles` after it. See `src/server/media/storage.ts`.
+- A new setting goes into `src/server/env.ts`, `deploy/.env.example`, `.railway/railway.ts` and the table in `docs/deploy.md`.
 - Log what fails with `logFailure` from `src/server/errors.ts`, never the error itself: Postgres puts the whole row in it, which can be a post that waits.
 - A migration must suit the version before it, which still runs while a new one starts. Never change an old one.
 - What fails goes into the log through `logFailure` in `src/server/errors.ts`, never as it is: Postgres repeats whole rows in its errors, and one can be a post that waits.
@@ -57,6 +58,8 @@ From `src/shell` down to `src/lib` each folder may import the ones below it, and
 
 - What pages ask for is in `src/lib/queries.ts`, for a route's loader and its components alike. Use `load` and `orNotFound` from `src/lib/load.ts` in a loader.
 - A change on its way to the server is laid over the cached data, not written into it. See `src/lib/changes.ts`.
+- Words that say something is done come in `onDone`, once the server has it. A change fails at once without a connection, and what was typed comes back.
+- What is kept outside React and shown in several places uses `createOutside` from `src/lib/outside.ts`.
 - To hear what the server says while a page is open, use `useLiveEvent` from `src/lib/live.ts`.
 - What the browser keeps goes through `src/lib/storage.ts`, under a name that ends with the id of whose it is. It goes when they sign out.
 
@@ -77,6 +80,7 @@ From `src/shell` down to `src/lib` each folder may import the ones below it, and
 
 ### Looks and words
 
+- Sizes are in rem or steps of `--spacing`, so everything grows with the font size someone chose. Pixels are only for hairlines and corners.
 - Colours, sizes and timings come from `src/styles.css` and `src/lib/motion.ts`. What changes colour under a mouse has `press` or `hover-fade`. Sizes for fingers go by `touch:`, the layout of a phone by `max-tablet:`.
 - The time between writing and reading is drawn as a `WaitLine`, wherever there is room for it.
 - Dates people read go through `src/lib/dates.ts` with `useClock()`, or `Age` and `Day` from `src/ui/time.tsx`. Never `toLocaleString`: the server is in another time zone.
