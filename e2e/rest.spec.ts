@@ -318,7 +318,8 @@ const sizeOf = (scripts: string[]) => {
 
 /** Raise one only for something that is worth it to everyone who opens such a page. */
 const MOST = [
-  // All it takes to work, and what comes after that because it only opens later.
+  // All it takes to work, and what comes right after that because it only opens later. Not what other
+  // pages need, which comes once nobody is waiting any more.
   { page: "the welcome page", who: null, address: "/", first: 171, all: 171 },
   { page: "a post", who: null, address: "", first: 259, all: 341 },
   // Here all other pages come after it.
@@ -337,11 +338,12 @@ for (const { page: name, who, address, first, all } of MOST)
       if (pathname.endsWith(".js")) scripts.add(pathname);
     });
     await open(page, address || post!);
+    const sent = sizeOf([...scripts]);
     const html = await (await context.request.get(address || post!)).text();
     const named = [...html.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map(
       ([, path]) => path!,
     );
     expect(named).not.toEqual([]);
     expect(sizeOf(named)).toBeLessThan(first);
-    expect(sizeOf([...scripts])).toBeLessThan(all);
+    expect(sent).toBeLessThan(all);
   });

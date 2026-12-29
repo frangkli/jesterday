@@ -19,13 +19,13 @@ export function complaintsOf(page: Page) {
 /** Opens a page and waits until it answers to clicks, menus and dialogs included. */
 export async function open(page: Page, address: string) {
   await page.goto(address);
-  await isAlive(page);
+  await untilAlive(page);
   // Only once what it opens is there does a button say that it is closed.
   await expect(page.locator("[aria-haspopup]:not([aria-expanded])")).toHaveCount(0);
 }
 
 /** Until everything has come that a page needs to work. Nothing opens on the welcome page. */
-export async function isAlive(page: Page) {
+export async function untilAlive(page: Page) {
   await page.waitForFunction(() => window.isAlive);
   const isWelcome = page.getByRole("link", { name: "Join or sign in" });
   await expect(page.getByRole("region", { name: "Notifications" }).or(isWelcome)).toBeAttached();

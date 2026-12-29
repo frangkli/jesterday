@@ -34,8 +34,8 @@ export const linksToParts = createIsomorphicFn()
   .client(() => []);
 
 export function useIsWelcome() {
-  const me = useMe();
+  const { person } = useMe();
   // Not the address, which is already the next one while this page is still there.
   const isHome = useMatch({ from: "/_app/", shouldThrow: false, select: () => true });
-  return isHome === true && isWelcome(me, "/");
+  return !person && isHome === true;
 }

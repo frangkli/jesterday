@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import type { ScheduledItem } from "../src/shared/contract.ts";
-import { complaintsOf, isAlive, open, postsOf, signIn } from "./people.ts";
+import { complaintsOf, open, postsOf, signIn, untilAlive } from "./people.ts";
 
 const yourLine = (page: Page) => page.getByRole("textbox", { name: "Write something" });
 
@@ -70,7 +70,7 @@ test("what is typed while the page still loads is not lost", async ({ page }) =>
   letThrough();
   // Only comes with the script.
   await expect(page.getByRole("button", { name: "Post", exact: true })).toBeVisible();
-  await isAlive(page);
+  await untilAlive(page);
   await expect(yourLine(page)).toHaveValue("quick fingers");
 });
 
