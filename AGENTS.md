@@ -66,6 +66,7 @@ From `src/shell` down to `src/lib` each folder may import the ones below it, and
 ### Pages and lists
 
 - Write `component:` in the route file itself, or the page ends up in the script that everybody loads first. A test in `e2e/rest.spec.ts` watches how much that is.
+- The welcome page is sent neither the frame around the others nor the home feed. Both come through `src/shell/parts.ts`, so import nothing of theirs in `welcome.tsx` or the root.
 - What is not in the first HTML goes into `src/shell/overlays.tsx`, or `member-overlays.tsx` when it takes an account to open it.
 - What waits for a query stands in `Pages`, which says so when it fails, and a list that goes on ends with `More`. Both are in `src/ui/pages.tsx`.
 - Lists of posts are a `Feed`, lists of people a `PeopleList`, anything else long uses `Rows`. They draw only what is near the screen.
