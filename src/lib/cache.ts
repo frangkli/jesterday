@@ -9,7 +9,7 @@ type NodeChange = (node: object) => object | null;
  * Runs `change` on every object inside `value`, from the outside in. Whatever stays the same is
  * still the same object, so only what changed is drawn again.
  */
-export function changeInside(value: unknown, change: NodeChange): unknown {
+function changeInside(value: unknown, change: NodeChange): unknown {
   if (typeof value !== "object" || value === null) return value;
   if (Array.isArray(value)) {
     const items: unknown[] = value;

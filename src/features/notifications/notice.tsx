@@ -18,7 +18,7 @@ import { PersonAvatar, PersonName } from "#/features/people/person-link.tsx";
 import { useClock } from "#/lib/clock.ts";
 import { formatWait } from "#/lib/dates.ts";
 import { useMe } from "#/lib/me.ts";
-import { settle } from "#/lib/motion.ts";
+import { unfolding } from "#/lib/motion.ts";
 import { usePending } from "#/lib/posts.ts";
 import type { Notification, Person, Post } from "#/shared/contract.ts";
 import { bite } from "#/ui/avatar.tsx";
@@ -334,10 +334,7 @@ function Done({ notice, icon, words }: DoneProps) {
           {isOpen && (
             <m.div
               id={names}
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={settle}
+              {...unfolding}
               // Clipped only where it opens, so that nothing cuts off a focus ring at the side.
               className="overflow-y-clip"
             >

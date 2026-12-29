@@ -14,7 +14,7 @@ import { SearchHelp } from "#/features/search/search-help.tsx";
 import { isGone } from "#/lib/cache.ts";
 import { cn } from "#/lib/cn.ts";
 import { useMe } from "#/lib/me.ts";
-import { settle } from "#/lib/motion.ts";
+import { unfolding } from "#/lib/motion.ts";
 import {
   personFeedQuery,
   postQuery,
@@ -147,14 +147,7 @@ function GoingOutNext() {
       <ul>
         <AnimatePresence initial={false}>
           {scheduled.slice(0, ROOM.length).map((item, index) => (
-            <m.li
-              key={item.id}
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={settle}
-              className={cn("overflow-y-clip", ROOM[index])}
-            >
+            <m.li key={item.id} {...unfolding} className={cn("overflow-y-clip", ROOM[index])}>
               <NextPost item={item} />
             </m.li>
           ))}

@@ -29,7 +29,7 @@ export function notSetAside(id: "id" | "postId") {
   return sql<boolean>`${sql.ref(id)} <> ALL(${[...failed.keys()]})`;
 }
 
-export function selectDue(db: Database) {
+function selectDue(db: Database) {
   return db
     .selectFrom("posts")
     .where("publishedAt", "is", null)

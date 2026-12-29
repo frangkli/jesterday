@@ -3,7 +3,7 @@ import * as m from "motion/react-m";
 import { type ReactNode, useState } from "react";
 
 import { cn } from "#/lib/cn.ts";
-import { settle } from "#/lib/motion.ts";
+import { unfolding } from "#/lib/motion.ts";
 
 interface UnfoldProps {
   children: ReactNode;
@@ -18,10 +18,7 @@ export function Unfold({ children, className, onUpdate }: UnfoldProps) {
   const [isMoving, setMoving] = useState(false);
   return (
     <m.div
-      initial={{ height: 0, opacity: 0 }}
-      animate={{ height: "auto", opacity: 1 }}
-      exit={{ height: 0, opacity: 0 }}
-      transition={settle}
+      {...unfolding}
       onAnimationStart={() => setMoving(true)}
       onAnimationComplete={() => setMoving(false)}
       // On its way out it no longer counts.

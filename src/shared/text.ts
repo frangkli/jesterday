@@ -10,7 +10,7 @@
  */
 
 export const MAX_WEIGHT = 280;
-export const URL_WEIGHT = 23;
+const URL_WEIGHT = 23;
 /** Reject before parsing. 280 of the longest emoji is about 2,100 units; the rest is room for long URLs. */
 export const MAX_TEXT_UNITS = 10_000;
 

@@ -1,5 +1,4 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { once } from "node:events";
 import net from "node:net";
 
 import { expect, vi } from "vite-plus/test";
@@ -8,16 +7,15 @@ import { createApi } from "#/shared/client.ts";
 import type { LiveEvent } from "#/shared/contract.ts";
 
 import { requireBuild } from "./build.ts";
+import { listenAnywhere } from "./port.ts";
 
 const children: ChildProcess[] = [];
 
 async function freePort() {
-  const server = net.createServer().listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
+  const server = net.createServer();
+  const port = await listenAnywhere(server);
   server.close();
-  if (!address || typeof address === "string") throw new Error("no port");
-  return address.port;
+  return port;
 }
 
 /** Starts the production build on a free port and waits until it is healthy. */

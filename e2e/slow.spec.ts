@@ -1,8 +1,8 @@
-import { once } from "node:events";
 import net from "node:net";
 
 import { expect, test } from "@playwright/test";
 
+import { listenAnywhere } from "../test/port.ts";
 import { startApp } from "./app.ts";
 import { complaintsOf, open, postsOf, signIn } from "./people.ts";
 import { place } from "./place.ts";
@@ -22,11 +22,8 @@ async function startSlowDatabase(database: URL) {
     ] as const)
       one.on("error", () => {}).on("close", () => other.destroy());
   });
-  await once(proxy.listen(0, "127.0.0.1"), "listening");
-  const address = proxy.address();
-  if (!address || typeof address === "string") throw new Error("no port");
   const url = new URL(database);
-  url.host = `127.0.0.1:${address.port}`;
+  url.host = `127.0.0.1:${await listenAnywhere(proxy)}`;
   return { url: url.href, close: () => proxy.close() };
 }
 

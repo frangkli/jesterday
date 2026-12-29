@@ -4,6 +4,7 @@ import http from "node:http";
 import { sql } from "kysely";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vite-plus/test";
 
+import { listenAnywhere } from "../../../test/port.ts";
 import { createWorld, type World } from "../../../test/world.ts";
 import { cardKey } from "../posts/parts.ts";
 import { cleanUp } from "./clean-up.ts";
@@ -68,13 +69,8 @@ beforeAll(async () => {
   process.env.APP_URL = "https://our.example.org";
   world = await createWorld();
   ann = await world.person("ann");
-  await new Promise<void>((resolve) => {
-    server.listen(0, "127.0.0.1", resolve);
-  });
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("no port");
   via = {
-    port: address.port,
+    port: await listenAnywhere(server),
     patience: 500,
     lookup: (host, done) =>
       done(null, [{ address: host.startsWith("inside") ? "127.0.0.2" : "127.0.0.1", family: 4 }]),

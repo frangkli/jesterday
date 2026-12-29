@@ -27,7 +27,7 @@ export const LIMITS = {
 export const HANDLE_PATTERN = /^[a-z0-9_]{3,15}$/i;
 
 /** First words of addresses we use ourselves, because a profile sits at /{handle}. */
-export const RESERVED_HANDLES = new Set(
+const RESERVED_HANDLES = new Set(
   `about admin api app assets auth blog bookmarks compose drafts explore feed followers following hashtag health
   help home i jesterday lists login logout me media messages mod moderator new notifications official photo post
   posts privacy profile robots rules safety saved scheduled search settings signin signup sitemap start static

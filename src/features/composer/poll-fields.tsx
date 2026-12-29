@@ -2,7 +2,7 @@ import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { useRef } from "react";
 
-import { settle } from "#/lib/motion.ts";
+import { unfolding } from "#/lib/motion.ts";
 import { LIMITS } from "#/shared/limits.ts";
 import { type DraftPoll, newAnswer } from "#/state/draft.ts";
 import { ChevronDownIcon, PlusIcon } from "#/ui/icons.tsx";
@@ -43,14 +43,7 @@ export function PollFields({ poll, onChange }: PollFieldsProps) {
     <div ref={list} className="mt-3 -mb-1.5 flex flex-col">
       <AnimatePresence initial={false}>
         {answers.map(({ key, text }, index) => (
-          <m.div
-            key={key}
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={settle}
-            className="overflow-y-clip"
-          >
+          <m.div key={key} {...unfolding} className="overflow-y-clip">
             <div className="relative pb-1.5">
               <input
                 data-answer={key}

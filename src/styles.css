@@ -187,7 +187,6 @@
 
   --color-*: initial;
   --color-transparent: transparent;
-  --color-current: currentColor;
   --color-white: #ffffff;
   --color-black: #000000;
   --color-page: var(--page);
@@ -257,7 +256,7 @@
   --ease-*: initial;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-soft: cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  /* The spring `pop` from src/lib/motion.ts, over 400ms. */
+  /* What Motion makes of a spring of 380ms with a bounce of 0.42, over 400ms. */
   --ease-pop: linear(
     0,
     0.139,

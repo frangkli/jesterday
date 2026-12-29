@@ -42,7 +42,7 @@ export const follow = (db: Database, followerId: string, ...followed: string[]) 
 const HOUR = 3_600_000;
 export const hoursAgo = (hours: number) => new Date(Date.now() - hours * HOUR);
 
-export const part = (text: string): StoredPart => ({ text, media: [], poll: null, link: null });
+const part = (text: string): StoredPart => ({ text, media: [], poll: null, link: null });
 
 interface NewPost {
   id: string;

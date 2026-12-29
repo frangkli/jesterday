@@ -1,9 +1,9 @@
-import { once } from "node:events";
 import net from "node:net";
 
 import { sql } from "kysely";
 import { afterAll, beforeAll, expect, test } from "vite-plus/test";
 
+import { listenAnywhere } from "./port.ts";
 import { listen, startServer, stopServers } from "./server.ts";
 import { createWorld, type World } from "./world.ts";
 
@@ -25,11 +25,8 @@ async function startProxy(database: URL) {
     for (const end of [near, far]) end.on("error", () => {});
     ends.push(near, far);
   });
-  await once(proxy.listen(0, "127.0.0.1"), "listening");
-  const address = proxy.address();
-  if (!address || typeof address === "string") throw new Error("no port");
   const url = new URL(database);
-  url.host = `127.0.0.1:${address.port}`;
+  url.host = `127.0.0.1:${await listenAnywhere(proxy)}`;
   return {
     url: url.href,
     /** For good on every connection there is now. New ones work. */

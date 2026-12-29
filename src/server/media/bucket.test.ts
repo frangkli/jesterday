@@ -2,6 +2,7 @@ import http from "node:http";
 
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vite-plus/test";
 
+import { listenAnywhere } from "../../../test/port.ts";
 import { bucket } from "./bucket.ts";
 import { newKey } from "./file.ts";
 
@@ -34,11 +35,7 @@ async function respond(request: http.IncomingMessage, response: http.ServerRespo
 const server = http.createServer((request, response) => void respond(request, response));
 
 beforeAll(async () => {
-  await new Promise<void>((resolve) => {
-    server.listen(0, "127.0.0.1", resolve);
-  });
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("no port");
+  const port = await listenAnywhere(server);
   const { fetch } = globalThis;
   // Every name leads to the small server above.
   vi.stubGlobal("fetch", async (input: string | Request, init?: RequestInit) => {
@@ -48,7 +45,7 @@ beforeAll(async () => {
     headers.set("x-host", url.host);
     const { method } = request;
     const body = method === "PUT" ? await request.arrayBuffer() : null;
-    return fetch(`http://127.0.0.1:${address.port}${url.pathname}`, { method, headers, body });
+    return fetch(`http://127.0.0.1:${port}${url.pathname}`, { method, headers, body });
   });
 });
 beforeEach(() => {

@@ -25,7 +25,7 @@ function keepChanges(before: unknown, after: unknown): unknown {
 }
 
 /** For every list that comes in pages. */
-export const pages = {
+const pages = {
   initialPageParam: undefined as string | undefined,
   getNextPageParam: ({ next }: { next: string | null }) => next ?? undefined,
   structuralSharing: keepChanges,

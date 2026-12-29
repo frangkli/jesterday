@@ -13,7 +13,7 @@ const REACH = 8;
 /** Of the line. Less, and the name of a month would touch the one before it. */
 const ROOM = 0.056;
 
-export interface Mark {
+interface Mark {
   id: string;
   dueAt: string;
   /** On its way out, together with its row. */

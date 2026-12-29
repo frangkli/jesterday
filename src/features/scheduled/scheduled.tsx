@@ -12,7 +12,7 @@ import { Rows } from "#/features/feed/rows.tsx";
 import { isGone } from "#/lib/cache.ts";
 import { cn } from "#/lib/cn.ts";
 import { formatDistance, formatTime, formatWeekday } from "#/lib/dates.ts";
-import { scrollBehavior, settle } from "#/lib/motion.ts";
+import { scrollBehavior, unfolding } from "#/lib/motion.ts";
 import { plural } from "#/lib/plural.ts";
 import { useDropRepost, useIsDeleting, useIsUnreposting } from "#/lib/posts.ts";
 import { scheduledQuery } from "#/lib/queries.ts";
@@ -154,13 +154,7 @@ function ScheduledRow({ item }: { item: Shown }) {
     <div ref={place}>
       <AnimatePresence initial={false} onExitComplete={onClosed}>
         {!isGoing && (
-          <m.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={settle}
-            className="overflow-y-clip"
-          >
+          <m.div {...unfolding} className="overflow-y-clip">
             <WaitingRow item={shown} />
           </m.div>
         )}

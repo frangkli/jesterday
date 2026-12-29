@@ -58,7 +58,7 @@ const boxOf = (element: Element): Box => {
 };
 
 /** The same photo can be on the page twice, so the one in sight comes first. */
-export function thumbnailOf(id: string | null) {
+function thumbnailOf(id: string | null) {
   const all = [...document.querySelectorAll<HTMLElement>(`[data-photo="${id}"]`)];
   const isInSight = (element: HTMLElement) => {
     const { top, bottom } = element.getBoundingClientRect();
