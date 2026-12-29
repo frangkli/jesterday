@@ -238,8 +238,10 @@ export function useCamera(options: CameraOptions) {
     scale,
     isClose,
     goHome: (transition: Transition) => lookAt(HOME, transition),
-    zoomBy: (factor: number) =>
-      lookAt(zoomAt({ x: 0, y: 0 }, view.current.zoom * factor, view.current), settle),
+    zoomBy: (factor: number) => {
+      const zoom = clamp(view.current.zoom * factor, 1, MOST_ZOOM);
+      lookAt(zoomAt({ x: 0, y: 0 }, zoom, view.current), settle);
+    },
     handlers: {
       onPointerDown,
       onPointerMove,
