@@ -51,8 +51,11 @@ async function insist<File>(fetch: () => Promise<File>, pause = 1_000): Promise<
   return insist(fetch, Math.min(pause * 2, 30_000));
 }
 
+let startMoving = () => {};
 /** Settles once there is something that moves. */
-const { promise: moving, resolve: startMoving } = Promise.withResolvers<void>();
+const moving = new Promise<void>((resolve) => {
+  startMoving = resolve;
+});
 const loadMotion = async () => {
   await moving;
   return (await insist(() => import("#/lib/motion-features.ts"))).default;
