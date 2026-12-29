@@ -27,7 +27,10 @@ test("the welcome page reads without a script, and comes alive without a complai
 
 test("what someone writes before they sign up is in the composer afterwards", async ({ page }) => {
   await open(page, "/");
-  await yourLine(page).fill("is it still snowing");
+  // Anywhere in its line is a place to start writing, also far from the words.
+  const line = (await page.getByRole("listitem").first().boundingBox())!;
+  await page.mouse.click(line.x + line.width - 200, line.y + 20);
+  await page.keyboard.type("is it still snowing");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Sign in to post it" })).toBeVisible();
   await expect(page.getByText("is it still snowing")).toBeVisible();

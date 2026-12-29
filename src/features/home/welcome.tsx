@@ -6,6 +6,7 @@ import { postLink } from "#/features/feed/row.tsx";
 import { useClock } from "#/lib/clock.ts";
 import { cn } from "#/lib/cn.ts";
 import { formatDay, monthFromNow } from "#/lib/dates.ts";
+import { focusAtEnd } from "#/lib/focus-at-end.ts";
 import { quick } from "#/lib/motion.ts";
 import { useTypedEarly } from "#/lib/typed-early.ts";
 import { isBlank, MAX_WEIGHT } from "#/shared/text.ts";
@@ -85,12 +86,10 @@ export function Welcome({ arrivals }: { arrivals: Arrival[] }) {
           </li>
         ))}
       </ul>
-      <Link
-        to="/about"
-        className="hit my-10 self-start rounded-[3px] text-14 text-ink-3 hover-fade hover:text-ink"
-      >
-        How it works
-      </Link>
+      <p className="*:hit my-10 flex gap-6 text-14 text-ink-3 *:rounded-[3px] *:hover-fade *:hover:text-ink">
+        <Link to="/about">How it works</Link>
+        <Link to="/search">Look around</Link>
+      </p>
     </main>
   );
 }
@@ -174,7 +173,15 @@ function YourLine() {
   };
 
   return (
-    <form onSubmit={post} className={cn(columns, "border-t border-line py-5 max-tablet:py-4")}>
+    <form
+      onSubmit={post}
+      // The field is only as wide as its words, and looks as wide as the page.
+      onClick={({ target }) => {
+        if (target instanceof Element && !target.closest("button, textarea"))
+          focusAtEnd(field.current);
+      }}
+      className={cn(columns, "cursor-text border-t border-line py-5 max-tablet:py-4")}
+    >
       <span className={cn(dateText, "text-ink-3")}>{first}</span>
       <div className={wordsCell}>
         <div
