@@ -43,9 +43,10 @@ export async function check(ask = fetch) {
 
   async function site() {
     const answer = await get(new URL("/health", APP_URL));
-    if ((await answer.text()) !== "ok")
+    const words = await answer.text();
+    if (!answer.ok || !words.startsWith("ok"))
       return ["Something answers, but it isn’t this site, or posts are not going out."];
-    return [];
+    return words === "ok" ? [] : ["Some posts are late. The log says which and why."];
   }
 
   async function keys() {
