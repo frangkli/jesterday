@@ -64,7 +64,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   staleTime: Number.POSITIVE_INFINITY,
   // What was on someone's pages must not come back from the browser's memory once they signed out.
   headers: ({ match }) =>
-    match.context.me.person ? { "cache-control": "private, no-store" } : undefined,
+    match.context.me?.person ? { "cache-control": "private, no-store" } : undefined,
   head: () => ({
     meta: [
       { charSet: "utf-8" },
