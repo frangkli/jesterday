@@ -1,9 +1,9 @@
 import { CSPProvider } from "@base-ui/react/csp-provider";
 import type { QueryClient } from "@tanstack/react-query";
 import {
+  Asset,
   CatchBoundary,
   createRootRouteWithContext,
-  HeadContent,
   Outlet,
   type ParsedLocation,
   redirect,
@@ -11,6 +11,7 @@ import {
   Scripts,
   useHydrated,
   useRouter,
+  useTags,
 } from "@tanstack/react-router";
 import { LazyMotion, MotionConfig } from "motion/react";
 import {
@@ -102,6 +103,28 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   component: Root,
 });
 
+/**
+ * What HeadContent does, but that asks for the scripts at the lowest priority, so on a slow connection
+ * a page full of photos could be read long before it could be used. What is needed to read comes first.
+ */
+function Head() {
+  const { nonce } = useRouter().options.ssr ?? {};
+  const tags = useTags();
+  const isScript = ({ attrs }: (typeof tags)[number]) => attrs?.rel === "modulepreload";
+  return (
+    <>
+      {tags
+        .filter((tag) => !isScript(tag))
+        .map((tag) => (
+          <Asset key={JSON.stringify(tag)} {...tag} nonce={nonce} />
+        ))}
+      {tags.filter(isScript).map(({ attrs }) => (
+        <link key={attrs?.href} rel="modulepreload" href={attrs?.href} nonce={nonce} />
+      ))}
+    </>
+  );
+}
+
 /** Around every page, also one that failed. */
 function Document({ children }: { children: ReactNode }) {
   const theme = readTheme();
@@ -113,7 +136,7 @@ function Document({ children }: { children: ReactNode }) {
         <meta name="theme-color" content={themeColor(theme)} suppressHydrationWarning />
         <ScriptOnce>{START_SCRIPT}</ScriptOnce>
         <ScriptOnce>{REMEMBER_CLICK}</ScriptOnce>
-        <HeadContent />
+        <Head />
       </head>
       <body>
         {children}
