@@ -48,7 +48,7 @@ test("broken leftovers in the browser break no page, and nobody has to stay sign
       localStorage.setItem(`draft-1 ${mine} 0123456789abcdef`, '{"at":1,"dra');
       localStorage.setItem(`recent-searches ${mine}`, '[{"words":"bread"}]');
       sessionStorage.setItem(`reply-1 ${answered}`, '{"text":null}');
-      sessionStorage.setItem("came-from", '"/about"');
+      sessionStorage.setItem("came-from", '{"hre');
     },
     [person.id, id],
   );
