@@ -27,7 +27,7 @@ Do this first, because the site doesn’t start without Clerk’s keys. All of i
 6. On the same page, turn **Password** off. Leave everything else off too. The site asks for handles and names itself.
 7. The page **API keys** has the **Publishable Key**, the **Secret Key** and the **JWKS Public Key**. These go into your settings below.
 
-Only for people you know? On the page **Access mode**, select **Invite-only**, then **Save**.
+Only for people you know? On the page **Access mode**, select **Invite-only**, then **Save**. Then add them, and yourself, on the page **Users** with **Create user**. They sign in with the email address you typed there.
 
 Only trying it out? The keys of the development instance work without steps 2, 3 and 4. They begin with `pk_test_` and `sk_test_`, and are for 100 people at most.
 
