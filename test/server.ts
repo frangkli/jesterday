@@ -33,8 +33,10 @@ export async function startServer(env: Record<string, string>) {
       PORT: String(port),
       ...env,
     },
-    stdio: ["ignore", "ignore", "inherit"],
+    stdio: ["ignore", "ignore", "pipe"],
   });
+  // Through the console, so it only shows under a test that fails. Some break the server on purpose.
+  child.stderr.on("data", (words: Buffer) => console.error(words.toString()));
   children.push(child);
   // Not `expect.poll`, which only works inside a test.
   await vi.waitFor(async () => expect((await fetch(`${url}/health`)).status).toBe(200), {
