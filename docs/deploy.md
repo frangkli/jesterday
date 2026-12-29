@@ -51,7 +51,7 @@ X moves and renames things now and then. If something isn’t where this says, l
 
 Point the domain at the server first: an `A` record with its address, and an `AAAA` record if it has an IPv6 address too. If there is a firewall in front of it, open the ports 80 and 443.
 
-Install [Docker](https://docs.docker.com/engine/install/) if it isn’t there:
+Install [Docker](https://docs.docker.com/engine/install/) if `docker --version` doesn’t say 25 or more:
 
 ```sh
 curl -fsSL https://get.docker.com | sh
