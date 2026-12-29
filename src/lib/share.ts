@@ -49,7 +49,8 @@ export function sharedPost({ author, kind, parts, sensitive, writtenAt }: PlainP
   return {
     type: "article",
     title: `${author.name} (@${author.handle})`,
-    words: [start, written].filter(Boolean).join(" · "),
+    // The day first, because chats cut off the end.
+    words: [written, start].filter(Boolean).join(" · "),
     picture: picture ?? author.avatar ?? SITE.picture,
     isWide: picture !== null || author.avatar === null,
   };

@@ -120,7 +120,7 @@ function Notices({ tab }: { tab: Tab }) {
     return (
       <Empty title="Nothing yet">
         {tab === "all"
-          ? "When someone likes, reposts or answers something of yours, you’ll hear it here. And when a post of yours goes out."
+          ? "You’ll hear it here when a post of yours goes out, and when someone likes, reposts or answers it."
           : "When someone mentions or answers you, you’ll find it here."}
       </Empty>
     );

@@ -26,7 +26,7 @@ export function Appearance() {
             className="peer sr-only"
           />
           {/* The line lies over the drawing. Around it, white would shine through between the two. */}
-          <span className="relative block h-26 overflow-hidden rounded-xl forced-color-adjust-none peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-focus after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_1px_var(--ring-strong)] peer-checked:after:shadow-[inset_0_0_0_2px_var(--ink)] max-tablet:h-21 forced-colors:peer-checked:outline-2 forced-colors:peer-checked:outline-[Highlight]">
+          <span className="relative block h-26 overflow-hidden rounded-xl forced-color-adjust-none peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-focus after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_1px_var(--ring-strong)] peer-checked:after:shadow-[inset_0_0_0_2px_var(--ink)] forced-colors:peer-checked:outline-2 forced-colors:peer-checked:outline-[Highlight]">
             {value === "system" ? (
               <>
                 {/* Each only draws its half, or one would shine through along the edge of the other. */}
