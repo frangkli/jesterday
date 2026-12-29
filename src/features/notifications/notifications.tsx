@@ -15,6 +15,7 @@ import { api, orpc } from "#/lib/api.ts";
 import { cn } from "#/lib/cn.ts";
 import { refreshMe, useMe } from "#/lib/me.ts";
 import { notificationsQuery, startAgain } from "#/lib/queries.ts";
+import { explain } from "#/lib/query-client.ts";
 import { toast } from "#/lib/toast.ts";
 import type { Notification } from "#/shared/contract.ts";
 import { Empty } from "#/ui/empty.tsx";
@@ -104,8 +105,8 @@ function NewNotices({ tab }: { tab: Tab }) {
       for (const item of first.items) item.unread ||= item.at > asOf;
       goToTop();
       await startAgain(client, query, first);
-    } catch {
-      toast("Your notifications didn’t load. Check your connection.", undefined, "note");
+    } catch (error) {
+      toast(explain(error, "Your notifications didn’t load."), undefined, "note");
     }
   };
   return <NewButton count={data.count} people={data.people} onPress={() => void show()} />;
