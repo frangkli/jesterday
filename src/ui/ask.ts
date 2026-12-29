@@ -10,7 +10,7 @@ export interface Question {
   onConfirm: () => void;
 }
 
-/** The dialog itself is in dialog.tsx, which the page doesn’t wait for. */
+/** The dialog itself is in dialog.tsx, which the page doesn't wait for. */
 export const question = AlertDialog.createHandle<Question>();
 
 /** Asks before doing something that can't be undone. */

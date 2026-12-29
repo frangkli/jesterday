@@ -4,7 +4,7 @@ export function PeopleSkeleton({ count = 6 }: { count?: number }) {
     <div role="status" aria-label="Loading people">
       {Array.from({ length: count }, (_, index) => (
         <div
-          // oxlint-disable-next-line react/no-array-index-key -- identical placeholders
+          // oxlint-disable-next-line react/no-array-index-key -- Identical placeholders.
           key={index}
           // As tall as someone with one line about them.
           className="flex h-15.5 items-center gap-3 max-tablet:px-4"

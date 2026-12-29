@@ -1,18 +1,17 @@
 import type { CSSProperties } from "react";
 
+interface PassingDaysProps {
+  days: string[];
+  /** In milliseconds. */
+  delay: number;
+}
+
 /**
  * A date that runs through the days on its way to the last one, like a counter that is wound on.
  * It is all in the HTML and moved by the stylesheet, so it plays without waiting for a script, and
  * where nothing should move it simply is the last day.
  */
-export function PassingDays({
-  days,
-  delay,
-}: {
-  days: string[];
-  /** In milliseconds. */
-  delay: number;
-}) {
+export function PassingDays({ days, delay }: PassingDaysProps) {
   const last = days.at(-1);
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- React has no type for these.
   const style = { "--delay": `${delay}ms`, "--steps": days.length - 1 } as CSSProperties;
@@ -20,8 +19,7 @@ export function PassingDays({
     <span className="passing-days" style={style}>
       <span aria-hidden>
         {days.slice(0, -1).map((day, index) => (
-          // They never change places.
-          // oxlint-disable-next-line react/no-array-index-key
+          // oxlint-disable-next-line react/no-array-index-key -- They never change places.
           <span key={index} className="passing-day">
             {day}
           </span>

@@ -2,7 +2,7 @@ import { Toast } from "@base-ui/react/toast";
 
 import type { Clock } from "./dates.ts";
 
-/** What is said is shown by toaster.tsx, which the page doesn’t wait for. */
+/** What is said is shown by toaster.tsx, which the page doesn't wait for. */
 export const manager = Toast.createToastManager<{ wait?: Wait }>();
 
 /** Something that starts to wait, or that has arrived. It is shown as a line between the two days. */

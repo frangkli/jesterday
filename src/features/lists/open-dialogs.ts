@@ -1,7 +1,7 @@
 import type { List, Person } from "#/shared/contract.ts";
 import { createDialog } from "#/ui/dialog-handle.ts";
 
-// What is in them is in list-dialogs.tsx, which the page doesn’t wait for.
+// What is in them is in list-dialogs.tsx, which the page doesn't wait for.
 
 /** Which of your lists someone is in. */
 export const listPicker = createDialog<Person>();

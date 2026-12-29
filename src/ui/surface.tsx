@@ -1,11 +1,11 @@
-import { createContext, use } from "react";
+import { createContext, type ReactNode, use } from "react";
 
 import { cn } from "#/lib/cn.ts";
 
 const InDialog = createContext(false);
 
 /** Wraps what is in a dialog, so menus that open from it know they are one layer higher. */
-export const DialogSurface = ({ children }: { children: React.ReactNode }) => (
+export const DialogSurface = ({ children }: { children: ReactNode }) => (
   <InDialog value={true}>{children}</InDialog>
 );
 

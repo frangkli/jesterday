@@ -22,12 +22,12 @@ export interface Fold {
 }
 
 const folds = new Map<string, Fold>();
-const shown = createOutside();
+const foldsShown = createOutside();
 
-function set(postId: string, fold?: Fold) {
+function setFold(postId: string, fold?: Fold) {
   if (fold) folds.set(postId, fold);
   else folds.delete(postId);
-  shown.changed();
+  foldsShown.changed();
 }
 
 /**
@@ -35,11 +35,11 @@ function set(postId: string, fold?: Fold) {
  * The line opens at once, so the page moves only once, and its words come when that is certain.
  */
 export function foldPost(postId: string, fold: Fold, change: (onDone: () => void) => void) {
-  if (!folds.has(postId)) set(postId, { ...fold, isWaiting: true });
-  change(() => set(postId, fold));
+  if (!folds.has(postId)) setFold(postId, { ...fold, isWaiting: true });
+  change(() => setFold(postId, fold));
 }
 
-export const useFold = (postId: string) => shown.useValue(() => folds.get(postId), undefined);
+export const useFold = (postId: string) => foldsShown.useValue(() => folds.get(postId), undefined);
 
 const LINE_MS = 7_000;
 const MENU_LEAVES_MS = 200;
@@ -60,7 +60,7 @@ export function FoldLine({ postId, fold }: { postId: string; fold: Fold }) {
 
   useEffect(() => {
     if (isHeld) return;
-    const timer = setTimeout(() => set(postId), LINE_MS);
+    const timer = setTimeout(() => setFold(postId), LINE_MS);
     return () => clearTimeout(timer);
   }, [postId, isHeld]);
 
@@ -79,7 +79,7 @@ export function FoldLine({ postId, fold }: { postId: string; fold: Fold }) {
   useEffect(
     () => () => {
       if (!isUndone.current) return;
-      set(postId);
+      setFold(postId);
       focusPost(postId);
     },
     [postId],

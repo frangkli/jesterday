@@ -13,14 +13,13 @@ import { Button, TextButton } from "#/ui/button.tsx";
 
 import { StepTitle } from "./frame.tsx";
 
-/** The one thing nobody else can have, so it comes first. It makes the profile. */
-export function HandleStep({
-  suggestion,
-  onDone,
-}: {
+interface HandleStepProps {
   suggestion: NonNullable<Me["setup"]>;
   onDone: () => void;
-}) {
+}
+
+/** The one thing nobody else can have, so it comes first. It makes the profile. */
+export function HandleStep({ suggestion, onDone }: HandleStepProps) {
   const client = useQueryClient();
   const me = useMe();
   const note = useId();

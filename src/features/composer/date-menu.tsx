@@ -1,6 +1,6 @@
 import { Drawer } from "@base-ui/react/drawer";
 import { Popover } from "@base-ui/react/popover";
-import { useEffect, useRef, useState, type ReactElement, type RefObject } from "react";
+import { type ReactElement, type RefObject, useEffect, useRef, useState } from "react";
 
 import { MOD } from "#/lib/keys.ts";
 import { useLayer } from "#/lib/layers.ts";
@@ -86,7 +86,7 @@ export function DateMenu({
       Math.max(roomBelow, roomAbove) >= tallest ||
       (mayCover && innerHeight >= tallest + 2 * MARGIN);
     const side = roomBelow >= tallest || roomBelow >= roomAbove ? "bottom" : "top";
-    // oxlint-disable-next-line react/set-state-in-effect -- it depends on where things are on screen
+    // oxlint-disable-next-line react/set-state-in-effect -- It depends on where things are on the screen.
     setPlace(isPhone || !fits ? "sheet" : side);
   }, [open, anchor, below.side, above.side, mayCover, isPhone]);
 

@@ -23,7 +23,7 @@ export function FeedSkeleton({ count = 5, hasPhotos = true }: FeedSkeletonProps)
     <div role="status" aria-label="Loading posts">
       {Array.from({ length: count }, (_, index) => (
         <div
-          // oxlint-disable-next-line react/no-array-index-key -- identical placeholders
+          // oxlint-disable-next-line react/no-array-index-key -- Identical placeholders.
           key={index}
           className={rowFrame}
           style={{ opacity: 1 - index * 0.16 }}

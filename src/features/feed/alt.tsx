@@ -9,7 +9,7 @@ export const fillClass = "size-full rounded-[inherit] object-cover dark:brightne
 export const badgeClass =
   "rounded-[5px] bg-black/60 px-1.5 text-11 leading-5 font-medium text-white tabular-nums select-none";
 
-/** What is in it is shown by alt-card.tsx, which the page doesn’t wait for. */
+/** What is in it is shown by alt-card.tsx, which the page doesn't wait for. */
 export const altCard = Popover.createHandle<string>();
 
 /** Opens what its author wrote for people who can't see it. */

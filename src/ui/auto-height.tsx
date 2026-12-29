@@ -1,5 +1,5 @@
 import { animate, useMotionValue, useReducedMotion } from "motion/react";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { settle } from "#/lib/motion.ts";
 

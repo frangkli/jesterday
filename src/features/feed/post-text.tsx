@@ -36,8 +36,7 @@ function marked(text: string, words: string[]): ReactNode {
         piece
       ) : (
         <mark
-          // Pieces of one text never change places.
-          // oxlint-disable-next-line react/no-array-index-key
+          // oxlint-disable-next-line react/no-array-index-key -- They never change places.
           key={index}
           className="rounded-[3px] bg-fill-strong text-inherit shadow-[0_0_0_1.5px_var(--fill-strong)]"
         >

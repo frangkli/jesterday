@@ -47,7 +47,7 @@ export function NoticeRow({ item: notice }: { item: Notification }) {
     case "mention":
     case "quote":
     case "post":
-      return <Answer notice={notice} kind={notice.kind} />;
+      return <AnswerNotice notice={notice} kind={notice.kind} />;
     case "like":
     case "repost":
     case "follow":
@@ -220,19 +220,17 @@ const SAID = {
 } as const;
 
 /** Their own words are what you came for, and answering them is what comes next. */
-function Answer({ notice, kind }: { notice: Notification; kind: keyof typeof SAID }) {
+function AnswerNotice({ notice, kind }: { notice: Notification; kind: keyof typeof SAID }) {
   return notice.post && <AnswerRow notice={notice} post={notice.post} words={SAID[kind]} />;
 }
 
-function AnswerRow({
-  notice,
-  post: cached,
-  words,
-}: {
+interface AnswerRowProps {
   notice: Notification;
   post: Post;
   words: string;
-}) {
+}
+
+function AnswerRow({ notice, post: cached, words }: AnswerRowProps) {
   const post = usePending(cached);
   const { author, parts } = post;
   return (

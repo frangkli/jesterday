@@ -41,7 +41,7 @@ export function Toaster({ isRaised }: ToasterProps) {
 function Toasts() {
   const { toasts } = Toast.useToastManager<{ wait?: Wait }>();
   return toasts.map((shown, index) => {
-    // Always, see toast.ts.
+    // It always is, see toast.ts.
     const words = typeof shown.title === "string" ? shown.title : "";
     // New ones come first, and stand on top of the others. So none moves away from under a finger.
     const below = toasts

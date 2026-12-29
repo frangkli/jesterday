@@ -62,7 +62,7 @@ function GifFile({ gif }: { gif: Media }) {
 
   useEffect(() => {
     const drawn = async () => {
-      // Fails for a file that didn’t load, and then there is nothing to pause.
+      // Fails for a file that didn't load, and then there is nothing to pause.
       await image.current?.decode();
       if (image.current)
         still.current?.getContext("2d")?.drawImage(image.current, 0, 0, gif.width, gif.height);

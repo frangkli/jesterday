@@ -91,7 +91,7 @@ test("a photo that is pulled away quickly stays in its row, and in its new place
   await photos.first().hover();
   await page.mouse.down();
   await page.mouse.move(1270, 300, { steps: 4 });
-  // The one in hand doesn’t make the page wider.
+  // The one in hand doesn't make the page wider.
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(1280);
   await page.mouse.up();

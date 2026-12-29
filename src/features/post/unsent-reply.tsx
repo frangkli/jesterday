@@ -4,7 +4,7 @@ import { useReplyDraft } from "#/state/reply-drafts.ts";
 import { Avatar } from "#/ui/avatar.tsx";
 import { Button } from "#/ui/button.tsx";
 
-/** What someone was writing when the post was deleted. It can’t be sent any more, only taken along. */
+/** What someone was writing when the post was deleted. It can't be sent any more, only taken along. */
 export function UnsentReply({ postId }: { postId: string }) {
   const { person: me } = useMe();
   const { text } = useReplyDraft(postId);

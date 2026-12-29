@@ -127,7 +127,7 @@ function Gifs({ klipyKey, q, onPick }: GifsProps) {
 const Skeleton = ({ count = 9 }: { count?: number }) => (
   <div role="status" aria-label="Loading GIFs" className={`${grid} mt-1 first:mt-0`}>
     {Array.from({ length: count }, (_, index) => (
-      // oxlint-disable-next-line react/no-array-index-key -- identical placeholders
+      // oxlint-disable-next-line react/no-array-index-key -- Identical placeholders.
       <span key={index} className={`skeleton ${cell}`} />
     ))}
   </div>

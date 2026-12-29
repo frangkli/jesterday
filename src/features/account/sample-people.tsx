@@ -30,7 +30,7 @@ export function SamplePeople({ next }: { next: string }) {
           </li>
         )) ??
           Array.from({ length: SHOWN }, (_, index) => (
-            // oxlint-disable-next-line react/no-array-index-key -- identical placeholders
+            // oxlint-disable-next-line react/no-array-index-key -- Identical placeholders.
             <li key={index} className="flex h-12 items-center gap-3 px-2">
               <span className="skeleton size-8 rounded-full" />
               <span className="skeleton h-2.5 w-36 rounded-full" />

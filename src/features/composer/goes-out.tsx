@@ -5,7 +5,7 @@ import { type Draft, updateDraft } from "#/state/draft.ts";
 
 import { ReplyPolicyMenu } from "./reply-policy.tsx";
 
-/** What Post will do, in a sentence: when it goes out, who can reply, and that it can’t be changed. */
+/** What Post will do, in a sentence: when it goes out, who can reply, and that it can't be changed. */
 export function GoesOut({ draft, due }: { draft: Draft; due: Date }) {
   const clock = useClock();
   // It takes a while to finish some drafts.

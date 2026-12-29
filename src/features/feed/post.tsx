@@ -281,7 +281,7 @@ export function PartWords({ part }: { part: Part | undefined }) {
   return plainWords(withoutLink(part) || part.text, part.media)
     .split(/(\B[@#$]\w+)/)
     .map((piece, index) =>
-      // oxlint-disable-next-line react/no-array-index-key -- pieces of one text never change places
+      // oxlint-disable-next-line react/no-array-index-key -- They never change places.
       index % 2 === 0 ? piece : <bdi key={index}>{piece}</bdi>,
     );
 }

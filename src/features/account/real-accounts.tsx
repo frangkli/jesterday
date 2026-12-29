@@ -195,18 +195,15 @@ function SendAgain({ onPress }: { onPress: () => void }) {
   );
 }
 
-/** What went wrong, right below the thing it is about. Its line is always there, so nothing jumps. */
-function Note({
-  id,
-  flow: { problem },
-  about,
-  children,
-}: {
+interface NoteProps {
   id?: string;
   flow: ClerkFlow;
   about: Action[];
   children?: ReactNode;
-}) {
+}
+
+/** What went wrong, right below the thing it is about. Its line is always there, so nothing jumps. */
+function Note({ id, flow: { problem }, about, children }: NoteProps) {
   const words = problem && about.includes(problem.action) ? problem.words : undefined;
   return (
     <p

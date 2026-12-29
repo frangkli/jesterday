@@ -10,7 +10,7 @@ interface Label {
   className?: string;
 }
 
-/** The tooltip itself is in tooltip-host.tsx, which the page doesn’t wait for. */
+/** The tooltip itself is in tooltip-host.tsx, which the page doesn't wait for. */
 export const tooltip = Base.createHandle<Label>();
 
 /** Names what you rest on. Never opens by touch. */

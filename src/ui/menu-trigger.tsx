@@ -5,7 +5,7 @@ import { Tooltip } from "./tooltip.tsx";
 
 /**
  * One menu for many buttons, such as those under every post. Each button brings its `payload`. The
- * menu itself is a `SharedMenu` from menu.tsx, which the page doesn’t wait for.
+ * menu itself is a `SharedMenu` from menu.tsx, which the page doesn't wait for.
  */
 export const createMenu = Base.createHandle;
 export type MenuHandle<Payload> = ReturnType<typeof createMenu<Payload>>;

@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from "react";
+import { type KeyboardEvent, useState } from "react";
 
 import { useClock } from "#/lib/clock.ts";
 import { formatTime } from "#/lib/dates.ts";

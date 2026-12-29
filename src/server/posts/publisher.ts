@@ -15,7 +15,7 @@ let lastRound = 0;
 
 /**
  * Whether posts go out, and how many are late, whichever process should have sent them. The log says
- * which and why. A few alone don’t make the site unwell: nobody could start a version that repairs
+ * which and why. A few alone don't make the site unwell: nobody could start a version that repairs
  * them.
  */
 export async function howPublishingGoes() {

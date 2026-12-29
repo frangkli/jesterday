@@ -141,7 +141,7 @@ const NoticesSkeleton = ({ count = 8 }: { count?: number }) => (
   <div role="status" aria-label="Loading notifications">
     {Array.from({ length: count }, (_, index) => (
       <div
-        // oxlint-disable-next-line react/no-array-index-key -- identical placeholders
+        // oxlint-disable-next-line react/no-array-index-key -- Identical placeholders.
         key={index}
         className={cn(rowFrame, "pt-3.5 pb-3.5")}
         style={{ opacity: 1 - index * 0.11 }}

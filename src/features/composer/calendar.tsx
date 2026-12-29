@@ -1,6 +1,13 @@
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
-import { useEffect, useRef, useState, type KeyboardEvent, type TouchEvent } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  type TouchEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { useClock } from "#/lib/clock.ts";
 import { cn } from "#/lib/cn.ts";
@@ -343,7 +350,7 @@ interface StepButtonProps {
   label: string;
   disabled: boolean;
   onClick: () => void;
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
 function StepButton({ label, disabled, onClick, children }: StepButtonProps) {

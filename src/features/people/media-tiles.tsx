@@ -162,15 +162,13 @@ function TileButton({ post, media, corners }: Tile) {
   );
 }
 
-function Badge({
-  first,
-  count,
-  isSensitive,
-}: {
+interface BadgeProps {
   first: Media;
   count: number;
   isSensitive: boolean;
-}) {
+}
+
+function Badge({ first, count, isSensitive }: BadgeProps) {
   if (isSensitive)
     return (
       <span className="absolute inset-0 flex items-center justify-center rounded-[inherit] bg-track px-2 text-center text-13 text-ink-3">
@@ -200,7 +198,7 @@ const badge =
 const Skeleton = ({ count = 3 }: { count?: number }) => (
   <div role="status" aria-label="Loading photos" className="pt-3 max-tablet:pt-0.75">
     {Array.from({ length: count }, (_, line) => (
-      // oxlint-disable-next-line react/no-array-index-key -- identical placeholders
+      // oxlint-disable-next-line react/no-array-index-key -- Identical placeholders.
       <div key={line} className={lineClass}>
         {[0, 1, 2].map((tile) => (
           <span key={tile} className="skeleton aspect-square tablet:rounded-[3px]" />

@@ -99,7 +99,7 @@ function NewWords({ count, people, what }: Omit<NewButtonProps, "onPress">) {
  */
 export function NewPostsRow({ feed, onAway }: { feed: string; onAway: (isAway: boolean) => void }) {
   const { count, people } = useNewPosts(feed);
-  const { isRefreshing, refresh: show } = useShowNew(feed);
+  const { isRefreshing, show } = useShowNew(feed);
   const place = useRef<HTMLDivElement>(null);
   const [isAway, setAway] = useState(false);
   const onMove = useEffectEvent((next: boolean) => {
@@ -146,7 +146,7 @@ export function NewPostsRow({ feed, onAway }: { feed: string; onAway: (isAway: b
 /** For in the header, while the row above the feed is out of sight. */
 export function NewPostsButton({ feed, isAway }: { feed: string; isAway: boolean }) {
   const { count, people } = useNewPosts(feed);
-  const { refresh: show } = useShowNew(feed);
+  const { show } = useShowNew(feed);
   return (
     <NewButton
       count={isAway ? count : 0}
@@ -162,7 +162,7 @@ function useShowNew(feed: string) {
   const [isRefreshing, setRefreshing] = useState(false);
   return {
     isRefreshing,
-    refresh: () => {
+    show: () => {
       if (isRefreshing) return;
       setRefreshing(true);
       void refreshFeed(feed).then(() => setRefreshing(false));

@@ -7,7 +7,7 @@ export interface Report {
   send: (reason: ReportReason) => void;
 }
 
-/** The dialog itself is in report-dialog.tsx, which the page doesn’t wait for. */
+/** The dialog itself is in report-dialog.tsx, which the page doesn't wait for. */
 export const reportDialog = createDialog<Report>();
 
 /** Asks what is wrong with someone or something, and sends the answer. */
