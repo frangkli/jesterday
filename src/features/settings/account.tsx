@@ -46,11 +46,22 @@ function Delete() {
   const me = useMe();
   const { person } = me;
   const [typed, setTyped] = useState("");
+  /** The account is gone, and signing out didn't work. */
+  const [isLeft, setLeft] = useState(false);
   const { mutate, isPending, isSuccess, error } = useMutation({
     mutationFn: () => api.me.remove({ handle: typed }),
-    onSuccess: () => signOut(me),
+    onSuccess: async () => setLeft(!(await signOut(me))),
   });
   if (!person) return null;
+  if (isLeft)
+    return (
+      <>
+        <p>Your account is deleted. All that’s left is to sign out on this device.</p>
+        <Button onClick={() => void signOut(me)} className="mt-3 touch:h-11">
+          Sign out
+        </Button>
+      </>
+    );
   const isSure = typed.trim().replace(/^@/, "").toLowerCase() === person.handle.toLowerCase();
   const submit = (event: FormEvent) => {
     event.preventDefault();

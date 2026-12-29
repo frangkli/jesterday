@@ -32,6 +32,22 @@ test("signing out says so when it fails, also before there is a profile", async 
   await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible();
 });
 
+test("whoever deleted their account and loses the connection can still sign out", async ({
+  context,
+  page,
+}) => {
+  await signIn(context, "ruthabara");
+  await open(page, "/settings/account");
+  await page.getByLabel(/^Type ruthabara/).fill("ruthabara");
+  await page.route("/api/local", (route) => route.abort());
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  const leave = page.getByRole("button", { name: "Sign out", exact: true });
+  await expect(leave).toBeVisible();
+  await page.unroute("/api/local");
+  await leave.click();
+  await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible();
+});
+
 test("a menu that is pressed before it is there opens once it is", async ({ context, page }) => {
   await signIn(context, "remy");
   await page.route(/\/member-overlays-/, async (route) => {
