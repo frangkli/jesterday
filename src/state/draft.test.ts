@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from "vite-plus/test";
 
 import type { Media } from "#/shared/contract.ts";
 
-import { person, plainPost } from "../../test/posts.ts";
+import { plainPost } from "../../test/posts.ts";
 import {
   bringBackDraft,
   canPost,
@@ -129,30 +129,77 @@ test("one that wasn’t sent comes back with the uploads that arrived meanwhile"
 const leave = (name: string, draft: object) =>
   localStorage.setItem(`draft-1 ${name}`, JSON.stringify({ at: 1, draft }));
 
-test("a draft comes back whole after a reload", async () => {
-  write("With everything");
-  updateDraft({
-    parts: [
-      {
-        ...readDraft().parts[0]!,
-        media: [{ key: "a", shown: media("a"), saved: media("a"), alt: "A door" }],
-        closedLink: "https://example.com",
+const DOOR = {
+  id: "mxr2c8k4t6w1v9za",
+  kind: "image",
+  url: "/media/door.webp",
+  small: "/media/door-small.webp",
+  poster: null,
+  width: 480,
+  height: 720,
+  seconds: null,
+  alt: "A door",
+  color: "#7d6862",
+};
+const ADA = { id: "mw3k5p7r9t1v3x5z", handle: "ada", name: "Ada", avatar: "/media/ada.jpg" };
+
+/**
+ * One that the site wrote in December 2026. It has to stay like this: what the API gets later is
+ * missing in the drafts that people still have, and must not cost them their photos or their quote.
+ */
+const DRAFT_OF_2026 = {
+  id: "mxr2c9a1b3d5f7h9",
+  parts: [
+    {
+      key: "one",
+      text: "Look at https://example.com",
+      media: [{ key: "door", shown: DOOR, saved: DOOR, alt: "A door" }],
+      poll: null,
+      closedLink: "https://example.com",
+    },
+    {
+      key: "two",
+      text: "Tea?",
+      media: [],
+      poll: {
+        answers: [
+          { key: "yes", text: "Yes" },
+          { key: "no", text: "" },
+        ],
+        minutes: 1440,
       },
-      { ...newPart("And a poll"), poll: newPoll() },
-    ],
-    dueAt: "2027-03-01T12:00:00.000Z",
-    isTimed: true,
-    quote: plainPost("0123456789abcdef"),
-    replyPolicy: "following",
-    sensitive: true,
-    tagged: [person("ada")],
-    account: { updatedAt: "2026-12-24T00:00:00.000Z", body: "{}" },
-  });
-  const draft = readDraft();
-  leave("ada whole", draft);
-  forgetDraft(sendOff().id);
+      closedLink: null,
+    },
+  ],
+  dueAt: "2027-03-04T00:00:00.000Z",
+  isTimed: true,
+  quote: {
+    id: "mqvhkew5kk7wgjct",
+    author: ADA,
+    kind: "post",
+    parts: [{ text: "Starting Middlemarch today.", media: [], poll: null, link: null }],
+    partCount: 1,
+    writtenAt: "2026-06-26T22:11:48.197Z",
+    dueAt: "2026-12-28T22:11:48.197Z",
+    publishedAt: "2026-12-28T22:11:48.608Z",
+    replyTo: null,
+    replyPolicy: "everyone",
+    canReply: true,
+    sensitive: false,
+    tagged: [],
+    counts: { replies: 17, reposts: 0, quotes: 0, likes: 130, saves: 0, views: 3072 },
+    mine: { liked: false, saved: false, repost: null, pinned: false, muted: false },
+  },
+  replyPolicy: "following",
+  sensitive: true,
+  tagged: [ADA],
+  account: { updatedAt: "2026-12-24T00:00:00.000Z", body: "{}" },
+};
+
+test("a draft comes back whole after a reload, also when the site is a newer one", async () => {
+  leave("ada whole", DRAFT_OF_2026);
   await restoreDrafts("ada");
-  expect(readDraft()).toEqual(draft);
+  expect(readDraft()).toMatchObject(DRAFT_OF_2026);
 });
 
 test("the words come back whatever an older version left around them", async () => {
