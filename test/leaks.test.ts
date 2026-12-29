@@ -293,6 +293,10 @@ test(
       expect(rows).toEqual([]);
     }
 
+    // Nothing that ann does to it herself is said aloud either. The next test needs it to stay.
+    const { "posts.remove": _, ...others } = writes(world.as(ann), planted.post);
+    await answers(others);
+
     // A like comes last, so once it arrives everything before it would have.
     await world.as(ann).posts.like({ id: second, on: true });
     const last = { kind: "counts", posts: [{ id: second, counts: expect.anything() }] };
