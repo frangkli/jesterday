@@ -180,21 +180,30 @@ In the folder `deploy`, while the site runs:
 ./backup.sh
 ```
 
-This writes `app.dump`, the database, and `media.tar`, the photos and videos, into the folder `backup`, in place of the ones before. To have them elsewhere, name a folder: `./backup.sh /mnt/disk`. When the photos are in a bucket, `media.tar` is empty.
+This makes a folder such as `backup/2026-12-28_040000`, with `app.dump`, the database, and `media.tar`, the photos and videos. To have them elsewhere, name a folder: `./backup.sh /mnt/disk`. When the photos are in a bucket, `media.tar` is empty.
 
-Copy both to another machine, and `.env` as well. They hold everything that people keep secret here. On the server only your account can read them, so take care that it stays that way with the copies. For a backup every night, run `crontab -e` and add a line such as `0 4 * * * /root/jesterday/deploy/backup.sh`.
+For a backup every night, run `crontab -e` and add this line, with the folder where yours is:
 
-To restore, on the same server or on a new one with the same `.env`:
+```
+0 4 * * * /root/jesterday/deploy/backup.sh
+```
+
+The last seven stay, so you can go back to a day before something broke. Each has every photo and video, so they need seven times the space. `KEEP=3 ./backup.sh` keeps three, and in the line above it goes in front of the path too.
+
+Copy the folder `backup` to another machine now and then, and `.env` as well. They hold everything that people keep secret here. On the server only your account can read them, so take care that it stays that way with the copies.
+
+To restore, on the same server or on a new one with the same `.env`, look with `ls backup` which there are, and put the one you want into the first line:
 
 ```sh
+from=backup/2026-12-28_040000
 docker compose stop web
 docker compose up --wait postgres
-docker compose exec -T postgres pg_restore -U postgres -d postgres --clean --if-exists --create < backup/app.dump
-docker compose run --rm -T --no-deps web tar -C /app/media -x < backup/media.tar
+docker compose exec -T postgres pg_restore -U postgres -d postgres --clean --if-exists --create < $from/app.dump
+docker compose run --rm -T --no-deps web tar -C /app/media -x < $from/media.tar
 ./up.sh
 ```
 
-This replaces the whole database with the one from the backup. Posts that came due in the meantime go out at once. Try it once before you need it.
+This replaces the whole database with the one from the backup, so what people wrote or deleted since then is as it was on that day. Posts that came due in the meantime go out at once. Try it once before you need it.
 
 ### On Railway
 
@@ -250,5 +259,5 @@ This is your site, with your rules. The [licence](../LICENSE) comes without any 
 - **Privacy.** The database has what people wrote, whom they follow, mute, block and report, and what they liked. Email addresses are at Clerk. KLIPY sees who looks at a GIF. The log can have addresses of visitors. Many countries want a page that says all this.
 - **Posts that wait.** The site keeps them secret from everyone. It can’t from you: whoever can open the database can read them. So can whoever gets hold of a backup.
 - **Terms.** Say what isn’t allowed on your site, and what you do about it.
-- **Leaving.** People can delete their account in the settings, and everything they made goes with it. Your old backups still have it, so don’t keep them forever.
+- **Leaving.** People can delete their account in the settings, and everything they made goes with it. Your backups still have it, so don’t keep copies of them forever.
 - **Upgrades.** Repairs for security go into the newest version only. On GitHub, **Watch** tells you of new ones.

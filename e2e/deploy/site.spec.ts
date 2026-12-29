@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
@@ -127,14 +127,22 @@ test("someone signs in and posts a photo, which outlives the server until it is 
   const address = page.url();
   await page.goto("about:blank"); // Caddy waits for whoever is connected.
   // The server is lost, and a new one gets what the backup has.
-  await run("deploy/backup.sh", [path.join(folder, "backup")], { env });
-  expect((await stat(path.join(folder, "backup/app.dump"))).mode & 0o077).toBe(0);
+  const backups = path.join(folder, "backup");
+  const older = Array.from({ length: 8 }, (_, day) => `2026-01-0${day + 1}_040000`);
+  for (const name of older) await mkdir(path.join(backups, name), { recursive: true });
+  await run("deploy/backup.sh", [backups], { env });
+  const [latest = "", ...others] = (await readdir(backups)).toSorted().toReversed();
+  expect(others).toEqual(older.slice(2).toReversed());
+  expect((await stat(path.join(backups, latest, "app.dump"))).mode & 0o077).toBe(0);
+  const from = `from=backup/${latest}`;
   await compose("down", "--volumes");
   await compose("up", "--wait", "postgres");
   await shell(
-    "docker compose exec -T postgres pg_restore -U postgres -d postgres --clean --if-exists --create < backup/app.dump",
+    `${from}; docker compose exec -T postgres pg_restore -U postgres -d postgres --clean --if-exists --create < $from/app.dump`,
   );
-  await shell("docker compose run --rm -T --no-deps web tar -C /app/media -x < backup/media.tar");
+  await shell(
+    `${from}; docker compose run --rm -T --no-deps web tar -C /app/media -x < $from/media.tar`,
+  );
   // Every container is a new one after this, and only the volumes are the same.
   await compose("down");
   await up();
