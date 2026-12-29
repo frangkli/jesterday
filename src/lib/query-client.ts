@@ -15,11 +15,19 @@ declare module "@tanstack/react-query" {
 /** The server answered, and asking again would get the same answer. */
 export const isFinal = (error: unknown) => error instanceof ORPCError && error.status < 500;
 
-/** Whose fault it is that something failed, and what helps. Without any answer it is the connection. */
-export const whyFailed = (error: unknown) =>
-  error instanceof ORPCError
-    ? "It’s on our side. Try again in a moment."
-    : "Check your connection.";
+/** What Chrome, Firefox and Safari say when no answer came, also about a file of our own. */
+const NO_ANSWER = /\b(fetch|network|internet|load|import)/i;
+
+/** Whose fault it is that something failed, and what helps. Anything we don't know is our mistake. */
+export function whyFailed(error: unknown) {
+  const words = error instanceof Error ? error.message : "";
+  // What the server said is all that is left of an error that came with the page. See logFailure.
+  const [number] = /\d{8}$/.exec(words) ?? [];
+  if (number) return `It’s on our side (error ${number}). Try again in a moment.`;
+  return NO_ANSWER.test(words)
+    ? "Check your connection."
+    : "It’s on our side. Try again in a moment.";
+}
 
 /** What to tell someone: the server's own words when it refused, otherwise what failed, and why. */
 export const explain = (error: unknown, failed: string) =>

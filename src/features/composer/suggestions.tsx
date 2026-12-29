@@ -31,7 +31,6 @@ export function tokenBefore(text: string): Token | null {
 
 /** As many as fit without scrolling. */
 const SHOWN = 6;
-const PAUSE_MS = 250;
 
 interface Suggestion {
   /** What it puts in the text. */
@@ -47,7 +46,7 @@ function useMatches(token: Token | null): Suggestion[] {
   const { kind, words = "" } = token ?? {};
   // The first letter is looked up at once, and the rest once someone pauses.
   const [first = ""] = words;
-  const q = usePaused(words, PAUSE_MS) || first;
+  const q = usePaused(words) || first;
   const people = useQuery({
     ...orpc.people.find.queryOptions({ input: { q } }),
     enabled: kind === "@" && q !== "",

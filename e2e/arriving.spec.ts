@@ -50,17 +50,66 @@ test("what someone writes before they sign up is in the composer afterwards", as
   await expect(page.getByText("Newcomer").first()).toBeAttached();
 });
 
-test("what is typed while the page still loads is not lost", async ({ page }) => {
+/** As on a slow connection: what makes the page work only comes with the function this returns. */
+async function holdScripts(page: Page) {
+  const { promise, resolve } = Promise.withResolvers<void>();
   await page.route("**/assets/*.js", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await promise;
     await route.continue();
   });
+  return resolve;
+}
+
+test("what is typed while the page still loads is not lost", async ({ page }) => {
+  const letThrough = await holdScripts(page);
   await page.goto("/", { waitUntil: "commit" });
   await yourLine(page).fill("quick fingers");
+  letThrough();
   // Only comes with the script.
   await expect(page.getByRole("button", { name: "Post", exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Notifications" })).toBeAttached();
   await expect(yourLine(page)).toHaveValue("quick fingers");
+});
+
+test("a like that comes before the page is alive still counts, and only once", async ({
+  page,
+  context,
+}) => {
+  await signIn(context, "remy");
+  const letThrough = await holdScripts(page);
+  await page.goto("/kofimensah", { waitUntil: "commit" });
+  const like = postsOf(page)
+    .first()
+    .getByRole("button", { name: /^(Like|Unlike)/ });
+  const before = await like.getAttribute("aria-label");
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/like")) sent.push(request.method());
+  });
+  // Twice, because nothing seemed to happen.
+  await like.click();
+  await like.click();
+  letThrough();
+  await expect(like).not.toHaveAttribute("aria-label", before!);
+  await expect(page.getByRole("region", { name: "Notifications" })).toBeAttached();
+  expect(sent).toEqual(["PUT"]);
+});
+
+test("what someone types before the composer opens is in it, and is no shortcut", async ({
+  page,
+  context,
+}) => {
+  await signIn(context, "remy");
+  const letThrough = await holdScripts(page);
+  await page.goto("/compose?text=Well%2C", { waitUntil: "commit" });
+  await expect(page.getByRole("main")).toBeVisible();
+  // N opens the composer, and G and H together go home.
+  await page.keyboard.type(" nothing");
+  letThrough();
+  const field = page.getByRole("textbox", { name: "Write a post" });
+  await expect(field.last()).toBeFocused();
+  await page.keyboard.type(" yet");
+  await expect(field.last()).toHaveValue("Well, nothing yet");
 });
 
 test("a page of a post that waits or is gone says nothing about it", async ({ page, request }) => {

@@ -76,6 +76,7 @@ From `src/shell` down to `src/lib` each folder may import the ones below it, and
 - A dialog is a `SharedDialog` with a handle from `createDialog`. When closing would lose something, what is in it says so with `useUnsaved`. For a yes or no there is `ask`.
 - Everything that opens over a page calls `useLayer`, so the browser's Back button closes it. What leans on the inside of the router, such as its names in the browser's history, goes into `src/lib/history.ts`.
 - Buttons that switch something on and off are a `StateButton`.
+- The `aria-label` of a button has the words that show on it, because some people press it by saying them.
 - What comes and goes while someone writes is an `Unfold`, and a box that follows the height of what is in it an `AutoHeight`. They go together.
 
 ### Looks and words

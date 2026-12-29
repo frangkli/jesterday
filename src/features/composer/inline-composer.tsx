@@ -4,6 +4,7 @@ import { useClock } from "#/lib/clock.ts";
 import { cn } from "#/lib/cn.ts";
 import { formatDayShort, monthFromNow } from "#/lib/dates.ts";
 import { useMe } from "#/lib/me.ts";
+import { explain } from "#/lib/query-client.ts";
 import { toast } from "#/lib/toast.ts";
 import { useCompose } from "#/state/compose.tsx";
 import { restoreDrafts } from "#/state/draft.ts";
@@ -40,8 +41,8 @@ export function InlineComposer({ className }: { className?: string }) {
     setPressed(true);
     try {
       setLoaded(await loadComposer(personId));
-    } catch {
-      toast("This didn’t load. Check your connection.", undefined, "note");
+    } catch (error) {
+      toast(explain(error, "This didn’t load."), undefined, "note");
     }
   };
 

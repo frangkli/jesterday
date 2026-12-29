@@ -135,10 +135,11 @@ function TileButton({ post, media, corners }: Tile) {
         {contents}
       </Link>
     );
+  const label = media.length > 1 ? `Open photo 1 of ${media.length}` : "Open photo";
   return (
     <button
       type="button"
-      aria-label={first.alt ? `Open photo: ${first.alt}` : "Open photo"}
+      aria-label={first.alt ? `${label}: ${first.alt}` : label}
       onPointerEnter={lightbox.prepare}
       onFocus={lightbox.prepare}
       onClick={(event) =>

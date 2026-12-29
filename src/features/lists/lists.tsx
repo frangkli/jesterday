@@ -111,7 +111,7 @@ function Joined() {
                 onClick={() =>
                   ask({
                     title: `Leave “${list.name}”?`,
-                    body: `${list.owner.name} can add you again.`,
+                    body: `${list.owner.name} can’t add you again.`,
                     confirm: "Leave",
                     onConfirm: () => setMember(list, me, false),
                   })

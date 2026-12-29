@@ -14,3 +14,25 @@ export function useTypedEarly(
     if (typed) tell(typed);
   }, [field]);
 }
+
+/**
+ * For a page that opens the composer by itself. Whoever types before it is there means it for the
+ * composer, and not for the shortcuts of the page. This is in the first HTML, as in early-clicks.ts.
+ */
+export const KEEP_TYPED = `(()=>{
+let typed="";
+const keep=(event)=>{
+if(event.key.length>1||event.ctrlKey||event.metaKey||event.altKey||event.target.closest("input,textarea"))return;
+typed+=event.key;
+event.preventDefault();
+event.stopImmediatePropagation();
+};
+const give=({target})=>{
+if(!target.matches("textarea"))return;
+removeEventListener("keydown",keep,true);
+removeEventListener("focusin",give);
+queueMicrotask(()=>document.execCommand("insertText",false,typed));
+};
+addEventListener("keydown",keep,true);
+addEventListener("focusin",give);
+})()`;

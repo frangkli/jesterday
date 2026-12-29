@@ -13,7 +13,7 @@ import { Section } from "./section.tsx";
 
 const KEPT = [
   "What is in your profile, and everything you write, with the posts that are still waiting.",
-  "Whom you follow, mute and block, your lists, and what you like, save and vote for.",
+  "Whom you follow, mute and block, your lists and the ones you left, and what you like, save and vote for.",
   "How often a post was seen, but not who saw it.",
   "On this device only: your recent searches, how you like the colours, and your time zone.",
 ];
@@ -46,11 +46,22 @@ function Delete() {
   const me = useMe();
   const { person } = me;
   const [typed, setTyped] = useState("");
+  /** The account is gone, and signing out didn't work. */
+  const [isLeft, setLeft] = useState(false);
   const { mutate, isPending, isSuccess, error } = useMutation({
     mutationFn: () => api.me.remove({ handle: typed }),
-    onSuccess: () => signOut(me),
+    onSuccess: async () => setLeft(!(await signOut(me))),
   });
   if (!person) return null;
+  if (isLeft)
+    return (
+      <>
+        <p>Your account is deleted. All that’s left is to sign out on this device.</p>
+        <Button onClick={() => void signOut(me)} className="mt-3 touch:h-11">
+          Sign out
+        </Button>
+      </>
+    );
   const isSure = typed.trim().replace(/^@/, "").toLowerCase() === person.handle.toLowerCase();
   const submit = (event: FormEvent) => {
     event.preventDefault();

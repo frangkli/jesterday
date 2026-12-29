@@ -68,8 +68,11 @@ export function SharedDialog<Payload>({
     lastHeight.current = visible.height;
   }, [isPhone, visible.height]);
 
-  // While it asks, the question is the layer that Back closes, and then this one is again.
-  useLayer(isOpen && !isAsking, () => (isUnsaved ? setAsking(true) : close()));
+  useLayer(isOpen, () => {
+    if (!isUnsaved) return close();
+    setAsking(true);
+    return false;
+  });
 
   return (
     <Dialog.Root
@@ -110,7 +113,7 @@ export function SharedDialog<Payload>({
                 className,
               )}
             >
-              <div className="flex h-13 shrink-0 items-center justify-between pr-2 pl-5 max-tablet:pl-4">
+              <div className="flex h-13 shrink-0 items-center justify-between pr-1.75 pl-5 max-tablet:pr-0.75 max-tablet:pl-4">
                 <Dialog.Title className="truncate text-15 font-strong">
                   {typeof title === "string" ? title : payload !== undefined && title(payload)}
                 </Dialog.Title>

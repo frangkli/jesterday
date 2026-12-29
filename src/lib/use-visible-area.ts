@@ -21,6 +21,14 @@ const hasKeyboard = () => document.documentElement.clientHeight - height() > KEY
 const top = () =>
   hasKeyboard() && visualViewport?.scale === 1 ? Math.round(visualViewport.offsetTop) : 0;
 
+/** How much of the foot of the page is under the keyboard. Nothing, where the page is resized for it. */
+export const useCovered = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => (hasKeyboard() ? document.documentElement.clientHeight - top() - height() : 0),
+    () => 0,
+  );
+
 /** The part of the screen above the keyboard, as a style. iPhones don't resize the page for it. */
 export function useVisibleArea() {
   const isCovered = useSyncExternalStore(subscribe, hasKeyboard, () => false);

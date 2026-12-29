@@ -204,7 +204,7 @@ test("people who blocked each other do not meet in lists", async () => {
   ).rejects.toMatchObject({ code: "FORBIDDEN" });
 });
 
-test("whoever was put in a list finds it and can leave, but not come back", async () => {
+test("whoever was put in a list finds it, and stays out of it once they leave", async () => {
   const [open, secret] = [
     await create(ann, { name: "Open" }),
     await create(ann, { name: "Secret", private: true }),
@@ -223,9 +223,18 @@ test("whoever was put in a list finds it and can leave, but not come back", asyn
   expect(await world.as(ann).lists.get({ id: open.id })).toMatchObject({ mine: { member: false } });
 
   const leave = (id: string) => lists.setMember({ id, personId: bob, on: false });
-  await leave(open.id);
+  // Taken out by its owner, they can be put back. Once they left, that is over.
+  await world.as(ann).lists.setMember({ id: open.id, personId: bob, on: false });
+  await add(ann, open.id);
+  // At the same time, one of the two comes first. Either way they are out in the end.
+  await Promise.allSettled([leave(open.id), add(ann, open.id), add(ann, open.id)]);
   expect(await lists.joined()).toEqual([]);
+  await expect(add(ann, open.id)).rejects.toThrow("They left this list");
   await expect(add(bob, open.id)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  // It is about this list and what others do, not about your own.
+  await add(ann, (await create(ann, { name: "Another" })).id);
+  await leave(own.id);
+  await add(bob, own.id);
   // Only yourself, and leaving a secret list says nothing about it.
   await expect(lists.setMember({ id: open.id, personId: ann, on: false })).rejects.toMatchObject({
     code: "FORBIDDEN",

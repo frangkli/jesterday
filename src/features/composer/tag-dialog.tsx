@@ -1,9 +1,10 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useDeferredValue, useState } from "react";
+import { useState } from "react";
 
 import { orpc } from "#/lib/api.ts";
 import { cn } from "#/lib/cn.ts";
 import { useMe } from "#/lib/me.ts";
+import { usePaused } from "#/lib/use-paused.ts";
 import type { Person } from "#/shared/contract.ts";
 import { LIMITS } from "#/shared/limits.ts";
 import { Avatar } from "#/ui/avatar.tsx";
@@ -38,7 +39,7 @@ export const TagDialog = ({ handle, ...picker }: TagDialogProps) => (
 function PeoplePicker({ tagged, onChange }: Omit<TagDialogProps, "handle">) {
   const { person: me } = useMe();
   const [typed, setTyped] = useState("");
-  const q = useDeferredValue(typed.trim());
+  const q = usePaused(typed.trim());
   const { data: found = [], isPending } = useQuery({
     ...orpc.people.find.queryOptions({ input: { q } }),
     placeholderData: keepPreviousData,

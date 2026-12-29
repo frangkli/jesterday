@@ -4,6 +4,7 @@ import { useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import { FeedSkeleton } from "#/features/feed/skeleton.tsx";
 import { lacksPage } from "#/lib/fetch-pages.ts";
 import type { Missing } from "#/lib/load.ts";
+import { whyFailed } from "#/lib/query-client.ts";
 import { useBackOnline, useIsOffline } from "#/lib/use-online.ts";
 import { Empty } from "#/ui/empty.tsx";
 import { Offline } from "#/ui/offline.tsx";
@@ -61,7 +62,7 @@ export const NotFoundPage = ({ data }: NotFoundRouteProps) => (
   <MissingPage why={data === "deleted" || data === "blocked" ? data : "missing"} />
 );
 
-export function ErrorPage({ reset }: ErrorComponentProps) {
+export function ErrorPage({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   const isOffline = useIsOffline();
   const tryAgain = () => {
@@ -83,7 +84,7 @@ export function ErrorPage({ reset }: ErrorComponentProps) {
             onClick: tryAgain,
           }}
         >
-          It’s probably on our side. Anything you’ve scheduled is safe and will still go out.
+          {whyFailed(error)} Anything you’ve scheduled is safe and will still go out.
         </Empty>
       )}
     </>

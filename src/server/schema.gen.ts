@@ -69,6 +69,11 @@ export interface ListFollows {
   createdAt: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
+export interface ListLeavers {
+  listId: string;
+  userId: string;
+}
+
 export interface ListMembers {
   listId: string;
   userId: string;
@@ -220,6 +225,7 @@ export interface DB {
   likes: Likes;
   linkCards: LinkCards;
   listFollows: ListFollows;
+  listLeavers: ListLeavers;
   listMembers: ListMembers;
   lists: Lists;
   logins: Logins;

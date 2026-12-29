@@ -29,6 +29,8 @@ const ABOUT = [
   },
 ];
 
+const quietLink = "hit rounded-[3px] text-13 text-ink-3 hover-fade hover:text-ink";
+
 /** Also for people who aren't signed in. */
 export const About = () => (
   <>
@@ -39,8 +41,14 @@ export const About = () => (
           {words}
         </Section>
       ))}
-      <p className="flex gap-5 pt-7 text-15 empty:hidden">
-        <SitePages className="hit rounded-[3px] text-ink-2 underline decoration-ink/30 underline-offset-2 hover:decoration-ink" />
+      <p className="flex gap-5 pt-7 max-tablet:px-4">
+        <SitePages className={quietLink} />
+        {/* Of what this is built with, which asks for that. Only a build writes the file. */}
+        {import.meta.env.PROD && (
+          <a href="/licenses.txt" target="_blank" rel="noreferrer" className={quietLink}>
+            Licences
+          </a>
+        )}
       </p>
     </div>
   </>

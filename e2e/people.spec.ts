@@ -95,6 +95,13 @@ test("what someone changed is not thrown away by a slip, not even by Back", asyn
     await expect(photo).toBeFocused();
     await expect(dialog.getByRole("button", { name: "Use it" })).toHaveCount(0);
   }
+  // Also once someone thought better of closing everything.
+  await photo.setInputFiles(PHOTO);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await page.goBack();
+  await expect(photo).toBeFocused();
+  await expect(question).toHaveCount(0);
   await expect(dialog.getByLabel(/^Bio/)).toHaveValue("Half a sentence");
 
   await page.goBack();
@@ -197,9 +204,14 @@ test("a pinned list is a tab on Home, in the order you give it", async ({ page, 
   await page.getByRole("dialog").getByLabel(/^Name/).fill(name);
   await page.getByRole("button", { name: "Create list" }).click();
   await page.getByRole("button", { name: "Add people" }).click();
-  await page.getByRole("searchbox", { name: "Add people" }).fill("laylaman");
+  const asked: string[] = [];
+  page.on("request", (request) => asked.push(request.url()));
+  const field = page.getByRole("searchbox", { name: "Add people" });
+  await field.pressSequentially("laylaman", { delay: 50 });
   await page.getByRole("button", { name: /^Add / }).first().click();
-  await expect(page.getByRole("button", { name: /^Remove / }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Added\. Remove / }).first()).toBeVisible();
+  // Not about every letter.
+  expect(asked.filter((url) => url.includes("/search/people")).length).toBeLessThan(4);
 
   await open(page, "/lists");
   await page.getByRole("button", { name: `Pin ${name}` }).click();
@@ -334,7 +346,7 @@ test("the field at the side opens search with a press or Enter, not by passing i
   await open(page, "/about");
   const side = page.getByRole("complementary").getByRole("link", { name: "Search" });
   const field = page.getByRole("main").getByLabel("Search");
-  await page.getByRole("button", { name: "Back" }).focus();
+  await page.getByRole("link", { name: "Licences" }).focus();
   await page.keyboard.press("Tab");
   await expect(side).toBeFocused();
   await expect(page).toHaveURL(/\/about$/);

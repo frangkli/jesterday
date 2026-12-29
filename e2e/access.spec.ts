@@ -12,8 +12,8 @@ declare const window: {
 
 const EVERYTHING: RunOptions = {
   rules: {
-    // “Following” is read out as “Unfollow Kofi Mensah”, because that is what pressing it does.
-    "label-content-name-mismatch": { enabled: false },
+    // Axe leaves it out unless asked. Whoever speaks to their computer presses what they can read.
+    "label-content-name-mismatch": { enabled: true },
     // An open menu is at the end of the page, outside of its parts, and has the focus.
     region: { enabled: false },
   },

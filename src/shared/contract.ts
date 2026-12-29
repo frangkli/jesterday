@@ -763,7 +763,7 @@ export const contract = {
     people: get("/lists/{id}/people/{what}")
       .input(z.object({ id: Id, what: z.enum(["members", "followers"]), cursor: Cursor }))
       .output(page(PersonCard)),
-    /** Its owner may add and remove anyone. You may always remove yourself. */
+    /** Its owner may add and remove anyone. You may always remove yourself, and then stay out of it. */
     setMember: put("/lists/{id}/members/{personId}")
       .input(z.extend(Switch, { id: Id, personId: Id }))
       .output(Done),
