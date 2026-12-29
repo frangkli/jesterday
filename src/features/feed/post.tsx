@@ -35,8 +35,6 @@ const labelOf = ({ author, parts }: PlainPost) => `${author.name}: ${parts[0]?.t
 /** Name and age on the left. The day it was written on the right, where dates live. */
 export function PostHeader({ post }: { post: PlainPost }) {
   const { author, kind, publishedAt, dueAt, writtenAt } = post;
-  // Few posts wait this long, and it is what this site is about.
-  const longWait = formatLongWait(new Date(writtenAt), new Date(publishedAt ?? dueAt), useClock());
   return (
     <header className="flex items-baseline gap-x-1.5 text-15 max-narrow:flex-wrap">
       <PersonName person={author} data-travels="name" />
@@ -54,16 +52,21 @@ export function PostHeader({ post }: { post: PlainPost }) {
           }
         >
           <span className="ml-auto max-w-full shrink-0 pl-2 text-right text-13 text-ink-3 max-narrow:pl-0">
-            Written{" "}
-            {longWait ? (
-              <span className="font-medium text-ink">{longWait}</span>
-            ) : (
-              <Day at={writtenAt} />
-            )}
+            <Written post={post} />
           </span>
         </Tooltip>
       )}
     </header>
+  );
+}
+
+/** What this site is about, so it is dark. After a long wait, how long it was says more than the day. */
+function Written({ post: { writtenAt, publishedAt, dueAt } }: { post: PlainPost }) {
+  const longWait = formatLongWait(new Date(writtenAt), new Date(publishedAt ?? dueAt), useClock());
+  return (
+    <>
+      Written <span className="font-medium text-ink">{longWait ?? <Day at={writtenAt} />}</span>
+    </>
   );
 }
 
@@ -331,7 +334,7 @@ export const GonePost = ({ gone }: Gone) => (
 
 export function Quote({ quote }: { quote: PlainPost | Gone }) {
   if ("gone" in quote) return <GonePost {...quote} />;
-  const { author, parts, kind, publishedAt, dueAt, writtenAt } = quote;
+  const { author, parts, kind, publishedAt, dueAt } = quote;
   const [part] = parts;
   const [photo] = part?.media ?? [];
   return (
@@ -345,7 +348,7 @@ export function Quote({ quote }: { quote: PlainPost | Gone }) {
         <Age at={publishedAt ?? dueAt} className="-ml-0.5 shrink-0 text-ink-3" />
         {kind === "post" && (
           <span className="ml-auto shrink-0 pl-2 text-13 text-ink-3">
-            Written <Day at={writtenAt} />
+            <Written post={quote} />
           </span>
         )}
       </span>

@@ -6,7 +6,7 @@ import { People, PostBody } from "#/features/feed/post.tsx";
 import { PersonAvatar, PersonName } from "#/features/people/person-link.tsx";
 import { useClock } from "#/lib/clock.ts";
 import { cn } from "#/lib/cn.ts";
-import { formatDistance, formatFull, formatTime, formatWait } from "#/lib/dates.ts";
+import { formatDistance, formatFull, formatTime, formatWait, monthsBetween } from "#/lib/dates.ts";
 import { useSeen } from "#/lib/seen.ts";
 import type { Post } from "#/shared/contract.ts";
 import { weightedLength } from "#/shared/text.ts";
@@ -81,7 +81,11 @@ function Stamp({ post: { kind, publishedAt, dueAt, writtenAt } }: { post: Post }
   const over = (clock.now.getTime() - from.getTime()) / (to.getTime() - from.getTime());
   return (
     <div className="mt-4.5 text-13 text-ink-3">
-      <WaitLine over={publishedAt ? 1 : Math.min(over, 1)} className="text-ink">
+      <WaitLine
+        over={publishedAt ? 1 : Math.min(over, 1)}
+        months={monthsBetween(from, to)}
+        className="text-ink"
+      >
         {publishedAt ? formatWait(from, to, clock) : formatDistance(to, clock)}
       </WaitLine>
       <p className="mt-1 flex justify-between gap-4">

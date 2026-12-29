@@ -183,6 +183,10 @@ export function formatAge(date: Date, clock: Clock) {
   return formatDay(date, clock);
 }
 
+/** About how many, to the nearest. */
+export const monthsBetween = (from: Date, to: Date) =>
+  Math.round((to.getTime() - from.getTime()) / (30.44 * DAY));
+
 /** "7 days", "6 weeks", "5 months". Weeks are used until months are close enough. */
 export function formatWait(from: Date, to: Date, { timeZone }: Pick<Clock, "timeZone">) {
   const clock = { now: from, timeZone };
@@ -193,7 +197,7 @@ export function formatWait(from: Date, to: Date, { timeZone }: Pick<Clock, "time
   const isWholeMonth =
     onTheWall(to, timeZone).getUTCDate() === onTheWall(from, timeZone).getUTCDate();
   if (days < 60 && !isWholeMonth) return count(Math.round(days / 7), "week");
-  const months = Math.round(days / 30.44);
+  const months = monthsBetween(from, to);
   return months === 12 ? count(1, "year") : count(months, "month");
 }
 
