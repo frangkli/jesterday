@@ -1,4 +1,5 @@
 # The whole site, for any server and for Railway alike. docs/deploy.md says how to use it.
+# A newer Node has to go into package.json as well.
 FROM node:26.15.1-alpine3.25 AS build
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
