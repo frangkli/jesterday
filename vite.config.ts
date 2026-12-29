@@ -30,11 +30,13 @@ export default defineConfig({
         // The licences of what is in the scripts ask that their text goes along. It is at /licenses.txt.
         license: { fileName: "licenses.txt" },
         rolldownOptions: {
-          // One file for each layer of the site, or there would be a hundred tiny ones: what starts any
-          // page, what is around it, and a feed. None of them holds what only opens later, like menus.
+          // One file for each layer of the site, or there would be a hundred tiny ones: React, what else
+          // starts any page, what is around it, and a feed. None of them holds what only opens later,
+          // like menus. As one file, the first two would take turns with the photos on a slow connection.
           output: {
             codeSplitting: {
               groups: [
+                { name: "react", test: /\/react-dom\// },
                 { name: "start", tags: ["$initial"] },
                 { name: "frame", test: /src\/shell\/frame\.tsx$/ },
                 { name: "feed", test: /src\/features\/(home\/home|people\/profile-feed)\.tsx$/ },

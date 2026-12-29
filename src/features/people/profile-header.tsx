@@ -18,6 +18,7 @@ import { Button, IconButton } from "#/ui/button.tsx";
 import { Count, formatCount } from "#/ui/count.tsx";
 import { SettingsIcon } from "#/ui/icons.tsx";
 import { BackButton, PageHeader } from "#/ui/page-header.tsx";
+import { Picture } from "#/ui/picture.tsx";
 import { Tabs } from "#/ui/tabs.tsx";
 import { Day } from "#/ui/time.tsx";
 
@@ -65,7 +66,7 @@ export function ProfileHeader({ handle }: { handle: string }) {
             className={placeOf.banner}
           >
             <span className="photo-edge relative block size-full rounded-[inherit] bg-fill">
-              <img
+              <Picture
                 src={banner}
                 alt=""
                 className="size-full rounded-[inherit] object-cover dark:brightness-92"

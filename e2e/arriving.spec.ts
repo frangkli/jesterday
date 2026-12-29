@@ -98,6 +98,32 @@ test("a like that comes before the page is alive still counts, and only once", a
   expect(sent).toEqual(["PUT"]);
 });
 
+test("on a slow connection the scripts come first, and photos out of sight last", async ({
+  page,
+  context,
+}) => {
+  await signIn(context, "remy");
+  const asked = new Set<string>();
+  page.on("request", (request) => asked.add(request.url()));
+  const letThrough = await holdScripts(page);
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  // Start asks for them after everything else, unless we do it ourselves.
+  const scripts = page.locator("link[rel=modulepreload]");
+  await expect(scripts).not.toHaveCount(0);
+  await expect(page.locator("link[rel=modulepreload][fetchpriority]")).toHaveCount(0);
+  const photosOf = (rows: string) =>
+    page
+      .locator(`[data-key]${rows} [data-photo] img`)
+      .evaluateAll((photos) =>
+        photos.map((photo) => (photo instanceof HTMLImageElement ? photo.src : "")),
+      );
+  const [inSight, below] = [await photosOf(":not([data-below])"), await photosOf("[data-below]")];
+  await expect.poll(() => inSight.every((photo) => asked.has(photo))).toBe(true);
+  expect(below.filter((photo) => asked.has(photo))).toEqual([]);
+  letThrough();
+  await expect.poll(() => below.some((photo) => asked.has(photo))).toBe(true);
+});
+
 test("what someone types before the composer opens is in it, and is no shortcut", async ({
   page,
   context,

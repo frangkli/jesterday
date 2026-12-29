@@ -12,6 +12,7 @@ import { flushSync } from "react-dom";
 
 import { pageKey } from "#/lib/history.ts";
 import { Gliding } from "#/ui/gliding.tsx";
+import { IsOutOfSight } from "#/ui/picture.tsx";
 
 /**
  * Only the rows near the screen are drawn. The others leave a hole of their own height, so a list
@@ -20,6 +21,9 @@ import { Gliding } from "#/ui/gliding.tsx";
 const NEAR = 1200;
 /** About as tall as a row with a few words. For those that were never drawn. */
 const USUAL = 160;
+
+/** Fills any screen, even with short ones. */
+const IN_SIGHT = 5;
 
 /** How tall each row was when it was last drawn. */
 const heights = new Map<string, number>();
@@ -97,6 +101,7 @@ export function Rows<Item extends object>({ name, items, keyOf, row }: RowsProps
               // Taken once. Later the row measures itself.
               hole={holes.get(key)}
               isLater={index >= atFirst}
+              isBelow={index >= IN_SIGHT}
               item={item}
               // Memo has no generics, but `item` and `row` belong together by the types above.
               // oxlint-disable-next-line typescript/no-unsafe-type-assertion
@@ -130,6 +135,7 @@ interface RowPlaceProps {
   hole: number | undefined;
   /** The list has grown by it. Twenty at once would hold up a phone, and most are far away. */
   isLater: boolean;
+  isBelow: boolean;
 }
 
 const RowPlace = memo(function RowPlace({
@@ -138,6 +144,7 @@ const RowPlace = memo(function RowPlace({
   row: Row,
   hole: firstHole,
   isLater,
+  isBelow,
 }: RowPlaceProps) {
   const box = useRef<HTMLDivElement>(null);
   const [hole, setHole] = useState(isLater ? USUAL : firstHole);
@@ -155,8 +162,8 @@ const RowPlace = memo(function RowPlace({
   }, []);
 
   return (
-    <div ref={box} data-key={name} style={{ height: hole }}>
-      {hole === undefined && <Row item={item} />}
+    <div ref={box} data-key={name} data-below={isBelow || undefined} style={{ height: hole }}>
+      <IsOutOfSight value={isBelow}>{hole === undefined && <Row item={item} />}</IsOutOfSight>
     </div>
   );
 });

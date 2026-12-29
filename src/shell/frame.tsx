@@ -5,6 +5,7 @@ import { useLightbox } from "#/features/feed/lightbox.tsx";
 import { useTellWentOut } from "#/features/notifications/went-out.ts";
 import { useOwnAddress } from "#/features/people/own-address.ts";
 import { useLiveUpdates } from "#/lib/live.ts";
+import { IsOutOfSight } from "#/ui/picture.tsx";
 
 import { Aside } from "./aside.tsx";
 import { Nav } from "./nav.tsx";
@@ -45,7 +46,9 @@ export function Frame() {
         <main className="min-w-0 pb-24 outline-none max-tablet:pb-32">
           <Outlet />
         </main>
-        <Aside />
+        <IsOutOfSight value>
+          <Aside />
+        </IsOutOfSight>
       </div>
     </>
   );

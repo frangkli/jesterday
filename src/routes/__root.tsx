@@ -34,6 +34,7 @@ import { useIsWelcome } from "#/shell/parts.ts";
 import { TabTitle } from "#/shell/tab-title.tsx";
 import { ComposeProvider } from "#/state/compose.tsx";
 import { readTheme, START_SCRIPT, themeColor, themeInHtml, useDeviceTheme } from "#/state/theme.ts";
+import { SHOW_BELOW } from "#/ui/picture.tsx";
 
 import font from "../assets/fonts/hanken-grotesk.woff2?url";
 
@@ -111,6 +112,8 @@ function Head() {
   const { nonce } = useRouter().options.ssr ?? {};
   const tags = useTags();
   const isScript = ({ attrs }: (typeof tags)[number]) => attrs?.rel === "modulepreload";
+  // The parts of a page need some of the files that it starts with, see parts.ts.
+  const scripts = new Set(tags.filter(isScript).map(({ attrs }) => String(attrs?.href)));
   return (
     <>
       {tags
@@ -118,8 +121,8 @@ function Head() {
         .map((tag) => (
           <Asset key={JSON.stringify(tag)} {...tag} nonce={nonce} />
         ))}
-      {tags.filter(isScript).map(({ attrs }) => (
-        <link key={attrs?.href} rel="modulepreload" href={attrs?.href} nonce={nonce} />
+      {[...scripts].map((href) => (
+        <link key={href} rel="modulepreload" href={href} nonce={nonce} />
       ))}
     </>
   );
@@ -136,6 +139,7 @@ function Document({ children }: { children: ReactNode }) {
         <meta name="theme-color" content={themeColor(theme)} suppressHydrationWarning />
         <ScriptOnce>{START_SCRIPT}</ScriptOnce>
         <ScriptOnce>{REMEMBER_CLICK}</ScriptOnce>
+        <ScriptOnce>{SHOW_BELOW}</ScriptOnce>
         <Head />
       </head>
       <body>

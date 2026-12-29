@@ -812,6 +812,13 @@
   animation: none;
 }
 
+/* Without a box a photo isn't fetched yet. See picture.tsx. */
+@media (scripting: enabled) {
+  :root:not([data-loaded]) [data-below] :is(img, video) {
+    display: none;
+  }
+}
+
 /* Things stop moving. Changes of colour and short fades stay. */
 @media (prefers-reduced-motion: reduce) {
   *:not(.edge-fades),

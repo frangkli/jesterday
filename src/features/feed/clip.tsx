@@ -22,6 +22,9 @@ declare global {
   }
 }
 
+/** Lets the still wait like any other photo. The types don't know yet that a video can do this. */
+const isLazy = { loading: "lazy" };
+
 /** Runs by itself while it is on screen. */
 export const Gif = ({ gif }: { gif: Media }) =>
   gif.url.endsWith(".gif") ? <GifFile gif={gif} /> : <GifVideo gif={gif} />;
@@ -38,6 +41,7 @@ function GifVideo({ gif }: { gif: Media }) {
       onToggle={() => video.current && togglePlaying(video.current)}
     >
       <video
+        {...isLazy}
         ref={video}
         src={gif.url}
         poster={gif.poster ?? undefined}
@@ -73,7 +77,14 @@ function GifFile({ gif }: { gif: Media }) {
 
   return (
     <GifFrame alt={gif.alt} isPlaying={isPlaying} onToggle={() => setPlaying(!isPlaying)}>
-      <img ref={image} src={gif.url} alt={gif.alt} draggable={false} className={fillClass} />
+      <img
+        ref={image}
+        src={gif.url}
+        alt={gif.alt}
+        loading="lazy"
+        draggable={false}
+        className={fillClass}
+      />
       <canvas
         ref={still}
         aria-hidden
@@ -164,6 +175,7 @@ export function Video({ clip }: { clip: Media }) {
       {/* Captions would have to come from whoever posted it, and there is no way to add them. */}
       {/* oxlint-disable-next-line jsx-a11y/media-has-caption */}
       <video
+        {...isLazy}
         ref={video}
         src={clip.url}
         poster={clip.poster ?? undefined}

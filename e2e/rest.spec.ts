@@ -306,22 +306,42 @@ test("larger text set in the browser reaches every word, and fits on a phone", a
   await expect(postsOf(page).first().locator("p[dir]").first()).toHaveCSS("font-size", "30px");
 });
 
-test("someone who only reads is sent little script", async ({ page }) => {
-  await open(page, "/martaruiz");
-  const link = postsOf(page).first().locator('a[href*="/post/"]').first();
-  const address = await link.getAttribute("href");
-  const scripts = new Set<string>();
-  page.on("request", (request) => {
-    const { pathname } = new URL(request.url());
-    if (pathname.endsWith(".js")) scripts.add(pathname);
-  });
-  await open(page, address!);
-  const sizes = [...scripts].map((path) => {
+/** In KB, as they are sent. */
+const sizeOf = (scripts: string[]) => {
+  const sizes = scripts.map((path) => {
     const file = `.output/public${path}`;
     // The smallest ones are not worth compressing.
     return readFileSync(existsSync(`${file}.br`) ? `${file}.br` : file).length;
   });
-  const total = Math.round(sizes.reduce((sum, bytes) => sum + bytes, 0) / 1024);
-  // Raise it only for something that is worth it to someone who reads.
-  expect(total).toBeLessThan(345);
-});
+  return Math.round(sizes.reduce((sum, bytes) => sum + bytes, 0) / 1024);
+};
+
+/** Raise one only for something that is worth it to everyone who opens such a page. */
+const MOST = [
+  // All it takes to work, and what comes after that because it only opens later.
+  { page: "the welcome page", who: null, address: "/", first: 178, all: 178 },
+  { page: "a post", who: null, address: "", first: 265, all: 342 },
+  // Here all other pages come after it.
+  { page: "the home page", who: "remy", address: "/", first: 257, all: Number.POSITIVE_INFINITY },
+];
+
+for (const { page: name, who, address, first, all } of MOST)
+  test(`${name} is sent little script`, async ({ context, page }) => {
+    if (who) await signIn(context, who);
+    await open(page, "/martaruiz");
+    const link = postsOf(page).first().locator('a[href*="/post/"]').first();
+    const post = await link.getAttribute("href");
+    const scripts = new Set<string>();
+    page.on("request", (request) => {
+      const { pathname } = new URL(request.url());
+      if (pathname.endsWith(".js")) scripts.add(pathname);
+    });
+    await open(page, address || post!);
+    const html = await (await context.request.get(address || post!)).text();
+    const named = [...html.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map(
+      ([, path]) => path!,
+    );
+    expect(named).not.toEqual([]);
+    expect(sizeOf(named)).toBeLessThan(first);
+    expect(sizeOf([...scripts])).toBeLessThan(all);
+  });
