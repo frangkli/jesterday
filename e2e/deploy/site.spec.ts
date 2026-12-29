@@ -113,7 +113,9 @@ test("someone signs in and posts a photo, which outlives the server until it is 
   await live; // The page only asks for it once it has been open for a while.
   // Nobody can do this on the site. The post then goes out by itself, and the open page hears of it.
   await sql("UPDATE posts SET due_at = now()");
-  await page.getByLabel("Your post just went out").getByRole("button", { name: "View" }).click();
+  // The words before it are still on their way out, with a button of their own.
+  const wentOut = page.getByLabel("Your post just went out");
+  await wentOut.getByRole("button", { name: "View" }).last().click();
   await expect(page).toHaveURL(/\/ann\/post\/\w+$/);
   const post = postsOf(page).filter({ hasText: "Seen on the way" });
   const photo = post.locator("img[src^='/media/']");
