@@ -97,6 +97,11 @@ function selectPosts(db: Database, viewer: Viewer, ids: readonly string[], isWho
       ])
       .where("posts.id", "in", ids)
       .where("posts.kind", "<>", "repost")
+      // `whyHidden` below says the same. Here it keeps the time of an answer from telling anything:
+      // looking up what a waiting post quotes took longer than finding nothing.
+      .where((eb) =>
+        eb.or([eb("posts.publishedAt", "is not", null), eb("posts.authorId", "=", me)]),
+      )
       .execute()
   );
 }
