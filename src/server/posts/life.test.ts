@@ -8,6 +8,7 @@ import { DUE_MESSAGES } from "#/shared/schedule.ts";
 
 import { createWorld, inDays, type World } from "../../../test/world.ts";
 import { refreshLink } from "../media/link.ts";
+import { toJson } from "./parts.ts";
 import { publishDue } from "./publish.ts";
 import { SLICE, tellSome } from "./tell.ts";
 
@@ -39,6 +40,57 @@ const write = (more: Partial<NewPost> = {}): NewPost => ({
   parts: [{ text: "Hello" }],
   dueAt: inDays(30),
   ...more,
+});
+
+const TEA = "https://example.com/tea";
+/**
+ * As the database has it since December 2026. Posts wait up to 18 months, so all of this has to stay
+ * readable. Add what gets stored later, and change nothing that is here.
+ */
+const STORED_IN_2026 = {
+  parts: [
+    {
+      text: "Look",
+      media: [
+        {
+          id: "mxo3byrjp64llpez",
+          kind: "image",
+          key: "door.jpg",
+          smallKey: "door-small.webp",
+          width: 1440,
+          height: 960,
+          seconds: null,
+          alt: "A door",
+          color: "#877c6f",
+        },
+      ],
+      poll: null,
+      link: null,
+    },
+    { text: "Tea?", media: [], poll: { options: ["Yes", "No"], minutes: 1440 }, link: null },
+    { text: `How to: ${TEA}`, media: [], poll: null, link: TEA },
+  ],
+  card: { url: TEA, site: "example.com", title: "Tea", description: "Hot", image: null },
+};
+
+test("a post that was written long ago goes out and can be read", async () => {
+  const id = await world.post(ann, { waiting: true });
+  const [parts, card] = [toJson(STORED_IN_2026.parts), toJson(STORED_IN_2026.card)];
+  await world.db.updateTable("posts").set({ parts }).where("id", "=", id).execute();
+  await world.db.insertInto("linkCards").values({ url: TEA, card }).execute();
+  await world.publish();
+  const { rows } = await world.as(null).feeds.list({ name: "for-you" });
+  expect(rows).toMatchObject([
+    {
+      post: {
+        parts: [
+          { text: "Look", media: [{ url: "/media/door.jpg", alt: "A door", color: "#877c6f" }] },
+          { poll: { options: [{ label: "Yes" }, { label: "No" }], minutes: 1440 } },
+          { link: { title: "Tea", description: "Hot" } },
+        ],
+      },
+    },
+  ]);
 });
 
 describe("the life of a scheduled post", () => {

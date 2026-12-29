@@ -1,4 +1,8 @@
-/** What `posts.parts` holds. It is written once and never edited, so everything needed to draw it is inside. */
+/**
+ * What `posts.parts` holds. It is written once and never edited, so everything needed to draw it is
+ * inside. A post waits up to 18 months and is read by whatever version runs then: what you add here is
+ * missing in it, so make that optional, and never rename or remove anything.
+ */
 export interface StoredMedia {
   id: string;
   kind: "image" | "gif" | "video";
