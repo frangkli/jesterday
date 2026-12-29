@@ -36,7 +36,7 @@ export default defineConfig({
           output: {
             codeSplitting: {
               groups: [
-                { name: "react", test: /\/react-dom\// },
+                { name: "react", test: /node_modules\/react-dom\// },
                 { name: "start", tags: ["$initial"] },
                 { name: "frame", test: /src\/shell\/frame\.tsx$/ },
                 { name: "feed", test: /src\/features\/(home\/home|people\/profile-feed)\.tsx$/ },

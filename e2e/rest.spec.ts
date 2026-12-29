@@ -319,10 +319,10 @@ const sizeOf = (scripts: string[]) => {
 /** Raise one only for something that is worth it to everyone who opens such a page. */
 const MOST = [
   // All it takes to work, and what comes after that because it only opens later.
-  { page: "the welcome page", who: null, address: "/", first: 178, all: 178 },
-  { page: "a post", who: null, address: "", first: 265, all: 342 },
+  { page: "the welcome page", who: null, address: "/", first: 171, all: 171 },
+  { page: "a post", who: null, address: "", first: 259, all: 341 },
   // Here all other pages come after it.
-  { page: "the home page", who: "remy", address: "/", first: 257, all: Number.POSITIVE_INFINITY },
+  { page: "the home page", who: "remy", address: "/", first: 250, all: Number.POSITIVE_INFINITY },
 ];
 
 for (const { page: name, who, address, first, all } of MOST)
