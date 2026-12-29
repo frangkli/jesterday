@@ -37,6 +37,7 @@ From `src/shell` down to `src/lib` each folder may import the ones below it, and
 
 - `vp run check` must pass: format, lint and types. Never use `tsrs --fast`, it can miss errors. `vp build` also fails when the React Compiler can't take a component, and says why.
 - Comments say why, in plain words. No comment if the code already says it.
+- What people notice, or whoever runs a site, goes into `CHANGELOG.md`, under “Next” until that has a number.
 - Dates cross the API as ISO text. The server decides what time it is.
 
 ### API and server

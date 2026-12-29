@@ -145,7 +145,7 @@ If the domain doesn’t answer, the reason is usually in `docker compose logs ca
 
 **When all of it is slow,** it may be one visitor who asks for very much. What people send has limits, but reading has none. Then put something in front of the site that limits how often one address may ask.
 
-**A newer version** changes the database first, while the old one still runs. If that fails, the database stays as it was and the old version goes on. Otherwise the new one takes over. On a server, a page that is asked for in that moment takes about 3 seconds longer. Make a [backup](#backups) before.
+**A newer version** changes the database first, while the old one still runs. If that fails, the database stays as it was and the old version goes on. Otherwise the new one takes over. On a server, a page that is asked for in that moment takes about 3 seconds longer. Make a [backup](#backups) before, and look in [CHANGELOG.md](../CHANGELOG.md) whether it needs anything from you.
 
 **Going back** works without touching the database. What the newer version added to it stays there, unused. After an upgrade, the last line of `up.sh` says which version ran before, and the command that brings it back. `git switch main` leads forward again.
 
@@ -264,4 +264,4 @@ This is your site, with your rules. The [licence](../LICENSE) comes without any 
 - **Posts that wait.** The site keeps them secret from everyone. It can’t from you: whoever can open the database can read them. So can whoever gets hold of a backup.
 - **Terms.** Say what isn’t allowed on your site, and what you do about it.
 - **Leaving.** People can delete their account in the settings, and everything they made goes with it. Your backups still have it, so don’t keep copies of them forever.
-- **Upgrades.** Repairs for security go into the newest version only. On GitHub, **Watch** tells you of new ones.
+- **Upgrades.** Repairs for security go into the newest version only. On GitHub, **Watch** tells you of new ones, and [CHANGELOG.md](../CHANGELOG.md) says what is in them.
