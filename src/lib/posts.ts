@@ -17,13 +17,13 @@ import { api, orpc } from "./api.ts";
 import {
   changeCached,
   changePost,
-  closed,
+  asClosed,
   closeRows,
   isGone,
   isPost,
   markDeleted,
   markRepostDeleted,
-  note,
+  asNote,
   type PostRow,
   reopenRows,
   type ShownRow,
@@ -34,7 +34,7 @@ import { useIsClosing } from "./people.ts";
 import { profileQuery, savedQuery, scheduledQuery, selectiveKeys } from "./queries.ts";
 
 type Mine = PlainPost["mine"];
-type Change =
+type PostChange =
   | { kind: "like"; on: boolean; likes: number }
   | { kind: "save"; on: boolean; saves: number }
   | { kind: "vote"; choice: number }
@@ -44,9 +44,9 @@ type Change =
   | ({ kind: "reply" } & Required<SentReply>)
   | { kind: "delete" | "hide" | "show" };
 
-const keyOf = (postId: string) => ["post", postId] as const;
+const postKey = (postId: string) => ["post", postId] as const;
 
-function withChange<Shown extends PlainPost>(post: Shown, change: Change): Shown {
+function withPostChange<Shown extends PlainPost>(post: Shown, change: PostChange): Shown {
   const count = (counts: Partial<Counts>) => ({ ...post, counts: { ...post.counts, ...counts } });
   const mine = (changed: Partial<Mine>) => ({ mine: { ...post.mine, ...changed } });
   switch (change.kind) {
@@ -81,7 +81,7 @@ const withVote = ({ parts }: PlainPost, choice: number) =>
 
 /** The post as its reader should see it now, with what they just did to it. */
 export const usePending = <Shown extends PlainPost>(post: Shown): Shown =>
-  usePendingChanges<Change>(keyOf(post.id)).reduce(withChange, post);
+  usePendingChanges<PostChange>(postKey(post.id)).reduce(withPostChange, post);
 
 /**
  * The same for its row in a list, which a deletion turns into a note, before the server has answered.
@@ -89,22 +89,22 @@ export const usePending = <Shown extends PlainPost>(post: Shown): Shown =>
  */
 export function usePendingRow(row: ShownRow, isSelective: boolean): ShownRow {
   const post = row.kind === "post" ? row.post : undefined;
-  const change = usePendingChanges<Change>(keyOf(post?.id ?? "")).findLast(
+  const change = usePendingChanges<PostChange>(postKey(post?.id ?? "")).findLast(
     ({ kind }) => kind === "delete" || kind === "hide",
   );
   const isClosing = useIsClosing(post?.author.id ?? "", isSelective);
   if (row.kind !== "post") return row;
-  if (isClosing || (change?.kind === "hide" && isSelective)) return closed(row);
-  if (change?.kind === "delete") return row.repostedBy ? closed(row) : note(row);
+  if (isClosing || (change?.kind === "hide" && isSelective)) return asClosed(row);
+  if (change?.kind === "delete") return row.repostedBy ? asClosed(row) : asNote(row);
   return row;
 }
 
 export const useIsDeleting = (postId: string) =>
-  usePendingChanges<Change>(keyOf(postId)).some(({ kind }) => kind === "delete");
+  usePendingChanges<PostChange>(postKey(postId)).some(({ kind }) => kind === "delete");
 
 /** The same for a repost of yours that is being taken back. */
 export const useIsUnreposting = (postId: string) =>
-  usePendingChanges<Change>(keyOf(postId)).some(
+  usePendingChanges<PostChange>(postKey(postId)).some(
     (change) => change.kind === "repost" && change.repost === null,
   );
 
@@ -117,7 +117,7 @@ export function useLike() {
       change(
         { kind: "like", on, likes: post.counts.likes + (on ? 1 : -1) },
         {
-          mutationKey: keyOf(post.id),
+          mutationKey: postKey(post.id),
           scope: { id: `like ${post.id}` },
           mutationFn: () => api.posts.like({ id: post.id, on }),
           onSuccess: (counts) =>
@@ -140,7 +140,7 @@ export function useSave() {
       change(
         { kind: "save", on, saves: post.counts.saves + (on ? 1 : -1) },
         {
-          mutationKey: keyOf(post.id),
+          mutationKey: postKey(post.id),
           scope: { id: `save ${post.id}` },
           mutationFn: () => api.posts.save({ id: post.id, on }),
           onSuccess: (counts) => {
@@ -166,7 +166,7 @@ export function useVote() {
       change(
         { kind: "vote", choice },
         {
-          mutationKey: keyOf(post.id),
+          mutationKey: postKey(post.id),
           mutationFn: () => api.posts.vote({ id: post.id, choice }),
           onSuccess: (poll) =>
             changePost(client, post.id, (cached) => ({
@@ -198,7 +198,7 @@ export function useRepost() {
       change(
         { kind: "repost", repost },
         {
-          mutationKey: keyOf(post.id),
+          mutationKey: postKey(post.id),
           scope: { id: `repost ${post.id}` },
           mutationFn: () =>
             api.posts.repost({ postId: post.id, id: repost.id, dueAt: repost.dueAt }),
@@ -227,7 +227,7 @@ export function useUnrepost() {
       change(
         { kind: "repost", repost: null },
         {
-          mutationKey: keyOf(post.id),
+          mutationKey: postKey(post.id),
           scope: { id: `repost ${post.id}` },
           mutationFn: () => api.posts.unrepost({ postId: post.id }),
           onSuccess: () => {
@@ -255,7 +255,7 @@ export function useDropRepost() {
       change(
         { kind: "repost", repost: null },
         {
-          mutationKey: keyOf(post.id),
+          mutationKey: postKey(post.id),
           mutationFn: () => api.posts.remove({ id }),
           onSuccess: () => {
             client.setQueryData(scheduledQuery.queryKey, (items) =>
@@ -277,7 +277,7 @@ export function useDeletePost() {
       change(
         { kind: "delete" },
         {
-          mutationKey: keyOf(post.id),
+          mutationKey: postKey(post.id),
           mutationFn: () => api.posts.remove({ id: post.id }),
           onSuccess: () => {
             markDeleted(client, post.id);
@@ -299,7 +299,7 @@ export function useHidePost() {
       change(
         { kind: on ? "hide" : "show" },
         {
-          mutationKey: keyOf(post.id),
+          mutationKey: postKey(post.id),
           scope: { id: `hide ${post.id}` },
           mutationFn: () => api.posts.hide({ id: post.id, on }),
           onSuccess: () => {
@@ -321,7 +321,7 @@ export function useHideReply() {
       change(
         { kind: "hideReply", on },
         {
-          mutationKey: keyOf(post.id),
+          mutationKey: postKey(post.id),
           scope: { id: `hide reply ${post.id}` },
           mutationFn: () => api.posts.hideReply({ id: post.id, on }),
           onSuccess: () => {
@@ -344,7 +344,7 @@ export function useHideReply() {
 
 /** Whether you hid a reply. Undefined when that isn't yours to decide. */
 export function useHidReply(post: Post | Gone) {
-  const change = usePendingChanges<Change>(keyOf(post.id)).findLast(
+  const change = usePendingChanges<PostChange>(postKey(post.id)).findLast(
     ({ kind }) => kind === "hideReply",
   );
   if (change?.kind === "hideReply") return change.on;
@@ -359,11 +359,13 @@ export function usePin() {
       change(
         { kind: "pin", on },
         {
-          mutationKey: keyOf(post.id),
+          mutationKey: postKey(post.id),
           mutationFn: () => api.posts.pin({ id: post.id, on }),
           onSuccess: () => {
             // There is one at most, so pinning this one lets go of the other.
-            changeCached(client, (node) => (isPost(node) ? withPin(node, post.id, on) : node));
+            changeCached(client, (node) =>
+              isPost(node) ? withPinnedPost(node, post.id, on) : node,
+            );
             void client.invalidateQueries({ queryKey: orpc.people.feed.key() });
             onDone?.();
           },
@@ -373,7 +375,7 @@ export function usePin() {
     });
 }
 
-function withPin(post: PlainPost, id: string, on: boolean): PlainPost {
+function withPinnedPost(post: PlainPost, id: string, on: boolean): PlainPost {
   const pinned = on && post.id === id;
   return post.mine.pinned === pinned ? post : { ...post, mine: { ...post.mine, pinned } };
 }
@@ -387,7 +389,7 @@ export function useMuteConversation() {
       change(
         { kind: "mute", on },
         {
-          mutationKey: keyOf(post.id),
+          mutationKey: postKey(post.id),
           mutationFn: () => api.posts.mute({ id: post.id, on }),
           onSuccess: () => {
             changePost(client, post.id, (cached) => ({
@@ -409,7 +411,7 @@ export function useReplyPolicy() {
       change(
         { kind: "policy", replyPolicy },
         {
-          mutationKey: keyOf(post.id),
+          mutationKey: postKey(post.id),
           mutationFn: () => api.posts.policy({ id: post.id, replyPolicy }),
           onSuccess: () => {
             changePost(client, post.id, (cached) => ({ ...cached, replyPolicy }));
@@ -515,7 +517,7 @@ export function useReply() {
       change(
         { kind: "reply", to: post.id, reply: toPost(post, written, author), replies },
         {
-          mutationKey: keyOf(post.id),
+          mutationKey: postKey(post.id),
           scope: { id: `reply ${post.id}` },
           mutationFn: () =>
             api.posts.reply({
@@ -544,7 +546,9 @@ export function useReply() {
 /** Everything you answered, with what is still on its way at the end. */
 export function useSentReplies(): SentReply[] {
   const { data: sent = [] } = useQuery(sentQuery);
-  const sending = usePendingChanges<Change>(["post"]).filter((change) => change.kind === "reply");
+  const sending = usePendingChanges<PostChange>(["post"]).filter(
+    (change) => change.kind === "reply",
+  );
   const isThere = new Set(sent.map(({ reply }) => reply.id));
   return [...sent, ...sending.filter(({ reply }) => !isThere.has(reply.id))];
 }

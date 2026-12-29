@@ -17,7 +17,7 @@ import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "rea
 import { PostBesidePhoto } from "#/features/post/post-page.tsx";
 import { isGone } from "#/lib/cache.ts";
 import { cn } from "#/lib/cn.ts";
-import { photo as spring, settle } from "#/lib/motion.ts";
+import { photoSpring, settle } from "#/lib/motion.ts";
 import { usePending } from "#/lib/posts.ts";
 import { postQuery } from "#/lib/queries.ts";
 import { scaled } from "#/lib/use-media.ts";
@@ -158,7 +158,7 @@ function Stage({ showing, returnTo, onStep, onClose, onLanded, onReturnFocus }: 
   const landing = isStill || !home ? 0 : LANDED;
   const onLeave = useEffectEvent(() => {
     // The photo flies back from wherever it was pulled to.
-    camera.goHome(isStill ? { duration: 0 } : spring);
+    camera.goHome(isStill ? { duration: 0 } : photoSpring);
     return window.setTimeout(onLanded, landing * 1000);
   });
   useEffect(() => {
@@ -341,13 +341,13 @@ function Slide(props: SlideProps) {
           leave: (to: Box | null) => {
             if (!isCurrent) return { opacity: 0, transition: { duration: 0 } };
             if (isStill || !to) return { opacity: 0, transition: { duration: 0.12 } };
-            return { ...to, borderRadius: 12, transition: spring };
+            return { ...to, borderRadius: 12, transition: photoSpring };
           },
         }}
         initial={opensFrom ? "closed" : false}
         animate="open"
         exit="leave"
-        transition={isStill ? { duration: 0.12 } : spring}
+        transition={isStill ? { duration: 0.12 } : photoSpring}
       >
         {/* The small copy is already here, and shows until the large one is, or when that fails. */}
         <span

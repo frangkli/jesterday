@@ -21,11 +21,11 @@ let checking = false;
 /** We asked the browser to go back and it hasn't answered yet. */
 let returning = false;
 /** A page someone went to in that short time. */
-let held: Step | undefined;
+let heldStep: Step | undefined;
 
-const depth = () => router.history.location.state.layers ?? 0;
+const layersInHistory = () => router.history.location.state.layers ?? 0;
 
-function write({ address }: Layer, layers: number, replace: boolean) {
+function writeEntry({ address }: Layer, layers: number, replace: boolean) {
   const page = pageKey(router.history.location);
   const state = (old: HistoryState) => ({ ...old, layers, page, address });
   void router.navigate({
@@ -41,19 +41,19 @@ function write({ address }: Layer, layers: number, replace: boolean) {
 }
 
 /** Waits for the end of the task, because one layer often closes as another opens. */
-function check() {
+function matchHistory() {
   if (checking) return;
   checking = true;
   queueMicrotask(() => {
     checking = false;
     if (returning) return;
-    const entries = depth();
+    const entries = layersInHistory();
     if (entries > open.length) {
       returning = true;
       router.history.go(open.length - entries);
       return;
     }
-    for (const layer of open.slice(entries)) write(layer, open.indexOf(layer) + 1, false);
+    for (const layer of open.slice(entries)) writeEntry(layer, open.indexOf(layer) + 1, false);
   });
 }
 
@@ -68,19 +68,19 @@ export function watchLayers(watched: AnyRouter) {
     closeAbove(location.state.layers ?? 0);
     if (action.type === "PUSH" || action.type === "REPLACE") return;
     returning = false;
-    const step = held;
-    held = undefined;
+    const step = heldStep;
+    heldStep = undefined;
     if (step) history.push(step.path, step.state, step.options);
     // Back or forward to something that is closed by now goes on to the page itself.
-    else check();
+    else matchHistory();
   });
 }
 
 /** Going somewhere from a layer: the page takes its place, so Back skips it. */
 export function fromLayer(step: Step): Step | undefined {
   if (step.replaces) return step;
-  if (returning) held = step;
-  else return { ...step, replaces: depth() > 0 && !step.state?.layers };
+  if (returning) heldStep = step;
+  else return { ...step, replaces: layersInHistory() > 0 && !step.state?.layers };
 }
 
 /** Makes the browser's Back button close this instead of leaving the page. */
@@ -94,13 +94,13 @@ export function useLayer(isOpen: boolean, onClose: () => void, address?: string)
     layer.current = mine;
     open.push(mine);
     forgetClick();
-    check();
+    matchHistory();
     return () => {
       layer.current = null;
       const index = open.indexOf(mine);
       if (index < 0) return;
       open.splice(index, 1);
-      check();
+      matchHistory();
     };
   }, [isOpen]);
 
@@ -110,6 +110,6 @@ export function useLayer(isOpen: boolean, onClose: () => void, address?: string)
     if (!mine || mine.address === address) return;
     mine.address = address;
     const index = open.indexOf(mine);
-    if (depth() > index) write(mine, index + 1, true);
+    if (layersInHistory() > index) writeEntry(mine, index + 1, true);
   }, [address]);
 }

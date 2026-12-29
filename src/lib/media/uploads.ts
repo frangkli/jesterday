@@ -28,27 +28,27 @@ interface Job extends Upload {
 const jobs = new Map<string, Job>();
 const uploads = createOutside();
 
-function change(key: string, changes: Partial<Job>) {
+function changeJob(key: string, changes: Partial<Job>) {
   const job = jobs.get(key);
   if (job) jobs.set(key, { ...job, ...changes });
   uploads.changed();
 }
 
-function drop(key: string) {
+function dropJob(key: string) {
   jobs.delete(key);
   uploads.changed();
 }
 
-const read = (key: string): Upload | undefined => jobs.get(key);
+const readUpload = (key: string): Upload | undefined => jobs.get(key);
 /** How far an upload is. Undefined once it is done. */
-export const useUpload = (key: string) => uploads.useValue(() => read(key), undefined);
+export const useUpload = (key: string) => uploads.useValue(() => readUpload(key), undefined);
 
 /** Resolves once none of these is on its way, whether they made it or not. */
 export function settled(keys: string[]) {
   return new Promise<void>((resolve) => {
     let stop = () => {};
     const check = () => {
-      if (keys.some((key) => read(key)?.hasFailed === false)) return;
+      if (keys.some((key) => readUpload(key)?.hasFailed === false)) return;
       stop();
       resolve();
     };
@@ -113,7 +113,12 @@ async function getReady(
  * `fetch` can't say how much of a file has gone out. Whatever keeps the files is a part of our server
  * to everyone else, so what it refuses is our failure.
  */
-const put = (address: string, file: Blob, signal: AbortSignal, onSent: (bytes: number) => void) =>
+const putFile = (
+  address: string,
+  file: Blob,
+  signal: AbortSignal,
+  onSent: (bytes: number) => void,
+) =>
   new Promise<void>((resolve, reject) => {
     const request = new XMLHttpRequest();
     const fail = () => reject(new Error("The upload was interrupted"));
@@ -160,7 +165,7 @@ interface Sending {
   onReady: (shown: Media) => void;
 }
 
-async function send({ file, shown, signal, report, onReady }: Sending) {
+async function sendFile({ file, shown, signal, report, onReady }: Sending) {
   const ready = await inTurn(() => getReady(file, shown, signal, report));
   signal.throwIfAborted();
   if (shown.kind === "image") onReady(await shrink(shown, ready));
@@ -180,10 +185,10 @@ async function send({ file, shown, signal, report, onReady }: Sending) {
   );
   const start = shown.kind === "video" ? CONVERTING : 0;
   await Promise.all([
-    put(address, ready.file, signal, (sent) =>
+    putFile(address, ready.file, signal, (sent) =>
       report(start + (sent / ready.file.size) * (1 - start)),
     ),
-    ready.small && putSmall && put(putSmall, ready.small, signal, () => {}),
+    ready.small && putSmall && putFile(putSmall, ready.small, signal, () => {}),
   ]);
   return media;
 }
@@ -195,20 +200,20 @@ export function startUpload(key: string, file: File, shown: Media, onChange: OnC
   const run = async () => {
     const abort = new AbortController();
     jobs.set(key, { progress: 0, hasFailed: false, run: () => void run(), abort });
-    change(key, {});
+    changeJob(key, {});
     try {
-      const saved = await send({
+      const saved = await sendFile({
         file,
         shown,
         signal: abort.signal,
-        report: (progress) => change(key, { progress }),
+        report: (progress) => changeJob(key, { progress }),
         onReady: (ready) => onChange(key, { shown: ready }),
       });
       onChange(key, { saved });
-      drop(key);
+      dropJob(key);
     } catch (error) {
       if (abort.signal.aborted) return;
-      change(key, { hasFailed: true });
+      changeJob(key, { hasFailed: true });
       const words = `${FAILED[shown.kind]} didn’t upload.`;
       const text = error instanceof UnusableFile ? error.message : explain(error, words);
       toast(text, undefined, "note");
@@ -221,7 +226,7 @@ export const retryUpload = (key: string) => jobs.get(key)?.run();
 
 export function cancelUpload(key: string) {
   jobs.get(key)?.abort.abort();
-  drop(key);
+  dropJob(key);
 }
 
 /* Files, before they are uploads */
@@ -229,7 +234,7 @@ export function cancelUpload(key: string) {
 /** What the file picker offers. iPhones turn their own photos into JPEG for a list like this. */
 export const ACCEPTED = "image/jpeg,image/png,image/webp,image/avif,image/gif,video/*";
 
-async function look(file: File): Promise<Media> {
+async function lookInto(file: File): Promise<Media> {
   const url = URL.createObjectURL(file);
   const rest = { id: "", url, small: url, alt: "", color: null, poster: null, seconds: null };
   try {
@@ -252,4 +257,4 @@ async function look(file: File): Promise<Media> {
 }
 
 /** What is in a file, to show it at once. Rejects when this browser can't open it. */
-export const readFile = (file: File) => inTurn(() => look(file));
+export const readFile = (file: File) => inTurn(() => lookInto(file));

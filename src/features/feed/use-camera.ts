@@ -13,16 +13,16 @@ import { settle } from "#/lib/motion.ts";
 import {
   clamp,
   handOf,
-  inside,
+  keepInside,
   MOST_ZOOM,
   type Point,
   type Size,
-  type View,
+  type ZoomView,
   wheelZoom,
   zoomAt,
 } from "#/lib/zoom.ts";
 
-const HOME: View = { x: 0, y: 0, zoom: 1 };
+const HOME: ZoomView = { x: 0, y: 0, zoom: 1 };
 /** What a double tap goes to. */
 const CLOSE_UP = 2.5;
 /** A finger that moved less than this only pressed. */
@@ -66,8 +66,8 @@ export function useCamera(options: CameraOptions) {
   const view = useRef(HOME);
 
   /** Without a transition it is under a finger, and may go past the edges for now. */
-  const lookAt = (wanted: View, transition?: Transition) => {
-    const next = transition ? inside(wanted, photo, room) : wanted;
+  const lookAt = (wanted: ZoomView, transition?: Transition) => {
+    const next = transition ? keepInside(wanted, photo, room) : wanted;
     if (transition) {
       void animate(x, next.x, transition);
       void animate(y, next.y, transition);

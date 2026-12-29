@@ -23,60 +23,60 @@ export interface SentAs {
 
 const EMPTY_REPLY: ReplyDraft = { text: "", media: [], closedLink: null, sentAs: null };
 
-const nameOf = (postId: string) => `reply-1 ${postId}`;
+const replyName = (postId: string) => `reply-1 ${postId}`;
 /** Answers that aren't sent yet, by the post they are for. */
-const drafts = new Map<string, ReplyDraft>();
-const shown = createOutside();
+const replyDrafts = new Map<string, ReplyDraft>();
+const repliesShown = createOutside();
 
 /** The words also survive a reload. Photos don't, because their files are gone by then. */
 export function readReply(postId: string) {
-  const known = drafts.get(postId);
+  const known = replyDrafts.get(postId);
   if (known) return known;
   const draft: ReplyDraft = {
     ...EMPTY_REPLY,
-    ...JSON.parse(tabStorage.read(nameOf(postId)) ?? "{}"),
+    ...JSON.parse(tabStorage.read(replyName(postId)) ?? "{}"),
   };
-  drafts.set(postId, draft);
+  replyDrafts.set(postId, draft);
   return draft;
 }
 
-function keep(postId: string, { text, sentAs }: ReplyDraft) {
-  if (text) tabStorage.write(nameOf(postId), JSON.stringify({ text, sentAs }));
-  else tabStorage.remove(nameOf(postId));
+function keepReply(postId: string, { text, sentAs }: ReplyDraft) {
+  if (text) tabStorage.write(replyName(postId), JSON.stringify({ text, sentAs }));
+  else tabStorage.remove(replyName(postId));
 }
 
-function show(postId: string, draft: ReplyDraft) {
-  drafts.set(postId, draft);
-  shown.changed();
+function showReply(postId: string, draft: ReplyDraft) {
+  replyDrafts.set(postId, draft);
+  repliesShown.changed();
 }
 
 /** With other words in it, it is another reply. */
 export function updateReply(postId: string, change: (draft: ReplyDraft) => Partial<ReplyDraft>) {
   const draft = readReply(postId);
   const next = { ...draft, sentAs: null, ...change(draft) };
-  keep(postId, next);
-  show(postId, next);
+  keepReply(postId, next);
+  showReply(postId, next);
 }
 
-const isEmpty = ({ text, media }: ReplyDraft) => text === "" && media.length === 0;
+const isEmptyReply = ({ text, media }: ReplyDraft) => text === "" && media.length === 0;
 
 /** Empties the field. The words stay with the tab until `forgetReply`, in case it is loaded again. */
 export function sendOffReply(postId: string, sentAs: SentAs) {
   const sent = { ...readReply(postId), sentAs };
-  keep(postId, sent);
-  show(postId, EMPTY_REPLY);
+  keepReply(postId, sent);
+  showReply(postId, EMPTY_REPLY);
   return sent;
 }
 
 /** The server has what was sent. */
 export function forgetReply(postId: string) {
-  if (isEmpty(readReply(postId))) tabStorage.remove(nameOf(postId));
+  if (isEmptyReply(readReply(postId))) tabStorage.remove(replyName(postId));
 }
 
 /** Puts back what didn't get there, before anything that was written since. */
 export const bringBackReply = (postId: string, sent: ReplyDraft) =>
   updateReply(postId, (now) =>
-    isEmpty(now)
+    isEmptyReply(now)
       ? sent
       : {
           text: [sent.text, now.text].filter(Boolean).join("\n\n"),
@@ -86,4 +86,4 @@ export const bringBackReply = (postId: string, sent: ReplyDraft) =>
 
 /** What is written so far, on the page of a post and in the dialog alike. */
 export const useReplyDraft = (postId: string) =>
-  shown.useValue(() => readReply(postId), EMPTY_REPLY);
+  repliesShown.useValue(() => readReply(postId), EMPTY_REPLY);

@@ -10,17 +10,17 @@ import { feedQuery, joinedListsQuery, listQuery, listsQuery, listsWithQuery } fr
 export type ListFields = Pick<List, "name" | "description" | "private">;
 
 /** Each says how things are afterwards, so laying it over an answer that has it changes nothing. */
-type Change =
+type ListChange =
   | { kind: "pin"; id: string; on: boolean }
   | { kind: "order"; ids: string[] }
   | { kind: "follow"; id: string; on: boolean; followers: number }
   | { kind: "member"; id: string; personId: string; on: boolean; members: number }
   | { kind: "remove"; id: string };
 
-const KEY = ["lists"] as const;
+const LISTS_KEY = ["lists"] as const;
 
 /** Pinned ones come first, in an order of their own. One that joins or leaves them changes places. */
-function withPin(lists: List[], id: string, pinned: boolean) {
+function withPinnedList(lists: List[], id: string, pinned: boolean) {
   const list = lists.find((one) => one.id === id);
   if (!list || list.mine.pinned === pinned) return lists;
   const others = lists.filter((one) => one !== list);
@@ -28,10 +28,10 @@ function withPin(lists: List[], id: string, pinned: boolean) {
   return others.toSpliced(place, 0, { ...list, mine: { ...list.mine, pinned, following: true } });
 }
 
-function withChange(lists: List[], change: Change, personId?: string): List[] {
+function withListChange(lists: List[], change: ListChange, personId?: string): List[] {
   switch (change.kind) {
     case "pin":
-      return withPin(lists, change.id, change.on);
+      return withPinnedList(lists, change.id, change.on);
     case "order":
       return [
         ...change.ids.flatMap((id) => lists.find((list) => list.id === id) ?? []),
@@ -64,7 +64,7 @@ export function useJoinedLists() {
   const { data } = useSuspenseQuery(joinedListsQuery);
   const { person: me } = useMe();
   const leaving = new Set(
-    usePendingChanges<Change>(KEY).flatMap((change) =>
+    usePendingChanges<ListChange>(LISTS_KEY).flatMap((change) =>
       change.kind === "member" && change.personId === me?.id && !change.on ? change.id : [],
     ),
   );
@@ -72,8 +72,8 @@ export function useJoinedLists() {
 }
 
 const usePendingLists = (lists: List[], personId?: string) =>
-  usePendingChanges<Change>(KEY).reduce(
-    (shown, change) => withChange(shown, change, personId),
+  usePendingChanges<ListChange>(LISTS_KEY).reduce(
+    (shown, change) => withListChange(shown, change, personId),
     lists,
   );
 
@@ -91,7 +91,7 @@ export function useList(id: string) {
 }
 
 /** Waited for, so a change stays laid over the lists until the lists have it themselves. */
-const refresh = (client: QueryClient) =>
+const refreshLists = (client: QueryClient) =>
   Promise.all([
     client.invalidateQueries({ queryKey: orpc.lists.all.key() }),
     client.invalidateQueries({ queryKey: orpc.lists.get.key() }),
@@ -106,20 +106,20 @@ const forgetFeed = (client: QueryClient, id: string) =>
 export function useListChanges() {
   const send = useSend();
   const change = (
-    next: Change,
+    next: ListChange,
     act: () => Promise<unknown>,
     failed: string,
     { onDone, onFail }: { onDone?: () => void; onFail?: () => void } = {},
   ) =>
     send((lay, client) =>
       lay(next, {
-        mutationKey: KEY,
+        mutationKey: LISTS_KEY,
         // One at a time: the order in which lists are pinned is the order they have.
         scope: { id: "lists" },
         mutationFn: act,
         onSuccess: async () => {
           if (next.kind === "member") forgetFeed(client, next.id);
-          await refresh(client);
+          await refreshLists(client);
           onDone?.();
         },
         onError: onFail,

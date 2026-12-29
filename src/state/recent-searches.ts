@@ -2,35 +2,35 @@ import { useMe } from "#/lib/me.ts";
 import { createOutside } from "#/lib/outside.ts";
 import { deviceStorage } from "#/lib/storage.ts";
 
-const MOST = 8;
-const NONE: string[] = [];
+const MOST_SEARCHES = 8;
+const NO_SEARCHES: string[] = [];
 
-const all = createOutside();
+const searchesShown = createOutside();
 /** By the name they are kept under. */
-const known = new Map<string, string[]>();
+const searchesByName = new Map<string, string[]>();
 
-function read(name: string): string[] {
-  const kept = known.get(name) ?? JSON.parse(deviceStorage.read(name) ?? "[]");
-  known.set(name, kept);
+function readSearches(name: string): string[] {
+  const kept = searchesByName.get(name) ?? JSON.parse(deviceStorage.read(name) ?? "[]");
+  searchesByName.set(name, kept);
   return kept;
 }
 
 /** What someone looked for on this device, the latest first. It is never sent anywhere. */
 export function useRecentSearches() {
   const name = `recent-searches ${useMe().person?.id ?? "nobody"}`;
-  const searches = all.useValue(() => read(name), NONE);
+  const searches = searchesShown.useValue(() => readSearches(name), NO_SEARCHES);
   const set = (next: string[]) => {
-    known.set(name, next);
+    searchesByName.set(name, next);
     deviceStorage.write(name, JSON.stringify(next));
-    all.changed();
+    searchesShown.changed();
   };
   const without = (words: string) =>
     // Capitals make no difference to a search, so the same words are kept once.
-    read(name).filter((other) => other.toLowerCase() !== words.toLowerCase());
+    readSearches(name).filter((other) => other.toLowerCase() !== words.toLowerCase());
   return {
     searches,
-    remember: (words: string) => set([words, ...without(words)].slice(0, MOST)),
+    remember: (words: string) => set([words, ...without(words)].slice(0, MOST_SEARCHES)),
     forget: (words: string) => set(without(words)),
-    forgetAll: () => set(NONE),
+    forgetAll: () => set(NO_SEARCHES),
   };
 }

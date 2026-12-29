@@ -8,7 +8,7 @@ import { toast, toastWait } from "#/lib/toast.ts";
 import { newId } from "#/shared/id.ts";
 import { useCompose } from "#/state/compose.tsx";
 import {
-  bringBack,
+  bringBackDraft,
   type Draft,
   dueOf,
   forgetDraft,
@@ -30,7 +30,7 @@ export function usePost() {
     const isTaken = error instanceof AlreadyPosted;
     const back: Draft = isTaken ? { ...draft, id: newId(), account: null } : draft;
     if (isTaken) forgetDraft(draft.id);
-    bringBack(back);
+    bringBackDraft(back);
     const words = isTaken ? error.message : explain(error, "Your post didn’t get scheduled.");
     const open = () => {
       openDraft(back);

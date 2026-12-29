@@ -10,7 +10,7 @@ export interface Point {
   y: number;
 }
 /** Where the middle of the picture is, and how much larger it is than at first. */
-export interface View extends Point {
+export interface ZoomView extends Point {
   zoom: number;
 }
 
@@ -20,7 +20,7 @@ export const clamp = (value: number, least: number, most: number) =>
   Math.min(Math.max(value, least), most);
 
 /** What lies under `point` stays there. */
-export function zoomAt(point: Point, zoom: number, from: View): View {
+export function zoomAt(point: Point, zoom: number, from: ZoomView): ZoomView {
   const by = zoom / from.zoom;
   return { x: point.x - (point.x - from.x) * by, y: point.y - (point.y - from.y) * by, zoom };
 }
@@ -29,7 +29,7 @@ export function zoomAt(point: Point, zoom: number, from: View): View {
  * The nearest view that leaves nothing empty beside the picture. Where that is smaller than the
  * frame, it lies in the middle. `picture` is its size at zoom 1.
  */
-export function inside(view: View, picture: Size, frame: Size): View {
+export function keepInside(view: ZoomView, picture: Size, frame: Size): ZoomView {
   const zoom = clamp(view.zoom, 1, MOST_ZOOM);
   const x = Math.max(0, (picture.width * zoom - frame.width) / 2);
   const y = Math.max(0, (picture.height * zoom - frame.height) / 2);
@@ -37,7 +37,7 @@ export function inside(view: View, picture: Size, frame: Size): View {
 }
 
 /** The part of a picture that is in the frame, in its own pixels. Each is `scale` large. */
-export function partIn(frame: Size, { x, y }: Point, scale: number, picture: Size) {
+export function partInside(frame: Size, { x, y }: Point, scale: number, picture: Size) {
   const [width, height] = [frame.width / scale, frame.height / scale];
   return {
     left: (picture.width - width) / 2 - x / scale,

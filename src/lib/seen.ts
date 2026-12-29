@@ -13,18 +13,18 @@ const seen = new Set<string>();
 const waiting = new Set<string>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-function send() {
+function sendSeen() {
   timer = undefined;
   const ids = [...waiting].slice(0, MOST);
   for (const id of ids) waiting.delete(id);
   // A number that is a little low is no reason to bother anyone.
   api.posts.seen({ ids }).catch(() => {});
-  if (waiting.size > 0) timer = setTimeout(send, SEND_MS);
+  if (waiting.size > 0) timer = setTimeout(sendSeen, SEND_MS);
 }
 
 let observer: IntersectionObserver | undefined;
 
-function watch(element: HTMLElement) {
+function watchPost(element: HTMLElement) {
   observer ??= new IntersectionObserver(
     (entries) => {
       for (const { target, intersectionRatio, intersectionRect } of entries) {
@@ -33,7 +33,7 @@ function watch(element: HTMLElement) {
         if (!id || !isSeen || seen.has(id)) continue;
         seen.add(id);
         waiting.add(id);
-        timer ??= setTimeout(send, SEND_MS);
+        timer ??= setTimeout(sendSeen, SEND_MS);
       }
     },
     { threshold: [0, SHARE / 2, SHARE] },
@@ -47,6 +47,6 @@ export function useSeen(element: RefObject<HTMLElement | null>, postId: string |
   const { person } = useMe();
   const counts = person !== null && postId !== undefined;
   useEffect(() => {
-    if (counts && element.current) return watch(element.current);
+    if (counts && element.current) return watchPost(element.current);
   }, [counts, element]);
 }

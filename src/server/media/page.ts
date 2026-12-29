@@ -1,7 +1,7 @@
 import { Parser } from "htmlparser2";
 
 import { oneLine } from "../text.ts";
-import { type Answer, getPublic, type Internet, publicUrl, readUpTo } from "./public.ts";
+import { type PublicAnswer, getPublic, type Internet, publicUrl, readUpTo } from "./public.ts";
 
 const PAGE_TIME = 6_000;
 /** Some large sites put a lot of script before the lines we need. */
@@ -33,7 +33,7 @@ export async function readPage(address: string, via?: Internet): Promise<Page | 
   return parsePage(await readText(answer, type), answer.url);
 }
 
-async function readText(answer: Answer, type: string) {
+async function readText(answer: PublicAnswer, type: string) {
   const bytes = await readUpTo(answer, PAGE_BYTES, /<\/head\s*>/i);
   const charset = /charset\s*=[\s"']*([\w-]+)/i;
   const inPage = charset.exec(bytes.toString("latin1", 0, 2048));

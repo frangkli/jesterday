@@ -65,7 +65,7 @@ export function publicUrl(address: string, base?: string): URL | null {
   return APP_URL && host === new URL(APP_URL).hostname ? null : url;
 }
 
-export interface Answer {
+export interface PublicAnswer {
   url: URL;
   response: http.IncomingMessage;
 }
@@ -77,7 +77,7 @@ export interface Answer {
 export async function getPublic(
   address: string,
   { accept, signal, via = internet }: { accept: string; signal: AbortSignal; via?: Internet },
-): Promise<Answer | null> {
+): Promise<PublicAnswer | null> {
   let url = publicUrl(address);
   for (let hop = 0; url && hop <= MAX_REDIRECTS; hop++) {
     const response = await request(url, { accept, signal, via });
@@ -121,7 +121,7 @@ function request(
 }
 
 /** Reads at most `max` bytes, or until `stop` appears, and hangs up. */
-export async function readUpTo({ response }: Answer, max: number, stop?: RegExp) {
+export async function readUpTo({ response }: PublicAnswer, max: number, stop?: RegExp) {
   const chunks: Buffer[] = [];
   let length = 0;
   let end = "";

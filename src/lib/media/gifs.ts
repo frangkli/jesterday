@@ -8,7 +8,7 @@ interface GifFile {
 }
 type Forms = Partial<Record<"mp4" | "jpg" | "webp", GifFile>>;
 
-interface Answer {
+interface KlipyAnswer {
   data?: {
     data: {
       slug: string;
@@ -33,7 +33,7 @@ export interface Gif {
 const API = "https://api.klipy.com/api/v1";
 const PER_PAGE = 24;
 
-async function load(key: string, q: string, page: number, signal: AbortSignal) {
+async function loadGifs(key: string, q: string, page: number, signal: AbortSignal) {
   const url = new URL(`${API}/${key}/gifs/${q ? "search" : "trending"}`);
   url.search = new URLSearchParams({
     ...(q && { q }),
@@ -44,7 +44,7 @@ async function load(key: string, q: string, page: number, signal: AbortSignal) {
   }).toString();
   const response = await fetch(url, { signal });
   if (!response.ok) throw new Error(`KLIPY answered ${response.status}`);
-  const { data }: Answer = await response.json();
+  const { data }: KlipyAnswer = await response.json();
   if (!data) throw new Error("KLIPY had no answer");
   const gifs = data.data.flatMap(({ slug, title, file = {} }): Gif[] => {
     const film = file.md?.mp4 ?? file.hd?.mp4;
@@ -62,7 +62,7 @@ async function load(key: string, q: string, page: number, signal: AbortSignal) {
 export const gifsQuery = (key: string, q: string) =>
   infiniteQueryOptions({
     queryKey: ["klipy", q],
-    queryFn: ({ pageParam, signal }) => load(key, q, pageParam, signal),
+    queryFn: ({ pageParam, signal }) => loadGifs(key, q, pageParam, signal),
     initialPageParam: 1,
     getNextPageParam: ({ next }) => next,
     staleTime: 10 * 60_000,

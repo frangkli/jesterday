@@ -5,7 +5,7 @@ import type { Counts } from "#/shared/contract.ts";
 import { announce } from "../bus.ts";
 import type { Database } from "../db.ts";
 
-interface Change {
+interface CountChange {
   id: string;
   replies?: number;
   reposts?: number;
@@ -18,7 +18,7 @@ interface Change {
  * people act at once: each update waits for the one before it to commit, and Postgres sends
  * announcements in the order of the commits.
  */
-export async function addCounts(tx: Database, changes: readonly Change[]) {
+export async function addCounts(tx: Database, changes: readonly CountChange[]) {
   if (changes.length === 0) return [];
   const { rows } = await sql<Counts & { id: string }>`
     WITH change AS (

@@ -91,7 +91,7 @@ export function Rows<Item extends object>({ name, items, keyOf, row }: RowsProps
         {items.map((item, index) => {
           const key = keyOf(item);
           return (
-            <Place
+            <RowPlace
               key={key}
               name={key}
               // Taken once. Later the row measures itself.
@@ -123,7 +123,7 @@ function findHoles(name: string, keys: string[], scrollY: number) {
   return holes;
 }
 
-interface PlaceProps {
+interface RowPlaceProps {
   name: string;
   item: object;
   row: ComponentType<{ item: object }>;
@@ -132,7 +132,13 @@ interface PlaceProps {
   isLater: boolean;
 }
 
-const Place = memo(function Place({ name, item, row: Row, hole: firstHole, isLater }: PlaceProps) {
+const RowPlace = memo(function RowPlace({
+  name,
+  item,
+  row: Row,
+  hole: firstHole,
+  isLater,
+}: RowPlaceProps) {
   const box = useRef<HTMLDivElement>(null);
   const [hole, setHole] = useState(isLater ? USUAL : firstHole);
 

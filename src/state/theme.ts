@@ -27,9 +27,9 @@ document.querySelector("meta[name=theme-color]").content=${JSON.stringify(COLORS
 document.cookie="time-zone="+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)+"; path=/; max-age=31536000; samesite=lax";
 })()`;
 
-const chosen = createOutside();
+const themeShown = createOutside();
 
-function apply() {
+function applyTheme() {
   const choice = readTheme();
   const device = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   const theme = choice === "system" ? device : choice;
@@ -46,18 +46,18 @@ function apply() {
 
 export function setTheme(theme: Theme) {
   writeCookie("theme", theme);
-  apply();
-  chosen.changed();
+  applyTheme();
+  themeShown.changed();
 }
 
 /** What was chosen, which can be to follow the device. */
-export const useTheme = () => chosen.useValue(readTheme, readTheme());
+export const useTheme = () => themeShown.useValue(readTheme, readTheme());
 
 /** Follows the device while the page is open. Mount once. */
 export function useDeviceTheme() {
   useEffect(() => {
     const device = matchMedia("(prefers-color-scheme: dark)");
-    device.addEventListener("change", apply);
-    return () => device.removeEventListener("change", apply);
+    device.addEventListener("change", applyTheme);
+    return () => device.removeEventListener("change", applyTheme);
   }, []);
 }

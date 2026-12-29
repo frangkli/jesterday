@@ -24,13 +24,13 @@ export interface Attachment {
 }
 
 /** An answer has a name of its own, so removing one closes that row and not the last one. */
-export interface Answer {
+export interface PollAnswer {
   key: string;
   text: string;
 }
 
 export interface DraftPoll {
-  answers: Answer[];
+  answers: PollAnswer[];
   minutes: number;
 }
 
@@ -61,7 +61,7 @@ export interface Draft {
 
 const DAY_MINUTES = 24 * 60;
 
-export const newAnswer = (text = ""): Answer => ({ key: newId(), text });
+export const newAnswer = (text = ""): PollAnswer => ({ key: newId(), text });
 export const newPoll = (): DraftPoll => ({
   answers: [newAnswer(), newAnswer()],
   minutes: DAY_MINUTES,
@@ -101,10 +101,10 @@ const isReady = ({ text, media, poll }: DraftPart) => {
 };
 
 /** Nothing written in it. What it quotes and when it goes out are no loss. */
-export const isEmpty = ({ parts }: Draft) => parts.every(isEmptyPart);
+export const isEmptyDraft = ({ parts }: Draft) => parts.every(isEmptyPart);
 /** A part that was added and left empty is no reason to wait. It is left out. */
 export const canPost = (draft: Draft) =>
-  !isEmpty(draft) && draft.parts.every((part) => isEmptyPart(part) || isReady(part));
+  !isEmptyDraft(draft) && draft.parts.every((part) => isEmptyPart(part) || isReady(part));
 
 /** When it goes out if Post is pressed now. */
 export function dueOf({ dueAt, isTimed }: Draft, clock: Clock) {
@@ -113,7 +113,7 @@ export function dueOf({ dueAt, isTimed }: Draft, clock: Clock) {
 }
 
 /** What the server is sent, which is also what it gets as a draft, apart from the empty parts. */
-export function toBody(draft: Draft): DraftBody {
+export function toDraftBody(draft: Draft): DraftBody {
   const hasMedia = draft.parts.some(({ media }) => media.length > 0);
   return {
     parts: draft.parts.map(({ text, media, poll, closedLink }) => ({
@@ -152,12 +152,13 @@ export function fromAccount({ id, updatedAt, body }: AccountDraft, quote: PlainP
     quote,
     account: null,
   };
-  return { ...draft, account: { updatedAt, body: JSON.stringify(toBody(draft)) } };
+  return { ...draft, account: { updatedAt, body: JSON.stringify(toDraftBody(draft)) } };
 }
 
 /** Whether something would be lost if it went. */
 export const hasChanges = (draft: Draft) =>
-  !isEmpty(draft) && (!draft.account || JSON.stringify(toBody(draft)) !== draft.account.body);
+  !isEmptyDraft(draft) &&
+  (!draft.account || JSON.stringify(toDraftBody(draft)) !== draft.account.body);
 
 /*
  * Every draft in this tab has a place in the storage of the device and a lock with the same name. The
@@ -165,15 +166,15 @@ export const hasChanges = (draft: Draft) =>
  * someone is still writing, and two tabs never write to the same place.
  */
 
-const VERSION = "draft-1";
+const DRAFTS = "draft-1";
 /** However long a page takes to go away, it is less than this. */
 const RELOAD_MS = 1000;
-let place = "";
-const nameOf = (id: string) => `${place}${id}`;
+let prefix = "";
+const keptName = (id: string) => `${prefix}${id}`;
 const locks = new Map<string, () => void>();
 
 /** False when another tab has it, and still does after `patience`. */
-function lock(name: string, patience?: number) {
+function lockDraft(name: string, patience?: number) {
   // Only secure pages have locks. Without them every tab is on its own.
   if (locks.has(name) || !window.isSecureContext) return Promise.resolve(true);
   const options = patience ? { signal: AbortSignal.timeout(patience) } : { ifAvailable: true };
@@ -187,18 +188,18 @@ function lock(name: string, patience?: number) {
   });
 }
 
-function unlock(name: string) {
+function unlockDraft(name: string) {
   locks.get(name)?.();
   locks.delete(name);
 }
 
-export interface Kept {
+export interface KeptDraft {
   at: number;
   draft: Draft;
 }
 
-function keep(draft: Draft) {
-  const name = nameOf(draft.id);
+function keepOnDevice(draft: Draft) {
+  const name = keptName(draft.id);
   if (!hasChanges(draft)) {
     deviceStorage.remove(name);
     return;
@@ -210,58 +211,58 @@ function keep(draft: Draft) {
       one.saved ? [{ ...one, shown: { ...one.saved, alt: one.alt } }] : [],
     ),
   }));
-  const kept: Kept = { at: Date.now(), draft: { ...draft, parts } };
+  const kept: KeptDraft = { at: Date.now(), draft: { ...draft, parts } };
   deviceStorage.write(name, JSON.stringify(kept));
-  tabStorage.write(VERSION, draft.id);
-  void lock(name);
+  tabStorage.write(DRAFTS, draft.id);
+  void lockDraft(name);
 }
 
-const placeOf = (personId: string) => `${VERSION} ${personId} `;
+const prefixOf = (personId: string) => `${DRAFTS} ${personId} `;
 
 /** Everything that is kept on this device in someone's place, the latest first. */
-const readKept = (from = place): Kept[] =>
+const readKept = (from = prefix): KeptDraft[] =>
   deviceStorage
     .names()
     .filter((name) => name.startsWith(from))
-    .flatMap((name): Kept | [] => JSON.parse(deviceStorage.read(name) ?? "[]"))
+    .flatMap((name): KeptDraft | [] => JSON.parse(deviceStorage.read(name) ?? "[]"))
     .toSorted((a, b) => b.at - a.at);
 
 /** Also those that are open in another tab, as far as they got. */
-export const keptBy = (personId: string) => readKept(placeOf(personId)).map(({ draft }) => draft);
+export const keptBy = (personId: string) => readKept(prefixOf(personId)).map(({ draft }) => draft);
 
 /* The ones in this tab. The last one is the one being written. */
 
 let drafts: Draft[] = [newDraft()];
 /** Out of the composer, and on their way to the server. */
 let leaving: Draft[] = [];
-const current = () => drafts.at(-1)!;
-const shown = createOutside();
+const currentDraft = () => drafts.at(-1)!;
+const draftsShown = createOutside();
 
-function set(next: Draft[]) {
+function setDrafts(next: Draft[]) {
   drafts = next.length > 0 ? next : [newDraft()];
-  shown.changed();
+  draftsShown.changed();
 }
 
 /** The one post being written, wherever it is shown. */
-export const useDraft = () => shown.useValue(current, current());
-export const readDraft = current;
+export const useDraft = () => draftsShown.useValue(currentDraft, currentDraft());
+export const readDraft = currentDraft;
 
-function change(id: string, next: (draft: Draft) => Draft) {
+function changeDraft(id: string, next: (draft: Draft) => Draft) {
   const withChange = (draft: Draft) => {
     if (draft.id !== id) return draft;
     const changed = next(draft);
-    keep(changed);
+    keepOnDevice(changed);
     return changed;
   };
   leaving = leaving.map(withChange);
-  set(drafts.map(withChange));
+  setDrafts(drafts.map(withChange));
 }
 
 export const updateDraft = (changes: Partial<Draft>) =>
-  change(current().id, (draft) => ({ ...draft, ...changes }));
+  changeDraft(currentDraft().id, (draft) => ({ ...draft, ...changes }));
 
 export const updatePart = (key: string, changes: Partial<DraftPart>) =>
-  change(current().id, (draft) => ({
+  changeDraft(currentDraft().id, (draft) => ({
     ...draft,
     parts: draft.parts.map((part) => (part.key === key ? { ...part, ...changes } : part)),
   }));
@@ -276,7 +277,7 @@ export function updateAttachment(key: string, changes: Partial<Attachment>) {
     parts.some(({ media }) => media.some((one) => one.key === key));
   const found = [...drafts, ...leaving].find(holds);
   if (!found) return;
-  change(found.id, (draft) => ({
+  changeDraft(found.id, (draft) => ({
     ...draft,
     parts: draft.parts.map((part) => ({
       ...part,
@@ -287,9 +288,9 @@ export function updateAttachment(key: string, changes: Partial<Attachment>) {
 
 /** Puts a draft in front. The one before it comes back when this one is posted, saved or deleted. */
 export function openDraft(draft: Draft) {
-  const others = drafts.filter((other) => other.id !== draft.id && !isEmpty(other));
-  set([...others, draft]);
-  keep(draft);
+  const others = drafts.filter((other) => other.id !== draft.id && !isEmptyDraft(other));
+  setDrafts([...others, draft]);
+  keepOnDevice(draft);
 }
 
 /** For a quote, or for words from another app. What was already being written waits behind it. */
@@ -298,9 +299,9 @@ export const startDraft = (start: { text?: string; quote?: PlainPost }) =>
 
 /** Takes the draft out of the composer. It stays on the device until `forgetDraft`. */
 export function sendOff() {
-  const draft = current();
+  const draft = currentDraft();
   leaving = [...leaving, draft];
-  set(drafts.slice(0, -1));
+  setDrafts(drafts.slice(0, -1));
   return draft;
 }
 
@@ -308,38 +309,39 @@ export function sendOff() {
 export const readSentOff = (id: string) => leaving.find((draft) => draft.id === id);
 
 /** Puts back one that didn't get where it was going, unless something else is being written by now. */
-export function bringBack(draft: Draft) {
+export function bringBackDraft(draft: Draft) {
   leaving = leaving.filter(({ id }) => id !== draft.id);
-  if (isEmpty(current()) && !current().quote) openDraft(draft);
-  else keep(draft);
+  if (isEmptyDraft(currentDraft()) && !currentDraft().quote) openDraft(draft);
+  else keepOnDevice(draft);
 }
 
 export function forgetDraft(id: string) {
   leaving = leaving.filter((draft) => draft.id !== id);
-  deviceStorage.remove(nameOf(id));
-  unlock(nameOf(id));
+  deviceStorage.remove(keptName(id));
+  unlockDraft(keptName(id));
 }
 
 /** For Undo: back where `forgetDraft` took it from. */
-export const keepAgain = (kept: Kept) =>
-  deviceStorage.write(nameOf(kept.draft.id), JSON.stringify(kept));
+export const keepDraftAgain = (kept: KeptDraft) =>
+  deviceStorage.write(keptName(kept.draft.id), JSON.stringify(kept));
 
 /** Goes on with what was being written before a reload, or was left behind when a tab closed. */
 export async function restoreDrafts(personId: string) {
-  const mine = placeOf(personId);
-  if (place === mine) return;
-  place = mine;
+  const mine = prefixOf(personId);
+  if (prefix === mine) return;
+  prefix = mine;
   // Someone may have been faster, and then theirs comes first.
-  const goOn = (draft: Draft) => set([draft, ...drafts.filter((other) => !isEmpty(other))]);
+  const goOn = (draft: Draft) =>
+    setDrafts([draft, ...drafts.filter((other) => !isEmptyDraft(other))]);
   const kept = readKept().map(({ draft }) => draft);
   // Its own first. Right after a reload, the page from before may not have let go of it yet.
-  const last = kept.find(({ id }) => id === tabStorage.read(VERSION));
-  if (last && (await lock(nameOf(last.id), RELOAD_MS))) {
+  const last = kept.find(({ id }) => id === tabStorage.read(DRAFTS));
+  if (last && (await lockDraft(keptName(last.id), RELOAD_MS))) {
     goOn(last);
     return;
   }
   for (const draft of kept)
-    if (await lock(nameOf(draft.id))) {
+    if (await lockDraft(keptName(draft.id))) {
       goOn(draft);
       return;
     }
@@ -349,6 +351,6 @@ export async function restoreDrafts(personId: string) {
 export async function leftBehind() {
   const held = isSecureContext ? ((await navigator.locks.query()).held ?? []) : [];
   const elsewhere = new Set(held.map(({ name }) => name).filter((name) => !locks.has(name ?? "")));
-  const busy = new Set([current(), ...leaving].map(({ id }) => id));
-  return readKept().filter(({ draft: { id } }) => !busy.has(id) && !elsewhere.has(nameOf(id)));
+  const busy = new Set([currentDraft(), ...leaving].map(({ id }) => id));
+  return readKept().filter(({ draft: { id } }) => !busy.has(id) && !elsewhere.has(keptName(id)));
 }

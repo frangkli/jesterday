@@ -18,20 +18,20 @@ export function Settings() {
       <TitleHeader title="Settings" back />
       <Section title="You">
         <You />
-        <Place to="/settings/account" words="Your data, or delete your account">
+        <SettingsLink to="/settings/account" words="Your data, or delete your account">
           Account
-        </Place>
+        </SettingsLink>
       </Section>
       <Section title="Appearance">
         <Appearance />
       </Section>
       <Section title="What stays out of your feeds">
-        <Place to="/settings/muted">Muted people</Place>
-        <Place to="/settings/words">Muted words</Place>
-        <Place to="/settings/blocked">Blocked people</Place>
+        <SettingsLink to="/settings/muted">Muted people</SettingsLink>
+        <SettingsLink to="/settings/words">Muted words</SettingsLink>
+        <SettingsLink to="/settings/blocked">Blocked people</SettingsLink>
       </Section>
       <Section title="Help">
-        <Place to="/about">How it works</Place>
+        <SettingsLink to="/about">How it works</SettingsLink>
         <button
           type="button"
           onClick={() => setShortcutsOpen(true)}
@@ -48,13 +48,13 @@ export function Settings() {
 const rowClass =
   "-mx-2 flex min-h-11 w-[calc(100%+--spacing(4))] items-center gap-4 rounded-lg px-2 text-15 select-none hover:bg-fill";
 
-interface PlaceProps {
+interface SettingsLinkProps {
   to: LinkProps["to"];
   words?: string;
   children: string;
 }
 
-const Place = ({ to, words, children }: PlaceProps) => (
+const SettingsLink = ({ to, words, children }: SettingsLinkProps) => (
   <Link to={to} className={rowClass}>
     <span className="grow">{children}</span>
     {words && <span className="truncate text-14 text-ink-3 max-tablet:hidden">{words}</span>}

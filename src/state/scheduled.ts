@@ -10,15 +10,20 @@ import { linkQuery, scheduledQuery } from "#/lib/queries.ts";
 import type { Person, ScheduledItem } from "#/shared/contract.ts";
 import { isBlank } from "#/shared/text.ts";
 
-import { type Draft, isEmptyPart, lastLink, toBody } from "./draft.ts";
+import { type Draft, isEmptyPart, lastLink, toDraftBody } from "./draft.ts";
 
-const KEY = ["schedule"] as const;
+const SCHEDULE_KEY = ["schedule"] as const;
 
 /** The post as its author should see it now, before the server has it. */
-function toItem(client: QueryClient, draft: Draft, dueAt: string, author: Person): ScheduledItem {
+function toScheduledItem(
+  client: QueryClient,
+  draft: Draft,
+  dueAt: string,
+  author: Person,
+): ScheduledItem {
   const writtenAt = new Date().toISOString();
   const { quote } = draft;
-  const { replyPolicy, sensitive, tagged, ...body } = toBody(draft);
+  const { replyPolicy, sensitive, tagged, ...body } = toDraftBody(draft);
   const parts = body.parts.map(({ text, media, poll, noLink }) => {
     const link = noLink || media.length > 0 ? null : lastLink(text);
     return {
@@ -80,9 +85,9 @@ export function useSchedule() {
       if (!author) return;
       const dueAt = due.toISOString();
       const written = { ...draft, parts: draft.parts.filter((part) => !isEmptyPart(part)) };
-      const { parts, quoteId, replyPolicy, sensitive, tagged } = toBody(written);
-      change(toItem(client, written, dueAt, author), {
-        mutationKey: KEY,
+      const { parts, quoteId, replyPolicy, sensitive, tagged } = toDraftBody(written);
+      change(toScheduledItem(client, written, dueAt, author), {
+        mutationKey: SCHEDULE_KEY,
         mutationFn: async () => {
           const saved = await api.posts.schedule({
             id: draft.id,
@@ -106,7 +111,10 @@ export function useSchedule() {
           return saved;
         },
         onSuccess: (saved) => {
-          client.setQueryData(scheduledQuery.queryKey, (items) => items && include(items, [saved]));
+          client.setQueryData(
+            scheduledQuery.queryKey,
+            (items) => items && withItems(items, [saved]),
+          );
           void refreshOwn(client);
           onDone();
         },
@@ -116,7 +124,7 @@ export function useSchedule() {
 }
 
 /** Soonest first, like the server's. */
-function include(items: ScheduledItem[], more: ScheduledItem[]) {
+function withItems(items: ScheduledItem[], more: ScheduledItem[]) {
   const known = new Set(items.map(({ id }) => id));
   const added = more.filter(({ id }) => !known.has(id));
   if (added.length === 0) return items;
@@ -125,8 +133,8 @@ function include(items: ScheduledItem[], more: ScheduledItem[]) {
 
 /** Everything that is waiting, with what is on its way to the server. The same array until it changes. */
 export function useWaiting(items: ScheduledItem[]) {
-  const sending = usePendingChanges<ScheduledItem>(KEY);
-  return useMemo(() => include(items, sending), [items, sending]);
+  const sending = usePendingChanges<ScheduledItem>(SCHEDULE_KEY);
+  return useMemo(() => withItems(items, sending), [items, sending]);
 }
 
 /** Not a repost of something that was deleted or can't be seen any more. */
@@ -137,6 +145,6 @@ export function useWaitingCount() {
   const { person, scheduled } = useMe();
   // Watched here, so it is kept current on pages that don't show the list itself.
   const { data } = useQuery({ ...scheduledQuery, enabled: person !== null });
-  const sending = usePendingChanges<ScheduledItem>(KEY);
-  return data ? include(data, sending).filter(isGoingOut).length : scheduled + sending.length;
+  const sending = usePendingChanges<ScheduledItem>(SCHEDULE_KEY);
+  return data ? withItems(data, sending).filter(isGoingOut).length : scheduled + sending.length;
 }

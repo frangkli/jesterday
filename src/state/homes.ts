@@ -8,25 +8,25 @@ import { createOutside } from "#/lib/outside.ts";
 const HOME = "/";
 
 /** The entry in the history under which each home feed was read last, by address. */
-const entries = new Map<string, string>();
+const homeEntries = new Map<string, string>();
 let lastFeed: string | undefined;
-const last = createOutside();
+const lastFeedShown = createOutside();
 
 export function watchHomes(router: AnyRouter) {
   router.subscribe("onBeforeLoad", ({ fromLocation }) => {
     if (fromLocation?.pathname !== HOME) return;
-    entries.set(fromLocation.href, pageKey(fromLocation));
+    homeEntries.set(fromLocation.href, pageKey(fromLocation));
     lastFeed = new URLSearchParams(fromLocation.searchStr).get("feed") ?? undefined;
-    last.changed();
+    lastFeedShown.changed();
   });
 }
 
 /** Going to a home feed that was read before is a return to it. Where someone already is, it goes to the top. */
 export function toHome(step: Step, here: string): Step {
-  const page = entries.get(step.path);
+  const page = homeEntries.get(step.path);
   if (page === undefined || step.path === here) return step;
   return { ...step, state: { page, ...step.state } };
 }
 
 /** The home feed that someone left last, for the way back to it. Undefined is the one for you. */
-export const useLastFeed = () => last.useValue(() => lastFeed, undefined);
+export const useLastFeed = () => lastFeedShown.useValue(() => lastFeed, undefined);

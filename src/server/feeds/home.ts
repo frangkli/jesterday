@@ -13,7 +13,7 @@ const PAGE = 20;
 /** `countFresh` stops counting here. */
 const MOST_FRESH = 100;
 
-interface Place {
+interface FeedPlace {
   /**
    * When the first page was read. What goes out later waits above the feed, so that the pages below
    * stay as they were.
@@ -24,7 +24,7 @@ interface Place {
 }
 
 /** A cursor we did not write reads as the first page. */
-function readPlace(cursor: string | undefined): Place | null {
+function readPlace(cursor: string | undefined): FeedPlace | null {
   const [asOf = "", rank = "", id = ""] = cursor?.split("|") ?? [];
   return isExact(asOf) && isExact(rank) && /^[0-9a-z]{1,16}$/.test(id)
     ? { asOf, after: { rank, id } }
@@ -42,7 +42,7 @@ async function latest(db: Database): Promise<string> {
 }
 
 /** Reads at most `limit` lines of a feed, from a place down. */
-type Source = (db: Database, reader: Reader, place: Place, limit: number) => Promise<Line[]>;
+type Source = (db: Database, reader: Reader, place: FeedPlace, limit: number) => Promise<Line[]>;
 
 /** The people someone follows, and they themselves. */
 const peopleFollowed = (viewer: string) => sql`

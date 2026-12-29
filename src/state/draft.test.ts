@@ -5,20 +5,20 @@ import type { Media } from "#/shared/contract.ts";
 
 import { plainPost } from "../../test/posts.ts";
 import {
-  bringBack,
+  bringBackDraft,
   canPost,
   dueOf,
   forgetDraft,
   fromAccount,
   hasChanges,
-  isEmpty,
+  isEmptyDraft,
   newPart,
   newPoll,
   openDraft,
   readDraft,
   sendOff,
   startDraft,
-  toBody,
+  toDraftBody,
   updateAttachment,
   updateDraft,
   updatePart,
@@ -39,7 +39,7 @@ const media = (id: string): Media => ({
 const write = (text: string) => updatePart(readDraft().parts[0]!.key, { text });
 
 beforeEach(() => {
-  while (!isEmpty(readDraft())) forgetDraft(sendOff().id);
+  while (!isEmptyDraft(readDraft())) forgetDraft(sendOff().id);
   startDraft({});
 });
 
@@ -88,9 +88,9 @@ test("a draft from the account is only worth saving again once it has changed", 
     closedLink: "https://example.com",
     media: [{ key: "a", shown: media("a"), saved: media("a"), alt: "A" }],
   });
-  const body = toBody(readDraft());
+  const body = toDraftBody(readDraft());
   const draft = fromAccount({ id: "x", updatedAt: "2026-12-24T00:00:00.000Z", body }, null);
-  expect(toBody(draft)).toEqual({ ...body, quoteId: null });
+  expect(toDraftBody(draft)).toEqual({ ...body, quoteId: null });
   expect(hasChanges(draft)).toBe(false);
   expect(hasChanges({ ...draft, sensitive: true })).toBe(true);
 });
@@ -112,13 +112,13 @@ test("one that wasn’t sent comes back with the uploads that arrived meanwhile"
   const sent = sendOff();
   expect(readDraft().id).not.toBe(id);
   updateAttachment("a", { saved: media("saved") });
-  bringBack(sent);
+  bringBackDraft(sent);
   expect(readDraft().id).toBe(id);
 
   // Unless something new is being written. Then that stays, and this one waits on the device.
   const again = sendOff();
   write("Something new");
-  bringBack(again);
+  bringBackDraft(again);
   expect(readDraft().parts[0]!.text).toBe("Something new");
   openDraft(again);
   expect(readDraft().id).toBe(id);

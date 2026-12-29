@@ -17,7 +17,7 @@ function whatFits<File extends { shown: Media }>(files: File[], media: Attachmen
     .slice(0, LIMITS.mediaPerPart - media.length);
 }
 
-interface Place {
+interface FilesPlace {
   /** What is there. Asked for once the files are open, because others can have come in between. */
   read: () => Attachment[];
   set: (media: Attachment[]) => void;
@@ -28,7 +28,7 @@ interface Place {
  * Opens files that someone chose, pasted or dropped, and starts sending the ones that fit beside what is
  * there. Says so when one was left out.
  */
-export async function addFiles(files: File[], { read, set, onChange }: Place) {
+export async function addFiles(files: File[], { read, set, onChange }: FilesPlace) {
   if (files.length === 0) return;
   const looked = await Promise.allSettled(
     files.map(async (file) => ({ file, shown: await readFile(file) })),

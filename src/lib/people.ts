@@ -8,14 +8,14 @@ import { usePendingChanges, useSend } from "./changes.ts";
 import { readMe } from "./me.ts";
 import { feedQuery, mutedWordsQuery, selectiveKeys } from "./queries.ts";
 
-type Change = { on: boolean } & (
+type PersonChange = { on: boolean } & (
   | { kind: "follow"; followers: number }
   | { kind: "notify" | "mute" | "block" }
 );
 
-const keyOf = (personId: string) => ["person", personId] as const;
+const personKey = (personId: string) => ["person", personId] as const;
 
-function relationAfter(relation: Relation, { kind, on }: Change): Relation {
+function relationAfter(relation: Relation, { kind, on }: PersonChange): Relation {
   if (kind === "follow") return { ...relation, following: on, notified: false };
   if (kind === "notify") return { ...relation, notified: on };
   if (kind === "mute") return { ...relation, muting: on };
@@ -27,7 +27,10 @@ function relationAfter(relation: Relation, { kind, on }: Change): Relation {
   };
 }
 
-const withChange = <Shown extends PersonCard>(person: Shown, change: Change): Shown => ({
+const withPersonChange = <Shown extends PersonCard>(
+  person: Shown,
+  change: PersonChange,
+): Shown => ({
   ...person,
   followers: change.kind === "follow" ? change.followers : person.followers,
   relation: person.relation && relationAfter(person.relation, change),
@@ -35,7 +38,7 @@ const withChange = <Shown extends PersonCard>(person: Shown, change: Change): Sh
 
 /** Someone as the reader should see them now, with a follow or a block that is on its way. */
 export const usePendingPerson = <Shown extends PersonCard>(person: Shown): Shown =>
-  usePendingChanges<Change>(keyOf(person.id)).reduce(withChange, person);
+  usePendingChanges<PersonChange>(personKey(person.id)).reduce(withPersonChange, person);
 
 /** Whether one of the two has blocked the other. */
 export const isApart = ({ relation }: PersonCard) =>
@@ -46,7 +49,7 @@ export const isApart = ({ relation }: PersonCard) =>
  * that in lists that leave out muted people.
  */
 export const useIsClosing = (personId: string, isSelective: boolean) =>
-  usePendingChanges<Change>(keyOf(personId)).some(
+  usePendingChanges<PersonChange>(personKey(personId)).some(
     ({ kind, on }) => on && (kind === "block" || (kind === "mute" && isSelective)),
   );
 
@@ -60,7 +63,7 @@ export function useFollow() {
       change(
         { kind: "follow", on, followers },
         {
-          mutationKey: keyOf(person.id),
+          mutationKey: personKey(person.id),
           scope: { id: `follow ${person.id}` },
           mutationFn: () => api.people.follow({ id: person.id, on }),
           onSuccess: (relation) => {
@@ -90,7 +93,7 @@ export function useNotify() {
       change(
         { kind: "notify", on },
         {
-          mutationKey: keyOf(person.id),
+          mutationKey: personKey(person.id),
           scope: { id: `follow ${person.id}` },
           mutationFn: () => api.people.notify({ id: person.id, on }),
           onSuccess: (relation) =>
@@ -128,7 +131,7 @@ export function useMute() {
       change(
         { kind: "mute", on },
         {
-          mutationKey: keyOf(person.id),
+          mutationKey: personKey(person.id),
           scope: { id: `mute ${person.id}` },
           mutationFn: () => api.people.mute({ id: person.id, on }),
           onSuccess: (relation) => {
@@ -150,7 +153,7 @@ export function useBlock() {
       change(
         { kind: "block", on },
         {
-          mutationKey: keyOf(person.id),
+          mutationKey: personKey(person.id),
           scope: { id: `block ${person.id}` },
           mutationFn: () => api.people.block({ id: person.id, on }),
           onSuccess: (relation) => {
@@ -167,13 +170,13 @@ export function useBlock() {
     );
 }
 
-const WORDS = ["muted-words"] as const;
+const MUTED_WORDS_KEY = ["muted-words"] as const;
 
 /** Words whose posts you don't want to see, the latest first. */
 export function useMutedWords() {
   const { data } = useSuspenseQuery(mutedWordsQuery);
   const send = useSend();
-  const words = usePendingChanges<{ word: string; on: boolean }>(WORDS).reduce(
+  const words = usePendingChanges<{ word: string; on: boolean }>(MUTED_WORDS_KEY).reduce(
     (shown, { word, on }) => [...(on ? [word] : []), ...shown.filter((other) => other !== word)],
     data,
   );
@@ -182,7 +185,7 @@ export function useMutedWords() {
       change(
         { word, on },
         {
-          mutationKey: WORDS,
+          mutationKey: MUTED_WORDS_KEY,
           scope: { id: "muted words" },
           mutationFn: () => api.me.setWord({ word, on }),
           onSuccess: (now) => {

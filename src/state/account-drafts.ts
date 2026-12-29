@@ -10,18 +10,18 @@ import type { Draft as AccountDraft } from "#/shared/contract.ts";
 import { newId } from "#/shared/id.ts";
 
 import {
-  bringBack,
+  bringBackDraft,
   type Draft,
   forgetDraft,
   fromAccount,
-  keepAgain,
-  type Kept,
+  keepDraftAgain,
+  type KeptDraft,
   keptBy,
   leftBehind,
   openDraft,
   readSentOff,
   sendOff,
-  toBody,
+  toDraftBody,
 } from "./draft.ts";
 
 const unsavedIn = ({ parts }: Draft) =>
@@ -37,7 +37,7 @@ async function toAccount(draft: Draft) {
   const theirs = account && (await api.drafts.list()).find((one) => one.id === id);
   const isSame = !account || theirs?.updatedAt === account.updatedAt;
   // If they did, both are worth keeping.
-  await api.drafts.save({ id: isSame ? id : newId(), body: toBody(draft) });
+  await api.drafts.save({ id: isSame ? id : newId(), body: toDraftBody(draft) });
   return isSame;
 }
 
@@ -52,7 +52,7 @@ export async function saveAllDrafts(personId: string) {
     }
 }
 
-async function save(client: QueryClient, onView: () => void) {
+async function saveDraft(client: QueryClient, onView: () => void) {
   const draft = sendOff();
   const { id } = draft;
   const latest = () => readSentOff(id) ?? draft;
@@ -66,7 +66,7 @@ async function save(client: QueryClient, onView: () => void) {
     void client.invalidateQueries({ queryKey: draftsQuery.queryKey });
     toast(words, { label: "View", onClick: onView });
   } catch (error) {
-    bringBack(latest());
+    bringBackDraft(latest());
     toast(
       explain(error, "The draft didn’t get saved. It’s still on this device."),
       undefined,
@@ -78,7 +78,7 @@ async function save(client: QueryClient, onView: () => void) {
 /** Puts what is being written with the drafts of the account. */
 export function useSaveDraft() {
   const client = useQueryClient();
-  return (onView: () => void) => void save(client, onView);
+  return (onView: () => void) => void saveDraft(client, onView);
 }
 
 /** Drafts that are only on this device, because a tab was closed or another draft came first. */
@@ -92,11 +92,11 @@ export const onDeviceQuery = {
 export function useDeleteDeviceDraft() {
   const client = useQueryClient();
   const refresh = () => client.invalidateQueries({ queryKey: onDeviceQuery.queryKey });
-  return (kept: Kept) => {
+  return (kept: KeptDraft) => {
     forgetDraft(kept.draft.id);
     void refresh();
     const undo = () => {
-      keepAgain(kept);
+      keepDraftAgain(kept);
       void refresh();
     };
     toast("Draft deleted", { label: "Undo", onClick: undo });

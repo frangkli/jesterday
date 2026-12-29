@@ -15,7 +15,7 @@ import { DatePanel, type DateView } from "./date-panel.tsx";
 const TALLEST = 388;
 const MARGIN = 12;
 
-type Place = "bottom" | "top" | "sheet";
+type MenuPlace = "bottom" | "top" | "sheet";
 
 interface DateMenuProps {
   open: boolean;
@@ -61,7 +61,7 @@ export function DateMenu({
   const [view, setView] = useState<DateView>("list");
   const [before, setBefore] = useState(value);
   const [wasOpen, setWasOpen] = useState(open);
-  const [place, setPlace] = useState<Place | null>(null);
+  const [place, setPlace] = useState<MenuPlace | null>(null);
   const popup = useFloating("flex max-h-[calc(100dvh---spacing(6))] w-75 flex-col overflow-hidden");
   useLayer(open, () => onOpenChange(false));
 

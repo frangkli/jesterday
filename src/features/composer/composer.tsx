@@ -29,7 +29,7 @@ import {
   canPost,
   type DraftPart,
   dueOf,
-  isEmpty,
+  isEmptyDraft,
   isEmptyPart,
   newPart,
   newPoll,
@@ -120,7 +120,7 @@ export function Composer({
 
   const { parts, quote, tagged, sensitive } = draft;
   const part = parts.find(({ key }) => key === activeKey) ?? parts.at(-1)!;
-  const nothingWritten = isEmpty(draft);
+  const nothingWritten = isEmptyDraft(draft);
   const expanded = active || !nothingWritten;
   const due = dueOf(draft, clock);
   const remaining = remainingIn(part.text);
@@ -230,7 +230,7 @@ export function Composer({
     setActiveKey(added.key);
   };
 
-  const bringBack = (one: (typeof taken.current)[number]) => {
+  const bringBackPart = (one: (typeof taken.current)[number]) => {
     // The places of those that went after it were counted without it.
     const [, ...later] = taken.current.splice(taken.current.indexOf(one));
     for (const other of later)
@@ -239,7 +239,9 @@ export function Composer({
     taken.current.push(...later);
     const now = readDraft();
     // Alone when the others were posted meanwhile.
-    updateDraft({ parts: isEmpty(now) ? [one.part] : now.parts.toSpliced(one.index, 0, one.part) });
+    updateDraft({
+      parts: isEmptyDraft(now) ? [one.part] : now.parts.toSpliced(one.index, 0, one.part),
+    });
   };
 
   const removePart = (key: string) => {
@@ -253,7 +255,7 @@ export function Composer({
     if (isEmptyPart(removed)) return;
     const one = { part: removed, index };
     taken.current.push(one);
-    toast("Part removed", { label: "Undo", onClick: () => bringBack(one) });
+    toast("Part removed", { label: "Undo", onClick: () => bringBackPart(one) });
   };
 
   const onKeyDown = (event: KeyboardEvent) => {

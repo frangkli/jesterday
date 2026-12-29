@@ -3,18 +3,18 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { FeedRow, Gone, Person, PersonCard, PlainPost, Post } from "#/shared/contract.ts";
 
 /** What a change makes of one thing. Null takes it out of the list it is in. */
-type Change = (node: object) => object | null;
+type NodeChange = (node: object) => object | null;
 
 /**
  * Runs `change` on every object inside `value`, from the outside in. Whatever stays the same is
  * still the same object, so only what changed is drawn again.
  */
-export function walk(value: unknown, change: Change): unknown {
+export function changeInside(value: unknown, change: NodeChange): unknown {
   if (typeof value !== "object" || value === null) return value;
   if (Array.isArray(value)) {
     const items: unknown[] = value;
     const next = items
-      .map((item) => walk(item, change))
+      .map((item) => changeInside(item, change))
       .filter((item, index) => item !== null || items[index] === null);
     return next.length === items.length && next.every((item, index) => item === items[index])
       ? items
@@ -22,7 +22,7 @@ export function walk(value: unknown, change: Change): unknown {
   }
   const next = change(value);
   const children = Object.entries(next ?? {}).flatMap(([key, child]) => {
-    const changed = walk(child, change);
+    const changed = changeInside(child, change);
     return changed === child ? [] : [[key, changed]];
   });
   return children.length === 0 ? next : { ...next, ...Object.fromEntries(children) };
@@ -32,9 +32,9 @@ export function walk(value: unknown, change: Change): unknown {
  * Changes something everywhere it is cached, whichever page brought it: feeds, post pages, quotes,
  * search, notifications. `under` limits it to queries whose key starts like that.
  */
-export function changeCached(client: QueryClient, change: Change, under?: readonly unknown[]) {
+export function changeCached(client: QueryClient, change: NodeChange, under?: readonly unknown[]) {
   for (const { queryKey, state } of client.getQueryCache().findAll({ queryKey: under })) {
-    const next = walk(state.data, change);
+    const next = changeInside(state.data, change);
     // It is not newer than it was, so it still gets fetched again when its time comes.
     if (next !== state.data)
       client.setQueryData(queryKey, next, { updatedAt: state.dataUpdatedAt });
@@ -106,7 +106,7 @@ export type PostRow = Extract<FeedRow, { kind: "post" }>;
 const isPostRow = (node: object): node is PostRow =>
   "kind" in node && node.kind === "post" && "repostedBy" in node;
 
-export const closed = (row: PostRow): ClosedRow => ({
+export const asClosed = (row: PostRow): ClosedRow => ({
   kind: "closed",
   key: row.key,
   was: () => row,
@@ -122,7 +122,7 @@ export function closeRows(
   under: readonly (readonly unknown[] | undefined)[] = [undefined],
 ) {
   for (const key of under)
-    changeCached(client, (node) => (isPostRow(node) && matches(node) ? closed(node) : node), key);
+    changeCached(client, (node) => (isPostRow(node) && matches(node) ? asClosed(node) : node), key);
 }
 
 /** Takes someone's posts out of these conversations. Fetching them again brings them back. */
@@ -147,7 +147,7 @@ export function reopenRows(client: QueryClient, matches: (row: PostRow) => boole
 }
 
 /** The note that takes the place of a post, or of a repost when `dueAt` says when that was due. */
-export const note = ({ key, post, repostedBy }: PostRow, dueAt = post.dueAt): FeedRow => ({
+export const asNote = ({ key, post, repostedBy }: PostRow, dueAt = post.dueAt): FeedRow => ({
   kind: "deleted",
   key,
   author: repostedBy ?? post.author,
@@ -170,7 +170,7 @@ export function markDeleted(client: QueryClient, id: string) {
   changeCached(client, (node) => {
     if (isPostRow(node) && node.post.id === id)
       // Its reposts go along with it, without a note of their own.
-      return node.repostedBy ? closed(node) : note(node);
+      return node.repostedBy ? asClosed(node) : asNote(node);
     return isPost(node) && node.id === id ? gone : node;
   });
 }
@@ -190,7 +190,7 @@ export function markRepostDeleted(
 ) {
   changeCached(client, (node) =>
     isPostRow(node) && node.post.id === repostOf && node.repostedBy?.id === authorId
-      ? note(node, dueAt)
+      ? asNote(node, dueAt)
       : node,
   );
   changePost(client, repostOf, (post) =>

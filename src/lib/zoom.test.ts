@@ -1,13 +1,21 @@
 import { expect, test } from "vite-plus/test";
 
-import { handOf, inside, MOST_ZOOM, partIn, type Point, type View, zoomAt } from "./zoom.ts";
+import {
+  handOf,
+  keepInside,
+  MOST_ZOOM,
+  partInside,
+  type Point,
+  type ZoomView,
+  zoomAt,
+} from "./zoom.ts";
 
 const frame = { width: 300, height: 200 };
 const picture = { width: 400, height: 200 };
-const start: View = { x: 0, y: 0, zoom: 1 };
+const start: ZoomView = { x: 0, y: 0, zoom: 1 };
 
 /** Which spot of the picture is at this place in the frame. */
-const under = ({ x, y }: Point, view: View) => ({
+const under = ({ x, y }: Point, view: ZoomView) => ({
   x: (x - view.x) / view.zoom,
   y: (y - view.y) / view.zoom,
 });
@@ -27,28 +35,37 @@ test("what is under the finger stays there, whatever was done before", () => {
 
 test("a picture can’t be pulled further than its edges, or zoomed without end", () => {
   // At twice its size it is 800 by 400, so there are 250 and 100 to go on every side.
-  expect(inside({ x: 900, y: -900, zoom: 2 }, picture, frame)).toEqual({
+  expect(keepInside({ x: 900, y: -900, zoom: 2 }, picture, frame)).toEqual({
     x: 250,
     y: -100,
     zoom: 2,
   });
-  expect(inside({ x: -30, y: 20, zoom: 2 }, picture, frame)).toEqual({ x: -30, y: 20, zoom: 2 });
-  expect(inside({ ...start, zoom: 9 }, picture, frame).zoom).toBe(MOST_ZOOM);
-  expect(inside({ x: 70, y: 70, zoom: 0.5 }, picture, frame)).toEqual({ x: 50, y: 0, zoom: 1 });
+  expect(keepInside({ x: -30, y: 20, zoom: 2 }, picture, frame)).toEqual({
+    x: -30,
+    y: 20,
+    zoom: 2,
+  });
+  expect(keepInside({ ...start, zoom: 9 }, picture, frame).zoom).toBe(MOST_ZOOM);
+  expect(keepInside({ x: 70, y: 70, zoom: 0.5 }, picture, frame)).toEqual({ x: 50, y: 0, zoom: 1 });
   // One that is smaller than the frame lies in the middle of it.
-  const small = inside({ x: 70, y: 70, zoom: 1 }, { width: 100, height: 100 }, frame);
+  const small = keepInside({ x: 70, y: 70, zoom: 1 }, { width: 100, height: 100 }, frame);
   expect(small).toEqual(start);
 });
 
 test("the part that is kept is the one in the frame, in the pixels of the picture", () => {
   // It is shown at half its size, so the frame holds 600 by 400 of its pixels.
   const large = { width: 800, height: 400 };
-  expect(partIn(frame, start, 0.5, large)).toEqual({ left: 100, top: 0, width: 600, height: 400 });
+  expect(partInside(frame, start, 0.5, large)).toEqual({
+    left: 100,
+    top: 0,
+    width: 600,
+    height: 400,
+  });
   // Pulled to the right until its left edge is there.
-  expect(partIn(frame, { x: 50, y: 0 }, 0.5, large).left).toBe(0);
+  expect(partInside(frame, { x: 50, y: 0 }, 0.5, large).left).toBe(0);
   // Its lower right corner, three times as large.
-  const corner = inside({ x: -999, y: -999, zoom: 3 }, picture, frame);
-  const part = partIn(frame, corner, 0.5 * corner.zoom, large);
+  const corner = keepInside({ x: -999, y: -999, zoom: 3 }, picture, frame);
+  const part = partInside(frame, corner, 0.5 * corner.zoom, large);
   expect(part.width).toBeCloseTo(200);
   expect(part.left + part.width).toBeCloseTo(800);
   expect(part.top + part.height).toBeCloseTo(400);

@@ -3,12 +3,12 @@ import type { PointerEvent } from "react";
 import {
   clamp,
   handOf,
-  inside,
+  keepInside,
   MOST_ZOOM,
-  partIn,
+  partInside,
   type Point,
   type Size,
-  type View,
+  type ZoomView,
   wheelZoom,
   zoomAt,
 } from "#/lib/zoom.ts";
@@ -26,8 +26,8 @@ const SPEED = { wheel: 0.0018, pinch: 0.012 };
  */
 export function createMover(picture: Size, onZoom: (zoom: number) => void) {
   let parts: { frame: HTMLElement; image: HTMLElement };
-  let shown: View = { x: 0, y: 0, zoom: 1 };
-  let wanted: View = shown;
+  let shown: ZoomView = { x: 0, y: 0, zoom: 1 };
+  let wanted: ZoomView = shown;
   let next = 0;
   let last = 0;
   const fingers = new Map<number, Point>();
@@ -41,9 +41,9 @@ export function createMover(picture: Size, onZoom: (zoom: number) => void) {
     const { width, height } = sizeOfFrame();
     return Math.max(width / picture.width, height / picture.height);
   };
-  const withinReach = (view: View) => {
+  const withinReach = (view: ZoomView) => {
     const [width, height] = [picture.width * cover(), picture.height * cover()];
-    return inside(view, { width, height }, sizeOfFrame());
+    return keepInside(view, { width, height }, sizeOfFrame());
   };
 
   const draw = () => {
@@ -66,7 +66,7 @@ export function createMover(picture: Size, onZoom: (zoom: number) => void) {
     next = isThere ? 0 : requestAnimationFrame(step);
   };
 
-  const goTo = (view: View) => {
+  const goTo = (view: ZoomView) => {
     wanted = withinReach(view);
     onZoom(wanted.zoom);
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -92,7 +92,7 @@ export function createMover(picture: Size, onZoom: (zoom: number) => void) {
   };
 
   // Where it is held, before it is kept inside its edges.
-  let held: View = shown;
+  let held: ZoomView = shown;
   const onPointerMove = (event: globalThis.PointerEvent) => {
     if (!fingers.has(event.pointerId)) return;
     const before = handOf([...fingers.values()]);
@@ -150,7 +150,7 @@ export function createMover(picture: Size, onZoom: (zoom: number) => void) {
     /** The part of the picture that is in the frame. */
     chosen: () => {
       const view = withinReach(wanted);
-      return partIn(sizeOfFrame(), view, cover() * view.zoom, picture);
+      return partInside(sizeOfFrame(), view, cover() * view.zoom, picture);
     },
   };
 }

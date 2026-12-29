@@ -51,7 +51,7 @@ function useHasLeft(post: Post | Gone) {
 /** What you answered since the site was opened, anywhere. */
 export const SentReplies = createContext<SentReply[]>([]);
 
-interface PlaceProps {
+interface ReplyPlaceProps {
   post: Post | Gone;
   /** Whether there are answers to it, here or a press away. */
   hasAnswers: boolean;
@@ -61,7 +61,7 @@ interface PlaceProps {
   isApart: boolean;
 }
 
-interface Shown extends PlaceProps {
+interface Shown extends ReplyPlaceProps {
   /** How many answers to it aren't shown. */
   unseen: number;
 }
@@ -113,7 +113,7 @@ export function Reply({ item }: { item: ReplyItem }) {
   const kind = useHasLeft(item.post) ? "nothing" : "answers";
   return (
     <>
-      {first && <Place {...first} />}
+      {first && <ReplyPlace {...first} />}
       <Glide value={{ kind, chain, more }}>
         {(shown) => shown.kind === "answers" && <Below {...shown} />}
       </Glide>
@@ -127,7 +127,7 @@ function Below({ chain, more }: Chain) {
     <>
       {chain.slice(1).map((shown) => (
         <MakesRoom key={shown.post.id} post={shown.post}>
-          <Place {...shown} />
+          <ReplyPlace {...shown} />
         </MakesRoom>
       ))}
       <Glide value={{ kind: more > 0 || isOpen ? "more" : "nothing", chain, more }}>
@@ -154,7 +154,7 @@ function MakesRoom({ post, children }: { post: Post | Gone; children: ReactNode 
  * Where a reply is, or was. A deleted one keeps its place while there are answers under it, so that
  * those make sense. Otherwise it closes, and one that was put away here leaves a line for a moment.
  */
-function Place({ post, hasAnswers, goesOn, isApart }: PlaceProps) {
+function ReplyPlace({ post, hasAnswers, goesOn, isApart }: ReplyPlaceProps) {
   const isJoined = hasAnswers || goesOn;
   const isLeaving = useIsDeleting(post.id);
   const isClosing = useIsClosing(isGone(post) ? "" : post.author.id, true);
@@ -422,7 +422,7 @@ function AnswerTo({ item, goesOn, isApart }: AnswerToProps) {
     <div>
       {chain.map((shown, index) => (
         <MakesRoom key={shown.post.id} post={shown.post}>
-          <Place
+          <ReplyPlace
             {...shown}
             goesOn={goesOn || shown.goesOn}
             isApart={index === 0 ? isApart : shown.isApart}

@@ -14,7 +14,7 @@ import {
   useOpenAccountDraft,
 } from "#/state/account-drafts.ts";
 import { useCompose } from "#/state/compose.tsx";
-import { openDraft, toBody } from "#/state/draft.ts";
+import { openDraft, toDraftBody } from "#/state/draft.ts";
 import { AutoHeight } from "#/ui/auto-height.tsx";
 import { IconButton } from "#/ui/button.tsx";
 import type { DialogHandle } from "#/ui/dialog-handle.ts";
@@ -55,7 +55,7 @@ function useItems(): Item[] | undefined {
   const here = onDevice.map((kept): Item => ({
     id: kept.draft.id,
     at: new Date(kept.at).toISOString(),
-    body: toBody(kept.draft),
+    body: toDraftBody(kept.draft),
     isOnlyHere: true,
     open: () => openDraft(kept.draft),
     remove: () => deleteDeviceDraft(kept),
