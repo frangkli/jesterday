@@ -50,7 +50,8 @@ export async function migrate(
   }
 }
 
-const REFUSED = `It keeps the first password it got. Put that one back into .env, or make it take the new one:
+const REFUSED = `
+It keeps the first password it got. Put that one back into .env, or make it take the new one:
   docker compose exec postgres psql -U postgres -c '\\password site'`;
 
 if (import.meta.main) {
@@ -61,10 +62,11 @@ if (import.meta.main) {
     const applied = await migrate(DATABASE_URL);
     console.log(applied.length > 0 ? `Applied ${applied.join(", ")}` : "Already up to date");
   } catch (error) {
-    const { message = "", detail = "", code } = error instanceof pg.DatabaseError ? error : {};
+    const answer = error instanceof pg.DatabaseError ? error : undefined;
     console.error("The database is as it was, because this went wrong:");
-    console.error(message ? `${message}\n${detail}` : error);
-    if (code === "28P01" && DATABASE_PASSWORD) console.error(REFUSED);
+    // Without what else Postgres says: that can be a whole row, such as a post that waits.
+    console.error(answer?.message ?? error);
+    if (answer?.code === "28P01" && DATABASE_PASSWORD) console.error(REFUSED);
     process.exitCode = 1;
   }
 }
