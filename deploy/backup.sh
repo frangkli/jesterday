@@ -17,6 +17,7 @@ docker compose exec -T postgres pg_dump -U postgres -Fc app > "$new/app.dump"
 docker compose exec -T web tar -C /app/media -c . > "$new/media.tar"
 mv "$new" "$to/$(date +%Y-%m-%d_%H%M%S)"
 
-# Damage is often noticed days later, and is in every newer copy by then. So the last seven stay.
-find "$to" -maxdepth 1 -name '20??-??-??_??????' | sort -r | tail -n "+$((${KEEP:-7} + 1))" |
+# Damage is often noticed days later, and is in every newer copy by then. So the last seven stay, or as
+# many as KEEP says. The newest always does, also with KEEP=0.
+find "$to" -maxdepth 1 -name '20??-??-??_??????' | sort -r | sed "1,${KEEP:-7}d" |
   while IFS= read -r old; do rm -rf "$old"; done
