@@ -97,6 +97,7 @@ export default defineConfig({
       "jsx-a11y/no-static-element-interactions": "off",
       "jsx-a11y/no-noninteractive-element-interactions": "off",
       "jsx-a11y/no-noninteractive-tabindex": "off",
+      "import/no-cycle": "error",
       "typescript/no-misused-promises": "error",
       "typescript/switch-exhaustiveness-check": "error",
       "typescript/consistent-type-imports": "error",
