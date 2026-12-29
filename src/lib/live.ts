@@ -19,23 +19,21 @@ const FRESH_MS = 4_000;
 /** Until then everything on the page is as new as it gets, and nothing is asked for again. */
 const NEW_PAGE_MS = 5_000;
 
-/** Runs at once, then at most every so often, and always once more after the last call. */
-function throttle(run: () => void, ms: number) {
+/**
+ * Runs once within `ms` after a call, at a moment left to chance, and then at most every `ms`. What
+ * goes out reaches every open page at once, and the server could not answer them all at once.
+ */
+function spread(run: () => void, ms: number) {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let again = false;
-  const rest = () => {
-    timer = undefined;
-    if (!again) return;
-    again = false;
-    start();
-  };
-  function start() {
-    if (timer) again = true;
-    else {
+  let last = -Infinity;
+  const start = () => {
+    const wait = Math.max(last + ms - performance.now(), Math.random() * ms);
+    timer ??= setTimeout(() => {
+      timer = undefined;
+      last = performance.now();
       run();
-      timer = setTimeout(rest, ms);
-    }
-  }
+    }, wait);
+  };
   return { start, stop: () => clearTimeout(timer) };
 }
 
@@ -144,7 +142,7 @@ export function useLiveEvent(listener: (event: LiveEvent) => void) {
 export function useLiveUpdates() {
   const client = useQueryClient();
   useEffect(() => {
-    const fresh = throttle(
+    const fresh = spread(
       () => void client.invalidateQueries({ queryKey: orpc.feeds.fresh.key() }),
       FRESH_MS,
     );

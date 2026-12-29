@@ -13,6 +13,7 @@ export default defineConfig({
   globalSetup: "./e2e/setup.ts",
   testIgnore: "**/e2e/deploy/**", // Has a config of its own.
   workers: 4,
+  expect: { timeout: 10_000 }, // A page asks for new posts up to 4 s after one went out.
   forbidOnly: Boolean(process.env.CI), // One `test.only` left behind would skip all others.
   use: {
     ...devices["Desktop Chrome"],
