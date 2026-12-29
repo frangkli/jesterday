@@ -24,7 +24,8 @@ docker compose build
 docker compose run --rm --no-deps migrate node scripts/check.mjs settings
 docker compose run --rm migrate
 docker compose up --wait || {
-  printf '\n%s\n' "The site doesn’t run. This usually says why: docker compose logs --tail 50 web caddy" >&2
+  echo >&2
+  echo "The site doesn’t run. Unless Docker says why, this does: docker compose logs --tail 50 web caddy" >&2
   echo "$back" >&2
   exit 1
 }
