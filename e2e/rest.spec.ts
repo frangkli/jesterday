@@ -43,6 +43,32 @@ test("a menu that is pressed before it is there opens once it is", async ({ cont
   await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
 });
 
+test("a menu whose file didn’t come gets it later, and the others open meanwhile", async ({
+  context,
+  page,
+}) => {
+  await signIn(context, "remy");
+  let isBroken = true;
+  await page.route(/\/member-overlays-/, (route) => (isBroken ? route.abort() : route.continue()));
+  await page.goto("/");
+  const menu = page.getByRole("menu");
+  await page.getByRole("button", { name: "More" }).first().click();
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+
+  isBroken = false;
+  const account = page.getByRole("button", { name: "Your account" });
+  await expect(account).toHaveAttribute("aria-expanded", "false");
+  // The one that was opened and closed again stays closed, also a frame later.
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve))),
+  );
+  await expect(menu).toHaveCount(0);
+  await account.click();
+  await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+});
+
 test("whatever the button counted comes first, also in For you", async ({ context, page }) => {
   await signIn(context, "remy");
   await open(page, "/");

@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { Quote } from "#/features/feed/post.tsx";
 import { useClock } from "#/lib/clock.ts";
@@ -21,10 +22,12 @@ import { useMe } from "#/lib/me.ts";
 import { quick, settle } from "#/lib/motion.ts";
 import { toast } from "#/lib/toast.ts";
 import { LIMITS } from "#/shared/limits.ts";
+import { isBlank } from "#/shared/text.ts";
 import { hasAllFiles, uploadsOf } from "#/state/account-drafts.ts";
 import { useCompose } from "#/state/compose.tsx";
 import {
   canPost,
+  type DraftPart,
   dueOf,
   isEmpty,
   isEmptyPart,
@@ -112,6 +115,8 @@ export function Composer({
   const [tagger] = useState(() => createDialog<true>());
   const [gifs] = useState(() => createDialog<true>());
   const root = useRef<HTMLDivElement>(null);
+  /** Parts that were taken out and may come back, each with its place at that moment. */
+  const taken = useRef<{ part: DraftPart; index: number }[]>([]);
 
   const { parts, quote, tagged, sensitive } = draft;
   const part = parts.find(({ key }) => key === activeKey) ?? parts.at(-1)!;
@@ -124,8 +129,9 @@ export function Composer({
   const isOnlyWords = parts.length === 1 && !quote && !hasMedia && !hasPoll;
   const room = expanded && isOnlyWords ? (isInline ? 2 : 2.5) * LINE : LINE;
 
-  const fieldOf = (key = part.key) =>
-    root.current?.querySelector<HTMLTextAreaElement>(`[data-part="${key}"] textarea`) ?? null;
+  const fieldOf = (key?: string) =>
+    root.current?.querySelector<HTMLTextAreaElement>(`[data-part="${key ?? part.key}"] textarea`) ??
+    null;
 
   // Close back down when you leave it with nothing written.
   useEffect(() => {
@@ -145,8 +151,28 @@ export function Composer({
     return () => clearTimeout(timer);
   }, [sentFor]);
 
+  const answerOf = (key: string | undefined) =>
+    root.current?.querySelector<HTMLElement>(`[data-answer="${key}"]`);
+
+  /** Post can't be pressed then, but the keys for it can. */
+  const askForPoll = ({ key, text, poll }: DraftPart) => {
+    if (!poll) return;
+    const empty = poll.answers.filter((answer) => isBlank(answer.text));
+    if (isBlank(text)) {
+      toast("A poll needs a question", undefined, "note");
+      fieldOf(key)?.focus();
+    } else if (poll.answers.length - empty.length < 2) {
+      toast("A poll needs two answers", undefined, "note");
+      answerOf(empty[0]?.key)?.focus();
+    }
+  };
+
   const submit = async () => {
-    if (paused || isWaiting || !canPost(draft)) return;
+    if (paused || isWaiting) return;
+    if (!canPost(draft)) {
+      for (const one of parts) askForPoll(one);
+      return;
+    }
     if (!hasAllFiles(draft)) {
       setWaiting(true);
       await uploadsOf(draft);
@@ -204,6 +230,18 @@ export function Composer({
     setActiveKey(added.key);
   };
 
+  const bringBack = (one: (typeof taken.current)[number]) => {
+    // The places of those that went after it were counted without it.
+    const [, ...later] = taken.current.splice(taken.current.indexOf(one));
+    for (const other of later)
+      if (other.index < one.index) one.index -= 1;
+      else other.index += 1;
+    taken.current.push(...later);
+    const now = readDraft();
+    // Alone when the others were posted meanwhile.
+    updateDraft({ parts: isEmpty(now) ? [one.part] : now.parts.toSpliced(one.index, 0, one.part) });
+  };
+
   const removePart = (key: string) => {
     const index = parts.findIndex((one) => one.key === key);
     const removed = parts[index];
@@ -213,10 +251,9 @@ export function Composer({
     setActiveKey(next.key);
     focusAtEnd(fieldOf(next.key));
     if (isEmptyPart(removed)) return;
-    toast("Part removed", {
-      label: "Undo",
-      onClick: () => updateDraft({ parts: readDraft().parts.toSpliced(index, 0, removed) }),
-    });
+    const one = { part: removed, index };
+    taken.current.push(one);
+    toast("Part removed", { label: "Undo", onClick: () => bringBack(one) });
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -362,8 +399,11 @@ export function Composer({
                   aria-pressed={part.poll !== null}
                   disabled={part.media.length > 0 || (hasPoll && !part.poll) || isWaiting}
                   onClick={() => {
-                    updatePart(part.key, { poll: part.poll ? null : newPoll() });
-                    fieldOf()?.focus();
+                    const poll = part.poll ? null : newPoll();
+                    // At once, so the keyboard can go on to the answers.
+                    flushSync(() => updatePart(part.key, { poll }));
+                    if (poll && !isBlank(part.text)) answerOf(poll.answers[0]?.key)?.focus();
+                    else fieldOf()?.focus();
                   }}
                   className="aria-pressed:bg-fill aria-pressed:text-ink"
                 >

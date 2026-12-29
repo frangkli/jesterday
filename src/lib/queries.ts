@@ -149,10 +149,13 @@ export const isSelective = ([path]: readonly unknown[]) =>
 
 export const trendsQuery = orpc.search.trends.queryOptions({ staleTime: 10 * 60_000 });
 
+/** Fetched again when it is opened. While it is, new ones wait behind a button. */
 export const notificationsQuery = (tab: "all" | "mentions") =>
   orpc.notifications.list.infiniteOptions({
     ...pages,
     input: (cursor: string | undefined) => ({ tab, cursor }),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
 export const listsQuery = orpc.lists.all.queryOptions({ input: {} });

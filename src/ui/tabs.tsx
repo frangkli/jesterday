@@ -25,7 +25,7 @@ export function Tabs<Value extends string>({ value, tabs, className }: TabsProps
             value={tab.value}
             nativeButton={false}
             render={cloneElement(tab.link, { activeOptions: EXACT })}
-            className="hit flex h-full shrink-0 items-center text-15 font-medium text-ink-3 hover-fade outline-none select-none before:absolute before:-inset-x-1.5 before:inset-y-2.5 before:rounded-md before:outline-focus hover:text-ink focus-visible:before:outline-2 data-active:text-ink"
+            className="hit flex h-full shrink-0 items-center text-15 font-medium text-ink-3 hover-fade outline-none select-none before:absolute before:-inset-x-1.5 before:inset-y-2.5 before:rounded-md before:outline-focus hover:text-ink focus-visible:before:outline-2 data-active:text-ink data-pressed:text-ink data-pressed:opacity-100"
           >
             {tab.label}
           </Base.Tab>

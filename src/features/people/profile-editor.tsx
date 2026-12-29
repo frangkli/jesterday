@@ -1,12 +1,14 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useEffectEvent, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { Pages } from "#/features/feed/feed.tsx";
 import { api } from "#/lib/api.ts";
 import { changeName } from "#/lib/cache.ts";
 import { useHandleCheck } from "#/lib/handle-check.ts";
+import { useLayer } from "#/lib/layers.ts";
 import { useMe } from "#/lib/me.ts";
 import { uploadFace, uploadPhoto } from "#/lib/media/crop.ts";
 import { slide } from "#/lib/motion.ts";
@@ -58,6 +60,8 @@ interface Cropping {
   shape: Shape;
   picture: ImageBitmap;
   url: string;
+  /** Where the file was chosen. */
+  field: HTMLElement;
 }
 
 /** The browser holds on to a picture until it is told that nobody shows it any more. */
@@ -91,14 +95,33 @@ function Editor({ handle, onDone }: { handle: string; onDone: () => void }) {
     JSON.stringify(fields) !== JSON.stringify(fieldsOf(before));
   useUnsaved(isChanged && !save.isPending && !save.isSuccess);
 
-  const choose = async (shape: Shape, file: File) => {
+  const choose = async (shape: Shape, file: File, field: HTMLElement) => {
     try {
       const picture = await createImageBitmap(file, { imageOrientation: "from-image" });
-      setCropping({ shape, picture, url: URL.createObjectURL(file) });
+      setCropping({ shape, picture, url: URL.createObjectURL(file), field });
     } catch {
       toast("That file can’t be opened. Try a JPEG or a PNG", undefined, "note");
     }
   };
+
+  const stopCropping = () => {
+    // At once, because what the keyboard returns to can't have it until then.
+    flushSync(() => setCropping(null));
+    cropping?.field.focus({ preventScroll: true });
+  };
+  useLayer(cropping !== null, stopCropping);
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== "Escape" || !cropping) return;
+    // The question whether to discard everything can lie over it, and goes first.
+    if (document.activeElement?.closest("[role=alertdialog]")) return;
+    event.stopPropagation();
+    stopCropping();
+  });
+  useEffect(() => {
+    // Before the dialog around it hears of it, and closes with everything in it.
+    addEventListener("keydown", onKeyDown, true);
+    return () => removeEventListener("keydown", onKeyDown, true);
+  }, []);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -120,12 +143,12 @@ function Editor({ handle, onDone }: { handle: string; onDone: () => void }) {
         <DialogBody className="flex flex-col gap-4 pt-1">
           <BannerField
             src={shownBanner}
-            onChoose={(file) => void choose("wide", file)}
+            onChoose={(...chosen) => void choose("wide", ...chosen)}
             onRemove={() => setBanner(null)}
           />
           <div className="flex items-center gap-4 max-narrow:flex-wrap">
             <Avatar person={{ name: fields.name || before.name, avatar: shownAvatar }} size={80} />
-            <FileButton onChoose={(file) => void choose("round", file)}>
+            <FileButton onChoose={(...chosen) => void choose("round", ...chosen)}>
               {shownAvatar ? "Change photo" : "Add a photo"}
             </FileButton>
             {shownAvatar && (
@@ -204,9 +227,9 @@ function Editor({ handle, onDone }: { handle: string; onDone: () => void }) {
               onDone={(file, size) => {
                 const set = cropping.shape === "round" ? setAvatar : setBanner;
                 set({ file, size, url: URL.createObjectURL(file) });
-                setCropping(null);
+                stopCropping();
               }}
-              onCancel={() => setCropping(null)}
+              onCancel={stopCropping}
             />
           </m.div>
         )}
@@ -248,21 +271,18 @@ function useSaveProfile(onDone: () => void) {
   });
 }
 
-interface FileButtonProps {
-  onChoose: (file: File) => void;
-  children: string;
-}
+type Choose = (file: File, field: HTMLElement) => void;
 
 const PICTURES = "image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic";
 
-const PictureInput = ({ onChoose, label }: { onChoose: (file: File) => void; label: string }) => (
+const PictureInput = ({ onChoose, label }: { onChoose: Choose; label: string }) => (
   <input
     type="file"
     accept={PICTURES}
     aria-label={label}
     onChange={({ currentTarget }) => {
       const [file] = currentTarget.files ?? [];
-      if (file) onChoose(file);
+      if (file) onChoose(file, currentTarget);
       // Choosing the same file again should work too.
       currentTarget.value = "";
     }}
@@ -270,7 +290,7 @@ const PictureInput = ({ onChoose, label }: { onChoose: (file: File) => void; lab
   />
 );
 
-const FileButton = ({ onChoose, children }: FileButtonProps) => (
+const FileButton = ({ onChoose, children }: { onChoose: Choose; children: string }) => (
   <span className="press relative inline-flex h-8 items-center rounded-lg bg-raised px-3 text-14 font-medium whitespace-nowrap shadow-control select-none hover:bg-[color-mix(in_srgb,var(--raised),var(--ink)_4%)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus max-tablet:h-10">
     {children}
     <PictureInput onChoose={onChoose} label={children} />
@@ -279,7 +299,7 @@ const FileButton = ({ onChoose, children }: FileButtonProps) => (
 
 interface BannerFieldProps {
   src: string | null;
-  onChoose: (file: File) => void;
+  onChoose: Choose;
   onRemove: () => void;
 }
 

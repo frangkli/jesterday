@@ -6,6 +6,8 @@ import type {
 } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef } from "react";
 
+import { forgetClick } from "./early-clicks.ts";
+
 declare module "@tanstack/react-router" {
   interface HistoryState {
     /** How many layers are open over the page at this point in the browser's history. */
@@ -122,6 +124,7 @@ export function useLayer(isOpen: boolean, onClose: () => void, address?: string)
     const mine: Layer = { close: () => close(), address: firstAddress() };
     layer.current = mine;
     open.push(mine);
+    forgetClick();
     check();
     return () => {
       layer.current = null;

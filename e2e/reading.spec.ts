@@ -76,6 +76,19 @@ test("someone who comes back after hours finds what is new, and their place", as
   await marta.close();
 });
 
+test("the posts a feed gets later are drawn on the way to them", async ({ page }) => {
+  await open(page, "/");
+  const places = page.getByRole("main").locator("[data-key]");
+  const first = await places.count();
+  await scroll(page, 6000);
+  await expect.poll(() => places.count()).toBeGreaterThan(first);
+  // As tall as a post usually is, because it was never drawn.
+  await expect(places.last()).toHaveCSS("height", "160px");
+  await expect(places.last()).toBeEmpty();
+  await places.nth(first + 1).scrollIntoViewIfNeeded();
+  await expect(places.nth(first + 1).getByRole("article")).toBeInViewport();
+});
+
 test("a post that is put away leaves a line that brings it back", async ({ page, context }) => {
   const yuki = await as(context, "yukitan");
   const older = await goOut(yuki, unique("The first of two"));
@@ -181,6 +194,33 @@ test("one selection goes through a feed with the keyboard", async ({ page }) => 
   await page.keyboard.press("g");
   await page.keyboard.press("n");
   await expect(page).toHaveURL(/\/notifications$/);
+});
+
+test("the keyboard goes along to the page that opens, and to the posts that are new", async ({
+  page,
+  context,
+}) => {
+  await open(page, "/");
+  await page.getByRole("link", { name: /^Notifications/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("tab", { name: "Notifications" })).toBeFocused();
+
+  await open(page, "/");
+  const marta = await as(context, "martaruiz");
+  const id = await goOut(marta, unique("Read me first"));
+  await page.locator("[data-show-new]").focus();
+  await page.keyboard.press("Enter");
+  await expect(rowOf(page, id)).toBeFocused();
+
+  // After a click nothing shows where it is, so J begins there instead of going on to the next.
+  const next = await goOut(marta, unique("And then me"));
+  await page.locator("[data-show-new]").click();
+  await expect(rowOf(page, next)).toBeFocused();
+  await page.keyboard.press("j");
+  await expect(page.locator("[data-row]:focus-visible")).toHaveAttribute("data-post", next);
+  await marta.close();
 });
 
 test("a reply opens at itself, with the conversation above it", async ({ page, context }) => {

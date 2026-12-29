@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps } from "react";
 
 import { SmallCloseIcon, SmallSearchIcon } from "./icons.tsx";
 
@@ -8,12 +8,10 @@ interface SearchInputProps extends Omit<
 > {
   value?: string;
   onChange?: (value: string) => void;
-  /** At the end while there is nothing to clear. */
-  children?: ReactNode;
 }
 
 /** A field to look for something, with a way to empty it. */
-export const SearchInput = ({ value, onChange, children, ...input }: SearchInputProps) => (
+export const SearchInput = ({ value, onChange, ...input }: SearchInputProps) => (
   <label className="relative flex h-9 w-full items-center text-ink-3 touch:h-10">
     <SmallSearchIcon className="pointer-events-none absolute left-3" />
     <input
@@ -27,7 +25,7 @@ export const SearchInput = ({ value, onChange, children, ...input }: SearchInput
       onChange={(event) => onChange?.(event.target.value)}
       className="h-full w-full rounded-lg bg-fill pr-10 pl-9 text-14 text-ink transition-[background-color,box-shadow] duration-140 outline-none focus:bg-raised focus:shadow-[inset_0_0_0_1px_var(--field-line)] forced-colors:border touch:text-16 [&::-webkit-search-cancel-button]:hidden"
     />
-    {value ? (
+    {value && (
       <button
         type="button"
         aria-label="Clear"
@@ -38,8 +36,6 @@ export const SearchInput = ({ value, onChange, children, ...input }: SearchInput
       >
         <SmallCloseIcon />
       </button>
-    ) : (
-      children
     )}
   </label>
 );

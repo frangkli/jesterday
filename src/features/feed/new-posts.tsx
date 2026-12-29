@@ -69,6 +69,18 @@ function useNewPosts(name: string) {
   return data;
 }
 
+/** For a button that goes once it was pressed. The keyboard goes on to the first of the new ones. */
+const passOnFocus = (button: HTMLElement | null) => () => {
+  if (!button || document.activeElement !== button) return;
+  const focusVisible = button.matches(":focus-visible");
+  requestAnimationFrame(() => {
+    if (document.activeElement === document.body)
+      document
+        .querySelector<HTMLElement>("main [data-row]")
+        ?.focus({ preventScroll: true, focusVisible });
+  });
+};
+
 /** "3 new posts", with who wrote them. The server stops counting at a hundred. */
 function NewWords({ count, people, what }: Omit<NewButtonProps, "onPress">) {
   return (
@@ -110,11 +122,13 @@ export function NewPostsRow({ feed, onAway }: { feed: string; onAway: (isAway: b
         {(shown) =>
           shown.kind === "new" && (
             <button
+              ref={passOnFocus}
               type="button"
               data-show-new
-              disabled={isRefreshing}
+              // Not `disabled`, which would take the keyboard off it.
+              aria-disabled={isRefreshing}
               onClick={show}
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl text-14 font-medium text-ink hover-fade select-none hover:bg-fill disabled:text-ink-3 max-tablet:rounded-none"
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl text-14 font-medium text-ink hover-fade select-none hover:bg-fill aria-disabled:text-ink-3 max-tablet:rounded-none"
             >
               <NewWords
                 count={shown.count}
@@ -149,6 +163,7 @@ function useShowNew(feed: string) {
   return {
     isRefreshing,
     refresh: () => {
+      if (isRefreshing) return;
       setRefreshing(true);
       void refreshFeed(feed).then(() => setRefreshing(false));
     },
@@ -173,6 +188,7 @@ export function NewButton({ onPress, ...words }: NewButtonProps) {
       <AnimatePresence>
         {words.count > 0 && (
           <m.button
+            ref={passOnFocus}
             type="button"
             data-show-new
             onClick={onPress}

@@ -81,6 +81,22 @@ test("what someone changed is not thrown away by a slip, not even by Back", asyn
   await question.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog.getByLabel(/^Bio/)).toHaveValue("Half a sentence");
 
+  // Cropping a photo is a step of its own, and leaving it ends only that.
+  const photo = dialog.getByLabel("Change photo");
+  const ways = [
+    () => page.keyboard.press("Escape"),
+    () => dialog.getByRole("button", { name: "Close" }).press("Escape"),
+    () => page.goBack(),
+  ];
+  for (const leave of ways) {
+    await photo.setInputFiles(PHOTO);
+    await expect(dialog.getByRole("group", { name: /^Position of the picture/ })).toBeFocused();
+    await leave();
+    await expect(photo).toBeFocused();
+    await expect(dialog.getByRole("button", { name: "Use it" })).toHaveCount(0);
+  }
+  await expect(dialog.getByLabel(/^Bio/)).toHaveValue("Half a sentence");
+
   await page.goBack();
   await question.getByRole("button", { name: "Discard" }).click();
   await expect(dialog).toHaveCount(0);
@@ -185,7 +201,7 @@ test("when the rest of a list doesn’t come, it isn’t asked for over and over
   expect(asked).toBe(1);
 });
 
-test("a reply arrives at the top of the notifications while they are open", async ({
+test("a reply waits behind a button while the notifications are open, and then has a mark", async ({
   page,
   context,
   browser,
@@ -204,9 +220,16 @@ test("a reply arrives at the top of the notifications while they are open", asyn
   await theirs.getByRole("textbox", { name: "Your reply" }).fill(words);
   await theirs.keyboard.press("Control+Enter");
 
+  const show = page.locator("[data-show-new]");
+  await expect(show).toHaveText("1 new");
   const first = page.getByRole("main").getByRole("article").first();
+  await expect(first).not.toContainText(words);
+  await show.click();
   await expect(first).toContainText(words);
-  await expect(first.getByRole("img", { name: "New" })).toHaveCount(0);
+  const mark = first.getByRole("img", { name: "New" });
+  await expect(mark).toBeVisible();
+  // It goes once it has been looked at.
+  await expect(mark).toHaveCount(0);
 
   // Elsewhere it is a number on the tab.
   await open(page, "/settings");
@@ -244,6 +267,28 @@ test("another tab of a profile starts at its top, and coming back finds the old 
   await expect(page).toHaveURL(new RegExp(`/post/${id}$`));
   await page.goBack();
   await expect.poll(async () => (await same.boundingBox())?.y).toBeCloseTo(y, -1);
+});
+
+test("the field at the side opens search with a press or Enter, not by passing it", async ({
+  page,
+  context,
+}) => {
+  await signIn(context, "remy");
+  await open(page, "/about");
+  const side = page.getByRole("complementary").getByRole("link", { name: "Search" });
+  const field = page.getByRole("main").getByLabel("Search");
+  await page.getByRole("button", { name: "Back" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(side).toBeFocused();
+  await expect(page).toHaveURL(/\/about$/);
+  await page.keyboard.press("Enter");
+  await expect(field).toBeFocused();
+  await page.goBack();
+  await side.hover();
+  await page.mouse.down();
+  await expect(field).toBeFocused();
+  await page.mouse.up();
+  await expect(field).toBeFocused();
 });
 
 test("search suggests while you type, and marks what it found", async ({ page, context }) => {

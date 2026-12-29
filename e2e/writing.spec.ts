@@ -99,6 +99,39 @@ test("a photo that is pulled away quickly stays in its row, and in its new place
   await expect(page.locator(".cursor-grabbing")).toHaveCount(0);
 });
 
+test("every part that was taken out can be brought back for a while", async ({ page }) => {
+  await open(page, "/");
+  await write(page, "one");
+  for (const words of ["two", "three"]) {
+    await page.getByRole("button", { name: "Add another part" }).click();
+    await page.keyboard.type(words);
+  }
+  const parts = page.getByRole("textbox", { name: /^(Write a post|Part \d)$/ });
+  for (const left of [2, 1]) {
+    // With keys, because a second click in the same place would count as part of the first.
+    await page.getByRole("button", { name: "Remove part 2" }).press("Enter");
+    await expect(parts).toHaveCount(left);
+  }
+  // Each comes back to its own place, also when the first to go is the first to return.
+  const undo = page.locator("[data-toast]").getByRole("button", { name: "Undo" });
+  await expect(undo).toHaveCount(2);
+  await undo.last().press("Enter");
+  await expect(undo).toHaveCount(1);
+  await undo.press("Enter");
+  for (const [index, words] of ["one", "two", "three"].entries())
+    await expect(parts.nth(index)).toHaveValue(words);
+});
+
+test("Enter puts in who was typed, however fast", async ({ page }) => {
+  await open(page, "/");
+  await write(page, "@d");
+  const first = page.getByRole("option").first();
+  await expect(first).toContainText("@danoye");
+  await page.keyboard.type("evc");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("textbox", { name: "Write a post" })).toHaveValue("@devchatterjee ");
+});
+
 test("a poll goes out with its answers", async ({ page }) => {
   await open(page, "/");
   const words = unique("Tea or coffee?");
@@ -113,8 +146,12 @@ test("a poll goes out with its answers", async ({ page }) => {
       return element.contains(document.elementFromPoint(left + 20, bottom - 2));
     });
   await expect.poll(isWhole).toBe(true);
-  await page.getByRole("textbox", { name: "Answer 1" }).fill("Tea");
-  await page.getByRole("textbox", { name: "Answer 2" }).fill("Coffee");
+  await expect(page.getByRole("textbox", { name: "Answer 1" })).toBeFocused();
+  await page.keyboard.type("Tea");
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByText("A poll needs two answers")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Answer 2" })).toBeFocused();
+  await page.keyboard.type("Coffee");
   await page.getByRole("button", { name: "Add an answer" }).click();
   await page.keyboard.type("Neither");
   await button.click();

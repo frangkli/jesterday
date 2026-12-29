@@ -30,10 +30,21 @@ import font from "../assets/fonts/hanken-grotesk.woff2?url";
 
 import styles from "../styles.css?url";
 
-const loadMotion = async () => (await import("#/lib/motion-features.ts")).default;
-const KeepSession = lazy(() => import("#/features/account/clerk.tsx"));
-const Overlays = lazy(() => import("#/shell/overlays.tsx"));
-const MemberOverlays = lazy(() => import("#/shell/member-overlays.tsx"));
+/** A file that didn't come is asked for again. Without it much would be dead for the whole visit. */
+async function insist<File>(fetch: () => Promise<File>, pause = 1_000): Promise<File> {
+  // Without a connection it can also come back empty, see fetch-pages.ts.
+  const file = await fetch().catch(() => undefined);
+  if (file) return file;
+  await new Promise((resolve) => {
+    setTimeout(resolve, pause);
+  });
+  return insist(fetch, Math.min(pause * 2, 30_000));
+}
+
+const loadMotion = async () => (await insist(() => import("#/lib/motion-features.ts"))).default;
+const KeepSession = lazy(() => insist(() => import("#/features/account/clerk.tsx")));
+const Overlays = lazy(() => insist(() => import("#/shell/overlays.tsx")));
+const MemberOverlays = lazy(() => insist(() => import("#/shell/member-overlays.tsx")));
 
 /** Where someone was going, before signing in and setting up got in between. Not said for home. */
 function wantedOf({ pathname, href, searchStr }: ParsedLocation) {
@@ -100,20 +111,52 @@ function Document({ children }: { children: ReactNode }) {
 
 const Nothing = () => null;
 
-/** Stands beside what the page waits for, so it is there when all of that is. */
 function WhenOpenable() {
   useEffect(replayClick, []);
   return null;
 }
 
+/** The page can be read without it. When it is late or fails, everything else goes on. */
+const Part = ({ children }: { children: ReactNode }) => (
+  <CatchBoundary getResetKey={() => "part"} errorComponent={Nothing}>
+    <Suspense>
+      {children}
+      <WhenOpenable />
+    </Suspense>
+  </CatchBoundary>
+);
+
+/** What comes once the page is alive. */
+function Later() {
+  const isAlive = useHydrated();
+  const { person, setup, features } = useMe();
+  if (!isAlive) return null;
+  return (
+    <>
+      <Part>
+        <Overlays />
+      </Part>
+      {person && (
+        <Part>
+          <MemberOverlays />
+        </Part>
+      )}
+      {features.signIn && (person || setup) && (
+        <Part>
+          <KeepSession />
+        </Part>
+      )}
+    </>
+  );
+}
+
 function Root() {
   const clock = Route.useLoaderData();
-  const isAlive = useHydrated();
   const { nonce } = useRouter().options.ssr ?? {};
-  const { person, setup, features } = useMe();
   useDeviceTheme();
   useEffect(followOtherTabs, []);
   useEffect(keepClicksSteady, []);
+  // Nothing here may change as the page comes alive, or all of it has to in one go.
   return (
     <CSPProvider nonce={nonce}>
       <FirstClock value={clock}>
@@ -125,17 +168,7 @@ function Root() {
                   <Outlet />
                 </div>
                 <TabTitle />
-                {isAlive && (
-                  // The page can be read without them, so they never take it down.
-                  <CatchBoundary getResetKey={() => "overlays"} errorComponent={Nothing}>
-                    <Suspense>
-                      <Overlays />
-                      {person && <MemberOverlays />}
-                      {features.signIn && (person || setup) && <KeepSession />}
-                      <WhenOpenable />
-                    </Suspense>
-                  </CatchBoundary>
-                )}
+                <Later />
               </LightboxProvider>
             </ComposeProvider>
           </LazyMotion>
