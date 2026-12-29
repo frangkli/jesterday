@@ -87,7 +87,7 @@ function useMarkSeen(isThere: boolean) {
 function NewNotices({ tab }: { tab: Tab }) {
   const client = useQueryClient();
   const query = notificationsQuery(tab);
-  const { data: asOf = "" } = useInfiniteQuery({
+  const { data: asOf = "", dataUpdatedAt } = useInfiniteQuery({
     ...query,
     enabled: false,
     select: ({ pages: [first] }) => first?.asOf,
@@ -96,7 +96,7 @@ function NewNotices({ tab }: { tab: Tab }) {
     ...orpc.notifications.fresh.queryOptions({ input: { tab, since: asOf } }),
     enabled: asOf !== "",
     initialData: { count: 0, people: [] },
-    initialDataUpdatedAt: asOf ? Date.parse(asOf) : 0,
+    initialDataUpdatedAt: dataUpdatedAt,
   });
   const show = async () => {
     try {

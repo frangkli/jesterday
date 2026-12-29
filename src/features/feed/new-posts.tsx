@@ -54,7 +54,7 @@ async function refresh(client: QueryClient, name: string) {
 
 /** What has gone out since a feed was fetched. Live events make this ask again, see live.ts. */
 function useNewPosts(name: string) {
-  const { data: asOf } = useInfiniteQuery({
+  const { data: asOf, dataUpdatedAt } = useInfiniteQuery({
     ...feedQuery(name),
     enabled: false,
     select: ({ pages: [first] }) => first?.asOf,
@@ -64,7 +64,7 @@ function useNewPosts(name: string) {
     enabled: asOf !== undefined,
     // Nothing is new in the first moments after the feed itself.
     initialData: { count: 0, people: [] },
-    initialDataUpdatedAt: asOf ? Date.parse(asOf) : 0,
+    initialDataUpdatedAt: dataUpdatedAt,
   });
   return data;
 }
