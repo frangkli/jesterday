@@ -9,12 +9,14 @@ declare global {
 
 /**
  * On a slow connection people are faster than the first script, so this is in the first HTML. A press
- * is kept until the page is alive, and hidden from React so that it counts once. Menus and dialogs
- * come in files of their own after that, and a press on what opens one is kept for that long.
+ * is kept until the page is alive, and hidden from everything else, so that it counts once. Menus and
+ * dialogs come in files of their own after that, and a press on what opens one is kept for that long.
  */
 export const REMEMBER_CLICK = `addEventListener("click",(event)=>{
 window.earlyClick=event.target.closest(window.isAlive?"[aria-haspopup]":"button");
-if(window.earlyClick&&!window.isAlive)event.stopImmediatePropagation();
+if(!window.earlyClick||window.isAlive)return;
+event.stopImmediatePropagation();
+event.preventDefault();
 },true)`;
 
 /** Call it when more can be pressed or opened than before. In the next frame its buttons know of it. */
