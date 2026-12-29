@@ -7,6 +7,7 @@ import { PersonRow } from "#/features/people/person-row.tsx";
 import { useList, useListChanges } from "#/lib/lists.ts";
 import { useMe } from "#/lib/me.ts";
 import { listPeopleQuery, searchPeopleQuery } from "#/lib/queries.ts";
+import { usePaused } from "#/lib/use-paused.ts";
 import type { List, PersonCard } from "#/shared/contract.ts";
 import { Empty } from "#/ui/empty.tsx";
 import { TitleHeader } from "#/ui/page-header.tsx";
@@ -77,7 +78,7 @@ function OwnMembers({ list }: { list: List }) {
   const client = useQueryClient();
   const { setMember } = useListChanges();
   const [typed, setTyped] = useState("");
-  const words = useDeferredValue(typed.trim());
+  const words = useDeferredValue(usePaused(typed.trim()));
   const [changed, setChanged] = useState<ReadonlyMap<string, boolean>>(new Map());
   const query = listPeopleQuery(list.id, "members");
   const { data, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } =

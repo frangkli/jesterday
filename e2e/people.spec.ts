@@ -140,9 +140,14 @@ test("a pinned list is a tab on Home, in the order you give it", async ({ page, 
   await page.getByRole("dialog").getByLabel(/^Name/).fill(name);
   await page.getByRole("button", { name: "Create list" }).click();
   await page.getByRole("button", { name: "Add people" }).click();
-  await page.getByRole("searchbox", { name: "Add people" }).fill("laylaman");
+  const asked: string[] = [];
+  page.on("request", (request) => asked.push(request.url()));
+  const field = page.getByRole("searchbox", { name: "Add people" });
+  await field.pressSequentially("laylaman", { delay: 50 });
   await page.getByRole("button", { name: /^Add / }).first().click();
-  await expect(page.getByRole("button", { name: /^Remove / }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Added. Remove / }).first()).toBeVisible();
+  // Not about every letter.
+  expect(asked.filter((url) => url.includes("/search/people")).length).toBeLessThan(4);
 
   await open(page, "/lists");
   await page.getByRole("button", { name: `Pin ${name}` }).click();

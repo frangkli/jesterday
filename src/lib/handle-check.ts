@@ -5,15 +5,13 @@ import { HANDLE_WORDS, handleProblem } from "#/shared/limits.ts";
 import { orpc } from "./api.ts";
 import { usePaused } from "./use-paused.ts";
 
-const PAUSE_MS = 250;
-
 /**
  * Whether someone could have this handle, while they type it. `current` is the one they have, or
  * empty. Asks the server only about one that makes sense.
  */
 export function useHandleCheck(handle: string, current: string) {
   const isTheirs = handle.toLowerCase() === current.toLowerCase();
-  const paused = usePaused(handle, PAUSE_MS);
+  const paused = usePaused(handle);
   const hasStopped = paused === handle;
   const wrong = isTheirs || handle === "" ? null : handleProblem(handle);
   const { data } = useQuery({
