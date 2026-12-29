@@ -96,6 +96,7 @@ function ArrivedLine({ arrival, delay }: { arrival: Arrival; delay: number }) {
   const { days, first, run } = usePassing(new Date(writtenAt), new Date(publishedAt));
   return (
     <Link
+      // Not `postLink`: all that a feed needs would come with it.
       to="/$handle/post/$postId"
       params={{ handle: author.handle, postId: id }}
       className={cn(
