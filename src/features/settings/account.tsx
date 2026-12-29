@@ -13,7 +13,7 @@ import { Section } from "./section.tsx";
 
 const KEPT = [
   "What is in your profile, and everything you write, with the posts that are still waiting.",
-  "Whom you follow, mute and block, your lists, and what you like, save and vote for.",
+  "Whom you follow, mute and block, your lists and the ones you left, and what you like, save and vote for.",
   "How often a post was seen, but not who saw it.",
   "On this device only: your recent searches, how you like the colours, and your time zone.",
 ];
