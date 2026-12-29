@@ -43,6 +43,7 @@ interface CalendarProps {
 
 export function Calendar({ value, range, onSelect, onDone, busy }: CalendarProps) {
   const [firstMonth, lastMonth] = [monthIndex(range.first), monthIndex(range.last)];
+  const inRange = (month: number) => month >= firstMonth && month <= lastMonth;
   const clock = useClock();
   const chosen = monthIndex(value);
   const [shown, setShown] = useState({ month: chosen, direction: 1 });
@@ -160,34 +161,19 @@ export function Calendar({ value, range, onSelect, onDone, busy }: CalendarProps
               exit={{ opacity: 0, transition: { duration: 0.08 } }}
               transition={quick}
             >
-              {MONTHS.map((name, index) => {
-                const target = year * 12 + index;
-                return (
-                  <button
-                    key={name}
-                    type="button"
-                    disabled={target < firstMonth || target > lastMonth}
-                    aria-pressed={target === chosen}
-                    onClick={() => {
-                      show(target);
-                      setChoosingMonth(false);
-                      setArriving(true);
-                    }}
-                    className="group/month flex items-center justify-center text-14 outline-none disabled:text-faint max-tablet:text-16"
-                  >
-                    <span
-                      className={cn(
-                        "press flex h-8 w-14 items-center justify-center rounded-lg outline-offset-2 outline-focus group-focus-visible/month:outline-2 group-active/month:scale-95 max-tablet:h-10 max-tablet:w-18",
-                        target === chosen
-                          ? "bg-solid font-medium text-on-solid -outline-offset-4! outline-on-solid!"
-                          : "group-enabled/month:group-hover/month:bg-fill",
-                      )}
-                    >
-                      {name.slice(0, 3)}
-                    </span>
-                  </button>
-                );
-              })}
+              {MONTHS.map((name, index) => (
+                <Month
+                  key={name}
+                  name={name.slice(0, 3)}
+                  usable={inRange(year * 12 + index)}
+                  chosen={year * 12 + index === chosen}
+                  onChoose={() => {
+                    show(year * 12 + index);
+                    setChoosingMonth(false);
+                    setArriving(true);
+                  }}
+                />
+              ))}
             </m.div>
           ) : (
             <m.div
@@ -273,6 +259,34 @@ function weeks(month: Date) {
   const start = addDays(month, -month.getDay());
   return Array.from({ length: 42 }, (_, index) => addDays(start, index));
 }
+
+interface MonthProps {
+  name: string;
+  usable: boolean;
+  chosen: boolean;
+  onChoose: () => void;
+}
+
+const Month = ({ name, usable, chosen, onChoose }: MonthProps) => (
+  <button
+    type="button"
+    disabled={!usable}
+    aria-pressed={chosen}
+    onClick={onChoose}
+    className="group/month flex items-center justify-center text-14 outline-none disabled:text-faint max-tablet:text-16"
+  >
+    <span
+      className={cn(
+        "press flex h-8 w-14 items-center justify-center rounded-lg outline-offset-2 outline-focus group-focus-visible/month:outline-2 group-active/month:scale-95 max-tablet:h-10 max-tablet:w-18",
+        chosen
+          ? "bg-solid font-medium text-on-solid -outline-offset-4! outline-on-solid!"
+          : "group-enabled/month:group-hover/month:bg-fill",
+      )}
+    >
+      {name}
+    </span>
+  </button>
+);
 
 interface DayProps {
   day: Date;

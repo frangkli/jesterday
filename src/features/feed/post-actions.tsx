@@ -177,7 +177,7 @@ function ReplyAction({ post, hasCount }: { post: PlainPost; hasCount?: boolean }
   );
 }
 
-/** What is in them is in post-menus.tsx. */
+/** What is in them is in repost-items.tsx and more-items.tsx. */
 export const repostMenu = createMenu<RepostOptions>();
 export const moreMenu = createMenu<MoreOptions>();
 

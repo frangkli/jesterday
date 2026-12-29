@@ -13,20 +13,12 @@ import {
 
 import { useClock } from "#/lib/clock.ts";
 import { cn } from "#/lib/cn.ts";
-import {
-  type Clock,
-  formatDayShort,
-  formatShortTime,
-  formatTime,
-  formatWeekday,
-  formatWhen,
-} from "#/lib/dates.ts";
+import { type Clock, formatDayShort, formatTime } from "#/lib/dates.ts";
 import { clampDue, dueRange, dueStatus, isSameDay, withTime } from "#/lib/days.ts";
 import { slide } from "#/lib/motion.ts";
-import { nearestTo, parseTime, suggestDates } from "#/lib/parse-date.ts";
+import { parseTime } from "#/lib/parse-date.ts";
 import { scheduledQuery } from "#/lib/queries.ts";
 import { isTouch } from "#/lib/use-media.ts";
-import { addMonths, soonestDue } from "#/shared/schedule.ts";
 import { AutoHeight } from "#/ui/auto-height.tsx";
 import { Button } from "#/ui/button.tsx";
 import {
@@ -41,31 +33,15 @@ import { menuRow } from "#/ui/menu.tsx";
 import { RollingText } from "#/ui/rolling-text.tsx";
 
 import { Calendar } from "./calendar.tsx";
+import { isUsable, rowsFor } from "./date-rows.ts";
 import { TimeField } from "./time-field.tsx";
 
 export type DateView = "list" | "calendar";
-
-const QUICK = [
-  { label: "1 week", from: soonestDue },
-  { label: "1 month", from: (now: Date) => addMonths(now, 1) },
-  { label: "3 months", from: (now: Date) => addMonths(now, 3) },
-  { label: "6 months", from: (now: Date) => addMonths(now, 6) },
-  { label: "1 year", from: (now: Date) => addMonths(now, 12) },
-];
 
 /** How long the two views take to pass each other. */
 const SLIDE_MS = 340;
 /** The list waits this long without typing before it gets shorter, so it holds still meanwhile. */
 const REST_MS = 260;
-
-interface Row {
-  id: string;
-  label: string;
-  date: Date | null;
-  /** On the right, where dates live. */
-  detail: string;
-  disabled?: boolean;
-}
 
 interface DatePanelProps {
   value: Date;
@@ -390,54 +366,6 @@ function limitOn(day: Date, clock: Clock) {
   const { first, last, soonest, latest } = dueRange(clock.now);
   if (isSameDay(day, first)) return `From ${formatTime(soonest, clock)} on this day`;
   return isSameDay(day, last) && `Until ${formatTime(latest, clock)} on this day`;
-}
-
-const isUsable = (row: Row): row is Row & { date: Date } => row.date !== null && !row.disabled;
-
-function rowsFor(query: string, base: Date, value: Date, clock: Clock): Row[] {
-  return query.trim() ? typedRows(query, base, clock) : quickRows(base, value, clock);
-}
-
-/** Every choice keeps the time you chose. A date that isn't one of them gets a row of its own. */
-function quickRows(base: Date, value: Date, clock: Clock): Row[] {
-  const range = dueRange(clock.now);
-  const rows = QUICK.map(({ label, from }) => {
-    const date = clampDue(withTime(from(clock.now), base), range);
-    const format = isSameDay(date, value) ? formatWhen : formatWeekday;
-    return { id: label, label, date, detail: format(date, clock) };
-  });
-  if (rows.some(({ date }) => isSameDay(date, base))) return rows;
-  const current = {
-    id: "current",
-    label: formatWeekday(base, clock),
-    date: base,
-    detail: formatShortTime(base, clock),
-  };
-  return [current, ...rows];
-}
-
-function typedRows(query: string, base: Date, clock: Clock): Row[] {
-  const range = dueRange(clock.now);
-  const found = suggestDates(query, base, range);
-  if (found.length === 0) {
-    // One or two characters are the start of something, not a mistake.
-    const label = query.trim().length < 3 ? "Keep typing" : "No date found";
-    return [{ id: "none", label, date: null, detail: "Try “march 3”", disabled: true }];
-  }
-  const rows: Row[] = found.map(({ label, date, status, timed }) => ({
-    id: label,
-    label,
-    date,
-    detail: formatWeekday(date, clock) + (timed ? `, ${formatShortTime(date, clock)}` : ""),
-    disabled: status !== "ok",
-  }));
-  const [first] = found;
-  if (first && first.status !== "ok") {
-    const date = nearestTo(first, range);
-    const label = first.status === "late" ? "Latest possible" : "Soonest possible";
-    rows.push({ id: "limit", label, date, detail: formatWhen(date, clock) });
-  }
-  return rows;
 }
 
 interface DateRowProps {

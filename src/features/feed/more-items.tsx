@@ -1,0 +1,290 @@
+import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
+
+import { REPLY_POLICIES } from "#/features/composer/reply-policy.tsx";
+import { listPicker } from "#/features/lists/open-dialogs.ts";
+import { askToBlock } from "#/features/people/ask-to-block.ts";
+import { askReason } from "#/features/report/ask-reason.ts";
+import { copyLink } from "#/lib/copy.ts";
+import { useMe } from "#/lib/me.ts";
+import { useBlock, useFollow, useMute, usePendingPerson } from "#/lib/people.ts";
+import {
+  useHidePost,
+  useHideReply,
+  useMuteConversation,
+  usePending,
+  usePin,
+  useReplyPolicy,
+  useReportPost,
+  useUntag,
+} from "#/lib/posts.ts";
+import { profileQuery } from "#/lib/queries.ts";
+import { toast } from "#/lib/toast.ts";
+import type { Person, PlainPost, Profile, ReplyPolicy } from "#/shared/contract.ts";
+import {
+  BellOffIcon,
+  BlockIcon,
+  EyeIcon,
+  EyeOffIcon,
+  FlagIcon,
+  FollowIcon,
+  LinkIcon,
+  ListsIcon,
+  MuteIcon,
+  PinIcon,
+  ShareIcon,
+  SmallPersonIcon,
+  SmallReplyIcon,
+  SmallSaveIcon,
+  SmallTrashIcon,
+  UnfollowIcon,
+} from "#/ui/icons.tsx";
+import { MenuChoice, MenuItem, MenuSeparator, SubMenu } from "#/ui/menu.tsx";
+
+import { useAskToDelete } from "./deletion.tsx";
+import { type Fold, foldPost } from "./fold.tsx";
+import { type MoreOptions, useToggleSaved } from "./post-actions.tsx";
+import { postLink } from "./row.tsx";
+import { useFirst } from "./use-first.ts";
+
+/** The menu behind the three dots. */
+export function MoreItems({ post: opened, canSave, folds }: MoreOptions) {
+  const post = useFirst(usePending(opened));
+  const { person: me } = useMe();
+  const router = useRouter();
+  const toggleSaved = useToggleSaved();
+  const isMine = post.author.id === me?.id;
+  const { href } = router.buildLocation(postLink(post));
+
+  return (
+    <>
+      <MenuItem icon={<LinkIcon />} onClick={() => void copyLink(href)}>
+        Copy link
+      </MenuItem>
+      {"share" in navigator && (
+        <MenuItem
+          icon={<ShareIcon />}
+          // Closing what the device shows is not a failure.
+          onClick={() =>
+            void navigator.share({ url: new URL(href, location.origin).href }).catch(() => {})
+          }
+        >
+          Share
+        </MenuItem>
+      )}
+      {canSave && me && (
+        <MenuItem
+          icon={<SmallSaveIcon filled={post.mine.saved} />}
+          onClick={() => toggleSaved(post)}
+        >
+          {post.mine.saved ? "Remove from saved" : "Save"}
+        </MenuItem>
+      )}
+      {me && <MenuSeparator />}
+      {me && (isMine ? <OwnItems post={post} /> : <OthersItems post={post} folds={folds} />)}
+    </>
+  );
+}
+
+const NOW_CAN_REPLY: Record<ReplyPolicy, string> = {
+  everyone: "Everyone can reply now",
+  following: "Only people you follow can reply now",
+  mentioned: "Only people you mention can reply now",
+};
+
+function OwnItems({ post }: { post: PlainPost }) {
+  const pin = usePin();
+  const setReplyPolicy = useReplyPolicy();
+  const askToDelete = useAskToDelete();
+  const { pinned } = post.mine;
+  return (
+    <>
+      {post.kind === "post" && (
+        <>
+          <MenuItem
+            icon={<PinIcon />}
+            onClick={() => pin(post, () => toast(pinned ? "Unpinned" : "Pinned to your profile"))}
+          >
+            {pinned ? "Unpin from your profile" : "Pin to your profile"}
+          </MenuItem>
+          <SubMenu
+            icon={<SmallReplyIcon />}
+            label="Who can reply"
+            detail={REPLY_POLICIES.find(({ value }) => value === post.replyPolicy)?.label ?? ""}
+          >
+            <MenuChoice
+              closeOnClick
+              value={post.replyPolicy}
+              onChange={(next) => setReplyPolicy(post, next, () => toast(NOW_CAN_REPLY[next]))}
+              options={REPLY_POLICIES}
+            />
+          </SubMenu>
+        </>
+      )}
+      <MuteConversation post={post} />
+      <MenuSeparator />
+      <MenuItem icon={<SmallTrashIcon />} danger onClick={() => askToDelete(post)}>
+        Delete
+      </MenuItem>
+    </>
+  );
+}
+
+function MuteConversation({ post }: { post: PlainPost }) {
+  const muteConversation = useMuteConversation();
+  const { muted } = post.mine;
+  return (
+    <MenuItem
+      icon={<BellOffIcon />}
+      onClick={() =>
+        muteConversation(post, () =>
+          toast(
+            muted
+              ? "You’ll hear about this conversation again"
+              : "You won’t hear about this conversation",
+          ),
+        )
+      }
+    >
+      {muted ? "Unmute conversation" : "Mute conversation"}
+    </MenuItem>
+  );
+}
+
+function OthersItems({ post, folds }: { post: PlainPost; folds: boolean }) {
+  const { author } = post;
+  // Fetched when the mouse came to the button. Until it is here, nobody is followed or muted.
+  const { data: profile } = useQuery(profileQuery(author.handle));
+  const hide = useHidePost();
+  const mute = useMute();
+  const block = useBlock();
+  const untag = useUntag();
+  const report = useReportPost();
+  const { person: me } = useMe();
+  const isMuted = useFirst(profile?.relation?.muting);
+  const hideReply = useHideReply();
+  const { hidReply } = post.mine;
+  // A feed leaves out what someone hides. Other lists show it all the same.
+  const canHide = folds && post.kind === "post";
+
+  /** Says what happened where the post was, or in a toast when it is still there. */
+  const putAway = (fold: Fold, change: (onDone: () => void) => void) =>
+    folds
+      ? foldPost(post.id, fold, change)
+      : change(() => toast(fold.words, { label: "Undo", onClick: fold.undo }));
+
+  const muteAuthor = () =>
+    putAway({ words: `Muted ${author.name}`, undo: () => mute(author, false) }, (onDone) =>
+      mute(author, true, onDone),
+    );
+  const blockAuthor = () =>
+    askToBlock(author, () =>
+      putAway({ words: `Blocked ${author.name}`, undo: () => block(author, false) }, (onDone) =>
+        block(author, true, onDone),
+      ),
+    );
+  const hidePost = (words: string, more?: Fold["more"]) =>
+    putAway({ words, undo: () => hide(post, false), more }, (onDone) => hide(post, true, onDone));
+  const thank = () => {
+    if (!canHide) {
+      const mutes = { label: `Mute @${author.handle}`, onClick: muteAuthor };
+      toast("Thanks for telling us", isMuted ? undefined : mutes);
+      return;
+    }
+    hidePost("Thanks for telling us. You won’t see this post again", [
+      { label: `Mute @${author.handle}`, onClick: muteAuthor },
+      { label: "Block", onClick: blockAuthor },
+    ]);
+  };
+
+  return (
+    <>
+      {canHide && (
+        <MenuItem icon={<EyeOffIcon />} onClick={() => hidePost("You won’t see this post again")}>
+          Not interested
+        </MenuItem>
+      )}
+      {hidReply !== undefined && (
+        <MenuItem
+          icon={hidReply ? <EyeIcon /> : <EyeOffIcon />}
+          onClick={() =>
+            hidReply
+              ? hideReply(post, false, () => toast("This reply is back in the conversation"))
+              : putAway(
+                  { words: "You hid this reply", undo: () => hideReply(post, false) },
+                  (onDone) => hideReply(post, true, onDone),
+                )
+          }
+        >
+          {hidReply ? "Show reply again" : "Hide reply"}
+        </MenuItem>
+      )}
+      <FollowItem author={author} profile={profile} />
+      <MenuItem
+        icon={<MuteIcon />}
+        onClick={() => {
+          if (isMuted) mute(author, false, () => toast(`Unmuted ${author.name}`));
+          else muteAuthor();
+        }}
+      >
+        {isMuted ? "Unmute" : "Mute"} @{author.handle}
+      </MenuItem>
+      <MuteConversation post={post} />
+      <MenuItem icon={<ListsIcon />} onClick={() => listPicker.openWithPayload(author)}>
+        Add @{author.handle} to lists
+      </MenuItem>
+      {post.tagged.some(({ id }) => id === me?.id) && (
+        <MenuItem
+          icon={<SmallPersonIcon />}
+          onClick={() => untag(post, () => toast("You’re no longer tagged"))}
+        >
+          Remove your tag
+        </MenuItem>
+      )}
+      <MenuSeparator />
+      <MenuItem icon={<BlockIcon />} danger onClick={blockAuthor}>
+        Block @{author.handle}
+      </MenuItem>
+      <MenuItem
+        icon={<FlagIcon />}
+        danger
+        onClick={() =>
+          askReason({
+            about: `this ${post.kind}`,
+            send: (reason) => report(post.id, reason, thank),
+          })
+        }
+      >
+        Report
+      </MenuItem>
+    </>
+  );
+}
+
+function FollowItem({ author, profile }: { author: Person; profile: Profile | undefined }) {
+  if (!profile)
+    return (
+      <MenuItem icon={<FollowIcon />} disabled>
+        Follow @{author.handle}
+      </MenuItem>
+    );
+  return <KnownFollowItem profile={profile} />;
+}
+
+function KnownFollowItem({ profile }: { profile: Profile }) {
+  const person = useFirst(usePendingPerson(profile));
+  const follow = useFollow();
+  const isFollowing = person.relation?.following;
+  return (
+    <MenuItem
+      icon={isFollowing ? <UnfollowIcon /> : <FollowIcon />}
+      onClick={() =>
+        follow(person, () =>
+          toast(`${isFollowing ? "No longer following" : "Following"} ${person.name}`),
+        )
+      }
+    >
+      {isFollowing ? "Unfollow" : "Follow"} @{person.handle}
+    </MenuItem>
+  );
+}

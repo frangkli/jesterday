@@ -21,58 +21,22 @@ import { photoSpring, settle } from "#/lib/motion.ts";
 import { usePending } from "#/lib/posts.ts";
 import { postQuery } from "#/lib/queries.ts";
 import { scaled } from "#/lib/use-media.ts";
-import type { Media, Post } from "#/shared/contract.ts";
+import type { Post } from "#/shared/contract.ts";
 import { Avatar } from "#/ui/avatar.tsx";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "#/ui/icons.tsx";
-import { Picture } from "#/ui/picture.tsx";
 
+import { fit, PANEL, useRoom } from "./lightbox-room.ts";
+import { Slide } from "./lightbox-slide.tsx";
 import type { Box, Showing } from "./lightbox.tsx";
 import { LikeAction } from "./post-actions.tsx";
 import { PartWords } from "./post.tsx";
 import { postLink } from "./row.tsx";
 import { useCamera } from "./use-camera.ts";
 
-/** How wide the post beside the photo is, where there is room for one. */
-const PANEL = 376;
 /** How far apart photos are while you go from one to the next. */
 const GAP = 32;
 /** When a photo that flies home is there, in seconds. */
 const LANDED = 0.4;
-
-interface Room {
-  width: number;
-  height: number;
-  size: "narrow" | "medium" | "wide";
-}
-
-function measure(): Room {
-  const size = innerWidth < scaled(720) ? "narrow" : innerWidth < scaled(1096) ? "medium" : "wide";
-  return { width: innerWidth - (size === "wide" ? scaled(PANEL) : 0), height: innerHeight, size };
-}
-
-function useRoom() {
-  const [room, setRoom] = useState(measure);
-  useEffect(() => {
-    const onResize = () => setRoom(measure());
-    addEventListener("resize", onResize);
-    return () => removeEventListener("resize", onResize);
-  }, []);
-  return room;
-}
-
-/** The largest the photo can be here without cropping it. */
-function fit({ width, height }: Media, room: Room): Box {
-  const maxWidth = room.width - (room.size === "narrow" ? 0 : 152);
-  // Leaves room for whose it is, at the bottom.
-  const maxHeight = room.height - (room.size === "wide" ? 96 : 144);
-  const scale = Math.min(maxWidth / width, maxHeight / height, 1);
-  const size = { width: Math.round(width * scale), height: Math.round(height * scale) };
-  return {
-    ...size,
-    left: Math.round((room.width - size.width) / 2),
-    top: Math.round((room.height - size.height) / 2),
-  };
-}
 
 export interface ViewerProps extends Omit<StageProps, "showing"> {
   showing: Showing | null;
@@ -306,67 +270,6 @@ function Stage({ showing, returnTo, onStep, onClose, onLanded, onReturnFocus }: 
         )}
       </m.div>
     </Dialog.Popup>
-  );
-}
-
-interface SlideProps {
-  photo: Media;
-  box: Box;
-  /** Where its turn is in the row. */
-  left: number;
-  /** For the photo that was pressed: its place on the page. */
-  opensFrom: Box | "nowhere" | null;
-  isCurrent: boolean;
-  returnTo: Box | null;
-  isStill: boolean;
-  radius: number;
-}
-
-/** Flies from its place on the page to the middle of the screen, and back into it. */
-function Slide(props: SlideProps) {
-  const { photo, box, left, opensFrom, isCurrent, returnTo, isStill, radius } = props;
-  const open = { ...box, borderRadius: radius, opacity: 1, scale: 1 };
-  const closed =
-    opensFrom === "nowhere" || isStill
-      ? { ...open, opacity: 0, scale: isStill ? 1 : 0.97 }
-      : { ...open, ...opensFrom, borderRadius: 12 };
-  return (
-    <div aria-hidden={!isCurrent} className="absolute inset-y-0" style={{ left }}>
-      <m.div
-        className="absolute overflow-hidden"
-        custom={returnTo}
-        variants={{
-          closed,
-          open,
-          leave: (to: Box | null) => {
-            if (!isCurrent) return { opacity: 0, transition: { duration: 0 } };
-            if (isStill || !to) return { opacity: 0, transition: { duration: 0.12 } };
-            return { ...to, borderRadius: 12, transition: photoSpring };
-          },
-        }}
-        initial={opensFrom ? "closed" : false}
-        animate="open"
-        exit="leave"
-        transition={isStill ? { duration: 0.12 } : photoSpring}
-      >
-        {/* The small copy is already here, and shows until the large one is, or when that fails. */}
-        <span
-          className="block size-full bg-cover bg-center"
-          style={{
-            backgroundColor: photo.color ?? undefined,
-            backgroundImage: `url("${photo.small}")`,
-          }}
-        >
-          <Picture
-            src={photo.url}
-            alt={photo.alt}
-            draggable={false}
-            data-undo={`[data-photo="${photo.id}"]`}
-            className="size-full object-cover"
-          />
-        </span>
-      </m.div>
-    </div>
   );
 }
 

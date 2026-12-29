@@ -15,7 +15,6 @@ import { Quote } from "#/features/feed/post.tsx";
 import { useClock } from "#/lib/clock.ts";
 import { cn } from "#/lib/cn.ts";
 import { formatDayShort, formatTime } from "#/lib/dates.ts";
-import { isSameDay } from "#/lib/days.ts";
 import { focusAtEnd } from "#/lib/focus-at-end.ts";
 import { withMod } from "#/lib/keys.ts";
 import { useMe } from "#/lib/me.ts";
@@ -31,7 +30,6 @@ import {
   dueOf,
   isEmptyDraft,
   isEmptyPart,
-  newPart,
   newPoll,
   readDraft,
   remainingIn,
@@ -55,12 +53,13 @@ import { DraftsButton } from "./drafts-button.tsx";
 import { DropHint } from "./drop-hint.tsx";
 import { flyToScheduled } from "./fly.ts";
 import { GifDialog } from "./gif-dialog.tsx";
-import { ReplyPolicyMenu } from "./reply-policy.tsx";
+import { GoesOut } from "./goes-out.tsx";
 import { ScheduleControl } from "./schedule-control.tsx";
 import { AttachedCard, Rail, Remaining, TagsAndWarning } from "./small.tsx";
 import { TagDialog } from "./tag-dialog.tsx";
 import { Unfold } from "./unfold.tsx";
 import { useFiles } from "./use-files.ts";
+import { useParts } from "./use-parts.ts";
 import { usePost } from "./use-post.ts";
 import { useQuote } from "./use-quote.ts";
 
@@ -103,9 +102,6 @@ export function Composer({
   const isInline = place === "inline";
   const isStill = useReducedMotion();
   const [active, setActive] = useState(!isInline);
-  const [activeKey, setActiveKey] = useState("");
-  /** A part that was just added, or stays when the one with the keyboard goes. */
-  const [focusKey, setFocusKey] = useState(autoFocus ? draft.parts.at(-1)?.key : undefined);
   const [choosingDate, setChoosingDate] = useState(false);
   /** The date something was just posted for, shown until the box has closed. */
   const [sentFor, setSentFor] = useState<Date | null>(null);
@@ -115,11 +111,14 @@ export function Composer({
   const [tagger] = useState(() => createDialog<true>());
   const [gifs] = useState(() => createDialog<true>());
   const root = useRef<HTMLDivElement>(null);
-  /** Parts that were taken out and may come back, each with its place at that moment. */
-  const taken = useRef<{ part: DraftPart; index: number }[]>([]);
 
   const { parts, quote, tagged, sensitive } = draft;
-  const part = parts.find(({ key }) => key === activeKey) ?? parts.at(-1)!;
+  const fieldOf = (key: string) =>
+    root.current?.querySelector<HTMLTextAreaElement>(`[data-part="${key}"] textarea`) ?? null;
+  const { part, enterPart, focusKey, addPart, removePart } = useParts(parts, {
+    autoFocus,
+    focus: (key) => focusAtEnd(fieldOf(key)),
+  });
   const nothingWritten = isEmptyDraft(draft);
   const expanded = active || !nothingWritten;
   const due = dueOf(draft, clock);
@@ -128,10 +127,6 @@ export function Composer({
   const hasPoll = parts.some(({ poll }) => poll !== null);
   const isOnlyWords = parts.length === 1 && !quote && !hasMedia && !hasPoll;
   const room = expanded && isOnlyWords ? (isInline ? 2 : 2.5) * LINE : LINE;
-
-  const fieldOf = (key?: string) =>
-    root.current?.querySelector<HTMLTextAreaElement>(`[data-part="${key ?? part.key}"] textarea`) ??
-    null;
 
   // Close back down when you leave it with nothing written.
   useEffect(() => {
@@ -220,42 +215,7 @@ export function Composer({
   const quoting = useQuote(part);
   const removeQuote = () => {
     quoting.remove();
-    fieldOf()?.focus();
-  };
-
-  const addPart = () => {
-    const added = newPart();
-    updateDraft({ parts: parts.toSpliced(parts.indexOf(part) + 1, 0, added) });
-    setFocusKey(added.key);
-    setActiveKey(added.key);
-  };
-
-  const bringBackPart = (one: (typeof taken.current)[number]) => {
-    // The places of those that went after it were counted without it.
-    const [, ...later] = taken.current.splice(taken.current.indexOf(one));
-    for (const other of later)
-      if (other.index < one.index) one.index -= 1;
-      else other.index += 1;
-    taken.current.push(...later);
-    const now = readDraft();
-    // Alone when the others were posted meanwhile.
-    updateDraft({
-      parts: isEmptyDraft(now) ? [one.part] : now.parts.toSpliced(one.index, 0, one.part),
-    });
-  };
-
-  const removePart = (key: string) => {
-    const index = parts.findIndex((one) => one.key === key);
-    const removed = parts[index];
-    const next = parts[index - 1] ?? parts[index + 1];
-    if (!removed || !next) return;
-    updateDraft({ parts: parts.toSpliced(index, 1) });
-    setActiveKey(next.key);
-    focusAtEnd(fieldOf(next.key));
-    if (isEmptyPart(removed)) return;
-    const one = { part: removed, index };
-    taken.current.push(one);
-    toast("Part removed", { label: "Undo", onClick: () => bringBackPart(one) });
+    fieldOf(part.key)?.focus();
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -273,19 +233,7 @@ export function Composer({
     }
   };
 
-  // It takes a while to finish some drafts.
-  const isLate = draft.dueAt !== null && !isSameDay(new Date(draft.dueAt), due);
-  const note = (
-    <p className="text-13 text-pretty text-ink-3">
-      {isLate ? "The day you chose is too close now, so it goes" : "Goes"} out{" "}
-      {formatDayShort(due, clock)} at {formatTime(due, clock)}.{" "}
-      <ReplyPolicyMenu
-        value={draft.replyPolicy}
-        onChange={(replyPolicy) => updateDraft({ replyPolicy })}
-      />{" "}
-      You can’t edit it later, and people will see if you delete it.
-    </p>
-  );
+  const note = <GoesOut draft={draft} due={due} />;
   const left = <Remaining value={remaining} />;
 
   const placeholderOf = (index: number) => {
@@ -328,7 +276,7 @@ export function Composer({
                     onChange={(changes) => updatePart(one.key, changes)}
                     onFocus={() => {
                       setActive(true);
-                      setActiveKey(one.key);
+                      enterPart(one.key);
                     }}
                     onRemove={() => removePart(one.key)}
                     onDescribe={(key) => describer.openWithPayload({ key })}
@@ -405,7 +353,7 @@ export function Composer({
                     // At once, so the keyboard can go on to the answers.
                     flushSync(() => updatePart(part.key, { poll }));
                     if (poll && !isBlank(part.text)) answerOf(poll.answers[0]?.key)?.focus();
-                    else fieldOf()?.focus();
+                    else fieldOf(part.key)?.focus();
                   }}
                   className="aria-pressed:bg-fill aria-pressed:text-ink"
                 >
@@ -443,7 +391,7 @@ export function Composer({
           isWaiting={isWaiting}
           onPost={() => void submit()}
           resting={!expanded}
-          returnTo={() => fieldOf()}
+          returnTo={() => fieldOf(part.key)}
         />
       </div>
     </>
@@ -457,7 +405,7 @@ export function Composer({
     // Anywhere in the box that isn't a button puts you at the end of the text.
     onClick: ({ target, currentTarget }: MouseEvent) => {
       if (!(target instanceof Element) || !currentTarget.contains(target)) return;
-      if (!target.closest("button, input, textarea, li")) focusAtEnd(fieldOf());
+      if (!target.closest("button, input, textarea, li")) focusAtEnd(fieldOf(part.key));
     },
     ...handlers,
     onPaste: (event: ClipboardEvent) => {
