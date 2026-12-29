@@ -1,7 +1,7 @@
 import type { BrowserClerk } from "@clerk/tanstack-react-start/types";
 import type { AnyRouter } from "@tanstack/react-router";
 
-import { pageKey } from "./layers.ts";
+import { continueAs, pageKey } from "./history.ts";
 import { tabStorage } from "./storage.ts";
 
 declare global {
@@ -75,8 +75,8 @@ export function rememberPlace(router: AnyRouter) {
 }
 
 /**
- * Back on that page after signing in, perhaps by way of X: names this entry in the history like the
- * one they left, so the router scrolls to where they were. Call it before the router reads it.
+ * Back on that page after signing in, perhaps by way of X: it goes on as the one they left, so they
+ * are where they were in it.
  */
 export function returnToPlace() {
   const place = tabStorage.read(PLACE);
@@ -84,5 +84,5 @@ export function returnToPlace() {
   const { href, key }: { href: string; key: string } = JSON.parse(place);
   if (href !== location.pathname + location.search) return;
   tabStorage.remove(PLACE);
-  history.replaceState({ key, __TSR_key: key, __TSR_index: 0 }, "");
+  continueAs(key);
 }

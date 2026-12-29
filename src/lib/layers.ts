@@ -1,23 +1,8 @@
-import type {
-  AnyRouter,
-  HistoryState,
-  ParsedLocation,
-  RouterHistory,
-} from "@tanstack/react-router";
+import type { AnyRouter, HistoryState, RouterHistory } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import { forgetClick } from "./early-clicks.ts";
-
-declare module "@tanstack/react-router" {
-  interface HistoryState {
-    /** How many layers are open over the page at this point in the browser's history. */
-    layers?: number;
-    /** The history entry of the page they lie over. */
-    page?: string;
-    /** What the topmost one shows in the address bar. The router only sees a change if it is here. */
-    address?: string;
-  }
-}
+import { pageKey, type Step } from "./history.ts";
 
 /**
  * Dialogs, sheets, photos and menus are layers: each has an entry in the browser's history, so its
@@ -36,18 +21,13 @@ let checking = false;
 /** We asked the browser to go back and it hasn't answered yet. */
 let returning = false;
 /** A page someone went to in that short time. */
-let held: (() => void) | undefined;
+let held: Step | undefined;
 
 const depth = () => router.history.location.state.layers ?? 0;
 
-/** The same for a page and for everything open over it. */
-export const pageKey = ({ state, href }: ParsedLocation) =>
-  // oxlint-disable-next-line no-underscore-dangle -- What the router calls it.
-  state.page ?? state.__TSR_key ?? href;
-
 function write({ address }: Layer, layers: number, replace: boolean) {
-  const { page, __TSR_key: key } = router.history.location.state;
-  const state = (old: HistoryState) => ({ ...old, layers, page: page ?? key, address });
+  const page = pageKey(router.history.location);
+  const state = (old: HistoryState) => ({ ...old, layers, page, address });
   void router.navigate({
     to: ".",
     search: true,
@@ -77,17 +57,6 @@ function check() {
   });
 }
 
-/** After a reload nothing is open, so the entry we are on is a page like any other. Call it first. */
-export function forgetLayers() {
-  // The router's own keys stay. A masked address also keeps the page it was over, which goes too.
-  const state: unknown = history.state;
-  if (typeof state !== "object" || state === null || !("layers" in state)) return;
-  history.replaceState(
-    { ...state, layers: undefined, page: undefined, address: undefined, __tempLocation: undefined },
-    "",
-  );
-}
-
 const closeAbove = (layers: number) => {
   for (const layer of open.splice(layers)) layer.close();
 };
@@ -95,23 +64,23 @@ const closeAbove = (layers: number) => {
 export function watchLayers(watched: AnyRouter) {
   router = watched;
   const history: RouterHistory = router.history;
-  const { push } = history;
-  history.push = (path, state: HistoryState | undefined, options) => {
-    if (returning) held = () => history.push(path, state, options);
-    // Going somewhere from a layer: the page takes its place, so Back skips it.
-    else if (depth() > 0 && !state?.layers) history.replace(path, state, options);
-    else push(path, state, options);
-  };
   history.subscribe(({ location, action }) => {
     closeAbove(location.state.layers ?? 0);
     if (action.type === "PUSH" || action.type === "REPLACE") return;
     returning = false;
-    const go = held;
+    const step = held;
     held = undefined;
-    if (go) go();
+    if (step) history.push(step.path, step.state, step.options);
     // Back or forward to something that is closed by now goes on to the page itself.
     else check();
   });
+}
+
+/** Going somewhere from a layer: the page takes its place, so Back skips it. */
+export function fromLayer(step: Step): Step | undefined {
+  if (step.replaces) return step;
+  if (returning) held = step;
+  else return { ...step, replaces: depth() > 0 && !step.state?.layers };
 }
 
 /** Makes the browser's Back button close this instead of leaving the page. */

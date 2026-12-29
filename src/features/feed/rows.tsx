@@ -10,7 +10,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 
-import { pageKey } from "#/lib/layers.ts";
+import { pageKey } from "#/lib/history.ts";
 import { Gliding } from "#/ui/gliding.tsx";
 
 /**

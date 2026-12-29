@@ -1,6 +1,6 @@
-import type { AnyRouter, HistoryState, RouterHistory } from "@tanstack/react-router";
+import type { AnyRouter } from "@tanstack/react-router";
 
-import { pageKey } from "#/lib/layers.ts";
+import { pageKey, type Step } from "#/lib/history.ts";
 import { createOutside } from "#/lib/outside.ts";
 
 /* The browser finds the old place again with its Back button. For Home and its tabs, so does going there. */
@@ -19,16 +19,13 @@ export function watchHomes(router: AnyRouter) {
     lastFeed = new URLSearchParams(fromLocation.searchStr).get("feed") ?? undefined;
     last.changed();
   });
-  const history: RouterHistory = router.history;
-  for (const how of ["push", "replace"] as const) {
-    const go = history[how];
-    history[how] = (path, state: HistoryState | undefined, options) => {
-      const page = entries.get(path);
-      // Going where someone already is means going to its top.
-      const isReturn = page !== undefined && path !== router.latestLocation.href;
-      go(path, isReturn ? { page, ...state } : state, options);
-    };
-  }
+}
+
+/** Going to a home feed that was read before is a return to it. Where someone already is, it goes to the top. */
+export function toHome(step: Step, here: string): Step {
+  const page = entries.get(step.path);
+  if (page === undefined || step.path === here) return step;
+  return { ...step, state: { page, ...step.state } };
 }
 
 /** The home feed that someone left last, for the way back to it. Undefined is the one for you. */
