@@ -47,8 +47,8 @@ export function getRouter() {
     fetchPages(router, queryClient);
     watchPresses(router);
     rememberPlace(router);
-    // Each of these looks at what the one before did to a new page, and all of them at where the
-    // router scrolled it: to where it starts, then the keyboard to a row, then that row moves there.
+    // They hear of a new page after the router has scrolled it. The last one has to be last: which post
+    // moves there depends on where the other two scrolled the page and put the keyboard.
     watchStart(router);
     watchFocus(router);
     watchTransitions(router);
