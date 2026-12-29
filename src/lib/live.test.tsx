@@ -26,6 +26,7 @@ vi.mock("./api.ts", async () => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -80,13 +81,18 @@ test("your own repost is live once it went out", async () => {
 });
 
 test("a page that was just written asks what went out before it was connected, and nothing else", async () => {
+  vi.useFakeTimers();
   vi.spyOn(performance, "now").mockReturnValue(3_000);
-  vi.spyOn(Math, "random").mockReturnValue(0); // Or it would ask some seconds later.
+  vi.spyOn(Math, "random").mockReturnValue(0.5);
   const client = new QueryClient();
   const fresh = orpc.feeds.fresh.queryKey({ input: { name: "for-you", since: dueAt } });
   client.setQueryData(fresh, { count: 0, people: [] });
   client.setQueryData(postQuery("one").queryKey, { post: post("one"), above: [] });
   hear(client, { kind: "resync" });
-  await vi.waitFor(() => expect(client.getQueryState(fresh)?.isInvalidated).toBe(true));
+  // Not at once, as every other open page would.
+  await vi.advanceTimersByTimeAsync(1_900);
+  expect(client.getQueryState(fresh)?.isInvalidated).toBe(false);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(client.getQueryState(fresh)?.isInvalidated).toBe(true);
   expect(client.getQueryState(postQuery("one").queryKey)?.isInvalidated).toBe(false);
 });
