@@ -3,6 +3,7 @@ import { Toast } from "@base-ui/react/toast";
 import { cn } from "#/lib/cn.ts";
 import { formatDay, formatDayShort, formatWait } from "#/lib/dates.ts";
 import { manager, type Wait } from "#/lib/toast.ts";
+import { useCovered } from "#/lib/use-visible-area.ts";
 
 import { CheckIcon } from "./icons.tsx";
 import { Rolling } from "./rolling-text.tsx";
@@ -17,10 +18,12 @@ interface ToasterProps {
 }
 
 export function Toaster({ isRaised }: ToasterProps) {
+  const covered = useCovered();
   return (
     <Toast.Provider limit={3} toastManager={manager}>
       <Toast.Portal>
         <Toast.Viewport
+          style={{ marginBottom: covered }}
           className={cn(
             // Centred on the feed, not on the window.
             "page-grid pointer-events-none fixed inset-x-0 bottom-[max(--spacing(6),env(safe-area-inset-bottom))] z-50 h-12",
