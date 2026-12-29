@@ -85,7 +85,7 @@ test("going back returns to the same place and the same post", async ({ page }) 
 
   await page.goBack();
   await expect(same).toBeFocused();
-  await expect.poll(async () => (await same.boundingBox())!.y).toBeCloseTo(before!.y, 0);
+  await expect.poll(async () => (await same.boundingBox())?.y).toBeCloseTo(before!.y, 0);
 });
 
 test("Back closes what is open and never the page behind it", async ({ page }) => {

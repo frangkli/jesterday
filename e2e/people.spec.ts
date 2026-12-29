@@ -324,7 +324,7 @@ test("another tab of a profile starts at its top, and coming back finds the old 
   await page.getByRole("tab", { name: "Replies" }).click();
   // Right under the tabs, which stay where they are.
   await expect
-    .poll(async () => (await postsOf(page).first().boundingBox())!.y)
+    .poll(async () => (await postsOf(page).first().boundingBox())?.y)
     .toBeCloseTo((await tabs.boundingBox())!.y + 52, -1);
 
   const reply = postsOf(page).nth(3);
