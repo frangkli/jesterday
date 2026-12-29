@@ -124,6 +124,20 @@ test("on a slow connection the scripts come first, and photos out of sight last"
   await expect.poll(() => below.some((photo) => asked.has(photo))).toBe(true);
 });
 
+test("a face further down a list doesn’t wait for the rest of the page", async ({
+  page,
+  context,
+}) => {
+  await signIn(context, "remy");
+  await holdScripts(page);
+  await page.goto("/kofimensah/following", { waitUntil: "commit" });
+  const face = page.locator("[data-below] img").first();
+  await expect(face).toBeInViewport();
+  await expect
+    .poll(() => face.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .not.toBe(0);
+});
+
 test("what someone types before the composer opens is in it, and is no shortcut", async ({
   page,
   context,

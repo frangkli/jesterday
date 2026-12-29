@@ -22,7 +22,7 @@ const NEAR = 1200;
 /** About as tall as a row with a few words. For those that were never drawn. */
 const USUAL = 160;
 
-/** Fills any screen, even with short ones. */
+/** More posts than most screens have room for. */
 const IN_SIGHT = 5;
 
 /** How tall each row was when it was last drawn. */

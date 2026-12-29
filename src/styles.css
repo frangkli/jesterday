@@ -812,9 +812,10 @@
   animation: none;
 }
 
-/* Without a box a photo isn't fetched yet. See picture.tsx. */
+/* Without a box a photo isn't fetched yet, see picture.tsx. Faces are: a screen has room for many more
+   people than posts. */
 @media (scripting: enabled) {
-  :root:not([data-loaded]) [data-below] :is(img, video) {
+  :root:not([data-loaded]) [data-below] :is(img, video):not(.rounded-full) {
     display: none;
   }
 }
