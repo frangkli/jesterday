@@ -36,15 +36,16 @@ export function ComposerDialog() {
   }, [personId]);
 
   const close = () => {
-    if (hasChanges(readDraft())) setAsking(true);
-    else {
-      // Nothing to keep, or nothing that the account's drafts don't have already.
-      forgetDraft(sendOff().id);
-      setOpen(false);
+    if (hasChanges(readDraft())) {
+      setAsking(true);
+      return false;
     }
+    // Nothing to keep, or nothing that the account's drafts don't have already.
+    forgetDraft(sendOff().id);
+    setOpen(false);
+    return true;
   };
-  // While it asks, the question is the layer that Back closes, and then this one is again.
-  useLayer(isOpen && !isAsking, close);
+  useLayer(isOpen, close);
 
   return (
     <WritingDialog

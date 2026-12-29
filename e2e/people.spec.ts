@@ -95,6 +95,13 @@ test("what someone changed is not thrown away by a slip, not even by Back", asyn
     await expect(photo).toBeFocused();
     await expect(dialog.getByRole("button", { name: "Use it" })).toHaveCount(0);
   }
+  // Also once someone thought better of closing everything.
+  await photo.setInputFiles(PHOTO);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await page.goBack();
+  await expect(photo).toBeFocused();
+  await expect(question).toHaveCount(0);
   await expect(dialog.getByLabel(/^Bio/)).toHaveValue("Half a sentence");
 
   await page.goBack();

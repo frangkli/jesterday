@@ -25,7 +25,8 @@ declare module "@tanstack/react-router" {
  * components. This only keeps the history in step.
  */
 interface Layer {
-  close: () => void;
+  /** Returns false when it stays, because it asks something first. */
+  close: () => unknown;
   /** Shown in the address bar while it is open, and opens the same thing after a reload. */
   address: string | undefined;
 }
@@ -68,12 +69,15 @@ function check() {
     checking = false;
     if (returning) return;
     const entries = depth();
+    const next = open[entries];
     if (entries > open.length) {
       returning = true;
       router.history.go(open.length - entries);
-      return;
+    } else if (next) {
+      write(next, entries + 1, false);
+      // Then the one after it. Of several in one moment, the router makes a single entry.
+      if (depth() > entries) check();
     }
-    for (const layer of open.slice(entries)) write(layer, open.indexOf(layer) + 1, false);
   });
 }
 
@@ -88,8 +92,9 @@ export function forgetLayers() {
   );
 }
 
+/** What stays keeps its place among the others, and gets an entry again. */
 const closeAbove = (layers: number) => {
-  for (const layer of open.splice(layers)) layer.close();
+  open.push(...open.splice(layers).filter((layer) => layer.close() === false));
 };
 
 export function watchLayers(watched: AnyRouter) {
@@ -103,7 +108,9 @@ export function watchLayers(watched: AnyRouter) {
     else push(path, state, options);
   };
   history.subscribe(({ location, action }) => {
-    closeAbove(location.state.layers ?? 0);
+    const { layers } = location.state;
+    // A new entry is for a layer that is open, and the next one can still be waiting for its own.
+    if (action.type !== "PUSH" || layers === undefined) closeAbove(layers ?? 0);
     if (action.type === "PUSH" || action.type === "REPLACE") return;
     returning = false;
     const go = held;
@@ -114,8 +121,11 @@ export function watchLayers(watched: AnyRouter) {
   });
 }
 
-/** Makes the browser's Back button close this instead of leaving the page. */
-export function useLayer(isOpen: boolean, onClose: () => void, address?: string) {
+/**
+ * Makes the browser's Back button close this instead of leaving the page. `onClose` returns false when
+ * it stays, because it asks something first.
+ */
+export function useLayer(isOpen: boolean, onClose: () => unknown, address?: string) {
   const layer = useRef<Layer>(null);
   const close = useEffectEvent(onClose);
   const firstAddress = useEffectEvent(() => address);
