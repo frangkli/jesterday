@@ -606,6 +606,18 @@
   .wait-line-track ~ .wait-line-track {
     --dark: calc(var(--over) * 200% - 100%);
   }
+  /* A tick for each month in between, hanging from the line as on the page of what is scheduled. */
+  .wait-line-months {
+    position: absolute;
+    inset: 50% 0 auto;
+    height: 5px;
+    background: linear-gradient(to right, var(--ink) calc(var(--over) * 100%), var(--faint) 0);
+    mask: repeating-linear-gradient(
+      to right,
+      #000 0 1px,
+      transparent 1px calc(100% / var(--months))
+    );
+  }
   .wait-line-draws {
     animation: wait-line 760ms cubic-bezier(0.5, 0, 0.15, 1) 120ms backwards;
   }
@@ -723,7 +735,7 @@
 }
 @keyframes comes-up {
   from {
-    color: var(--faint);
+    color: var(--ink-3);
   }
 }
 @keyframes wait-line {
@@ -763,6 +775,19 @@
 ::view-transition-group(*) {
   animation-duration: 260ms;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* What moves with a post stays inside it. On its own, a name would run ahead of the words below it. */
+[data-post] {
+  view-transition-group: contain;
+}
+/* While a post moves it is drawn above the whole page, and these have to stay above it. */
+:root:active-view-transition-type(post) {
+  .page-header {
+    view-transition-name: page-header;
+  }
+  .phone-bar {
+    view-transition-name: phone-bar;
+  }
 }
 /* Solid, so its words never lie on top of the ones it passes. */
 ::view-transition-group(post),
