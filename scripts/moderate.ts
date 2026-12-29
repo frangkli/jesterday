@@ -4,6 +4,7 @@ import { sql } from "kysely";
 import { removeProfile } from "#/server/auth/profile.ts";
 import { connect, type Database } from "#/server/db.ts";
 import { envOrExit } from "#/server/env.ts";
+import { logFailure } from "#/server/errors.ts";
 import { findByHandle, loadProfile } from "#/server/people/profile.ts";
 import { loadPeople } from "#/server/people/read.ts";
 import { isGone, loadPosts, requirePost } from "#/server/posts/read.ts";
@@ -114,7 +115,8 @@ if (import.meta.main) {
     console.log(await moderate(db, new URL(APP_URL).origin, process.argv.slice(2)));
   } catch (error) {
     // What the site would have said, such as that the post doesn't exist.
-    console.error(error instanceof ORPCError ? error.message : error);
+    if (error instanceof ORPCError) console.error(error.message);
+    else logFailure("This", error);
     process.exitCode = 1;
   } finally {
     await db.destroy();
