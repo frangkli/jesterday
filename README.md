@@ -4,7 +4,15 @@
 
 A social site where nothing goes out now. You write a post and people read it a month later, or on another day you choose, from a week to 18 months away. You can’t change it in between. Replies and likes are immediate.
 
-<!-- pictures -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/home-dark.webp">
+  <img src="docs/pictures/home-light.webp" alt="The home feed. Each post says when it was written, and the next ones of your own to go out are listed at the side.">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/phone-dark.webp">
+  <img src="docs/pictures/phone-light.webp" alt="Three phones: choosing a day for a post, the post on its way with a line from today to that day, and someone’s post that went out six months after it was written.">
+</picture>
 
 It is an experiment, and there is no official site. Take it, run it, change it.
 
