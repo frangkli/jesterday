@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, use, useEffect, useEffectEvent, useState } from "react";
+import { createContext, type ReactNode, use, useState } from "react";
 
 import { useLayer } from "#/lib/layers.ts";
 import { toast } from "#/lib/toast.ts";
@@ -67,9 +67,6 @@ function thumbnailOf(id: string | null) {
   return all.find(isInSight) ?? all[0];
 }
 
-/** After the pages, which are fetched ahead of time as well. See fetch-pages.ts. */
-const LATER_MS = 3_000;
-
 /** Dragging and flying photos take a lot of code, so it comes later. Undefined when it can't come. */
 const loadViewer = () => import("./lightbox-viewer.tsx").catch(() => undefined);
 
@@ -84,12 +81,6 @@ export function LightboxProvider({ children }: { children: ReactNode }) {
     setViewer(loaded);
     return loaded;
   };
-  // In the quiet after the page, so the first photo opens at once, also without a connection.
-  const prepareLater = useEffectEvent(prepare);
-  useEffect(() => {
-    const timer = setTimeout(() => void prepareLater(), LATER_MS);
-    return () => clearTimeout(timer);
-  }, []);
 
   const open = async ({ thumbnail, photo, ...opening }: Opening) => {
     if (!viewer && !(await prepare()))

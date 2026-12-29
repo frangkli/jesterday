@@ -30,8 +30,17 @@ export default defineConfig({
         // The licences of what is in the scripts ask that their text goes along. It is at /licenses.txt.
         license: { fileName: "licenses.txt" },
         rolldownOptions: {
-          // In one file, what many pages share. Otherwise there are a hundred tiny ones.
-          output: { codeSplitting: { groups: [{ name: "shared", minShareCount: 5 }] } },
+          // One file for each layer of the site, or there would be a hundred tiny ones: what starts any
+          // page, what is around it, and a feed. None of them holds what only opens later, like menus.
+          output: {
+            codeSplitting: {
+              groups: [
+                { name: "start", tags: ["$initial"] },
+                { name: "frame", test: /src\/shell\/frame\.tsx$/ },
+                { name: "feed", test: /src\/features\/(home\/home|people\/profile-feed)\.tsx$/ },
+              ],
+            },
+          },
         },
       },
     },
@@ -85,6 +94,7 @@ export default defineConfig({
       "react/jsx-no-constructed-context-values": "off", // The React Compiler keeps them.
       "import/no-unassigned-import": "off", // CSS imports.
       "import/no-named-as-default-member": "off", // pg.Pool is how pg documents it.
+      "import/default": "off", // TypeScript knows, also of what ends in "?assets=client".
       "eslint/no-underscore-dangle": ["error", { allow: ["_default"] }], // What zod/mini calls it.
       "eslint/no-await-in-loop": "off", // Batches and migrations are sequential on purpose.
       "eslint/no-unmodified-loop-condition": "off", // Does not see changes made by closures.

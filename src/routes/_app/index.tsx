@@ -2,11 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import * as z from "zod/mini";
 
 import { loadArrivals } from "#/features/home/arrivals.ts";
-import { Home } from "#/features/home/home.tsx";
 import { Welcome } from "#/features/home/welcome.tsx";
 import { load, param, title } from "#/lib/load.ts";
 import { useMe } from "#/lib/me.ts";
 import { feedQuery, listsQuery } from "#/lib/queries.ts";
+import { Home } from "#/shell/parts.ts";
 
 /** `following`, or `list:` and an id. Without it, the feed for you. */
 const Search = z.object({

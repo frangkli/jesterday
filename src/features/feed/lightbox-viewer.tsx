@@ -28,8 +28,8 @@ import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "#/ui/icons.tsx";
 import { fitPhoto, POST_WIDTH, useRoom } from "./lightbox-room.ts";
 import { Slide } from "./lightbox-slide.tsx";
 import type { Box, Showing } from "./lightbox.tsx";
+import { PartWords } from "./part-words.tsx";
 import { LikeAction } from "./post-actions.tsx";
-import { PartWords } from "./post.tsx";
 import { postLink } from "./row.tsx";
 import { useCamera } from "./use-camera.ts";
 

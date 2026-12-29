@@ -6,11 +6,13 @@ import { changeSteps, forgetLayers, pageKey } from "#/lib/history.ts";
 import { fromLayer, watchLayers } from "#/lib/layers.ts";
 
 import { fetchPages } from "./lib/fetch-pages.ts";
+import { readMe } from "./lib/me.ts";
 import { watchPresses } from "./lib/pressed.ts";
 import { createQueryClient } from "./lib/query-client.ts";
 import { rememberPlace, returnToPlace } from "./lib/session.ts";
 import { transitionTypes, watchTransitions } from "./lib/transitions.ts";
 import { routeTree } from "./routeTree.gen";
+import { loadParts } from "./shell/parts.ts";
 import { watchFocus } from "./state/focus.ts";
 import { toHome, watchHomes } from "./state/homes.ts";
 import { watchStart } from "./state/start.ts";
@@ -54,6 +56,15 @@ export function getRouter() {
     watchTransitions(router);
   }
   setupRouterSsrQueryIntegration({ router, queryClient });
+  if (isBrowser) {
+    const { hydrate } = router.options;
+    router.options.hydrate = async (state) => {
+      await hydrate?.(state);
+      // Before React starts, or a press could come to a part that it can't bring alive yet, and be lost.
+      const me = readMe(queryClient);
+      if (me) await loadParts(me, router.history.location.pathname);
+    };
+  }
   return router;
 }
 

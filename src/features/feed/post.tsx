@@ -10,7 +10,6 @@ import { useMe } from "#/lib/me.ts";
 import { usePending, usePendingRow } from "#/lib/posts.ts";
 import type { Gone, LinkCard as Card, Part, PlainPost, Post } from "#/shared/contract.ts";
 import { dayPhrase, deletionText } from "#/shared/deletion.ts";
-import { parseEntities } from "#/shared/text.ts";
 import { Avatar } from "#/ui/avatar.tsx";
 import { Glide } from "#/ui/glide.tsx";
 import { PinIcon, SmallRepostIcon } from "#/ui/icons.tsx";
@@ -20,11 +19,11 @@ import { Tooltip } from "#/ui/tooltip.tsx";
 
 import { FoldLine, useFold, useIsSelective } from "./fold.tsx";
 import { MediaGrid } from "./media.tsx";
+import { PartWords, withoutLink } from "./part-words.tsx";
 import { PollView } from "./poll.tsx";
 import { PostActions } from "./post-actions.tsx";
 import { PostText, RichText } from "./post-text.tsx";
 import { postLink, Row } from "./row.tsx";
-import { plainWords } from "./words.ts";
 
 /** Longer threads end in a link to the rest. */
 const PARTS_IN_FEED = 3;
@@ -89,14 +88,6 @@ interface PartBodyProps {
   /** Beside an open photo it would be there twice. */
   hasMedia: boolean;
   children?: ReactNode;
-}
-
-/** An address at the very end that has a card of its own doesn't need to be read twice. */
-function withoutLink({ text, link }: Part) {
-  const last = link && parseEntities(text).at(-1);
-  return last?.type === "url" && last.end === text.trimEnd().length
-    ? text.slice(0, last.start).trimEnd()
-    : text;
 }
 
 function PartBody({ post, part, hasMedia, children }: PartBodyProps) {
@@ -275,18 +266,6 @@ function InlineReply({ reply }: { reply: Post }) {
       </p>
     </div>
   );
-}
-
-/** What someone wrote, as plain text. For where nothing in it can be pressed, such as a quote. */
-export function PartWords({ part }: { part: Part | undefined }) {
-  if (!part) return null;
-  // Every second piece is a handle or a tag, in its own direction as in the whole post.
-  return plainWords(withoutLink(part) || part.text, part.media)
-    .split(/(\B[@#$]\w+)/)
-    .map((piece, index) =>
-      // oxlint-disable-next-line react/no-array-index-key -- They never change places.
-      index % 2 === 0 ? piece : <bdi key={index}>{piece}</bdi>,
-    );
 }
 
 export function LinkCard({ link }: { link: Card }) {

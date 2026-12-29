@@ -22,6 +22,7 @@ import { meQuery, useMe } from "#/lib/me.ts";
 import { followOtherTabs } from "#/lib/session.ts";
 import { SITE, shareTags } from "#/lib/share.ts";
 import { keepClicksSteady } from "#/lib/steady-clicks.ts";
+import { useIsWelcome } from "#/shell/parts.ts";
 import { TabTitle } from "#/shell/tab-title.tsx";
 import { ComposeProvider } from "#/state/compose.tsx";
 import { readTheme, START_SCRIPT, themeColor, themeInHtml, useDeviceTheme } from "#/state/theme.ts";
@@ -41,7 +42,12 @@ async function insist<File>(fetch: () => Promise<File>, pause = 1_000): Promise<
   return insist(fetch, Math.min(pause * 2, 30_000));
 }
 
-const loadMotion = async () => (await insist(() => import("#/lib/motion-features.ts"))).default;
+/** Settles once there is something that moves. */
+const { promise: moving, resolve: startMoving } = Promise.withResolvers<void>();
+const loadMotion = async () => {
+  await moving;
+  return (await insist(() => import("#/lib/motion-features.ts"))).default;
+};
 const KeepSession = lazy(() => insist(() => import("#/features/account/clerk.tsx")));
 const Overlays = lazy(() => insist(() => import("#/shell/overlays.tsx")));
 const MemberOverlays = lazy(() => insist(() => import("#/shell/member-overlays.tsx")));
@@ -127,11 +133,16 @@ const Part = ({ children }: { children: ReactNode }) => (
   </CatchBoundary>
 );
 
-/** What comes once the page is alive. */
+/** What comes once the page is alive. The welcome page has nothing that opens or moves. */
 function Later() {
   const isAlive = useHydrated();
+  const isWelcome = useIsWelcome();
+  return isAlive && !isWelcome && <Rest />;
+}
+
+function Rest() {
   const { person, setup, features } = useMe();
-  if (!isAlive) return null;
+  useEffect(startMoving, []);
   return (
     <>
       <Part>

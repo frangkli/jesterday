@@ -11,8 +11,9 @@ import {
   useState,
 } from "react";
 
+import { PartWords } from "#/features/feed/part-words.tsx";
 import { PostActions, ReplyActions } from "#/features/feed/post-actions.tsx";
-import { PartWords, PostBody, Quote } from "#/features/feed/post.tsx";
+import { PostBody, Quote } from "#/features/feed/post.tsx";
 import { postLink, Row } from "#/features/feed/row.tsx";
 import { PersonAvatar, PersonName } from "#/features/people/person-link.tsx";
 import { useClock } from "#/lib/clock.ts";

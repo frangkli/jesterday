@@ -1,13 +1,10 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import * as m from "motion/react-m";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 
-import { postLink } from "#/features/feed/row.tsx";
 import { useClock } from "#/lib/clock.ts";
 import { cn } from "#/lib/cn.ts";
 import { formatDay, monthFromNow } from "#/lib/dates.ts";
 import { focusAtEnd } from "#/lib/focus-at-end.ts";
-import { quick } from "#/lib/motion.ts";
 import { useTypedEarly } from "#/lib/typed-early.ts";
 import { isBlank, MAX_WEIGHT } from "#/shared/text.ts";
 import { Avatar } from "#/ui/avatar.tsx";
@@ -95,11 +92,12 @@ export function Welcome({ arrivals }: { arrivals: Arrival[] }) {
 }
 
 function ArrivedLine({ arrival, delay }: { arrival: Arrival; delay: number }) {
-  const { author, text, writtenAt, publishedAt } = arrival;
+  const { id, author, text, writtenAt, publishedAt } = arrival;
   const { days, first, run } = usePassing(new Date(writtenAt), new Date(publishedAt));
   return (
     <Link
-      {...postLink(arrival)}
+      to="/$handle/post/$postId"
+      params={{ handle: author.handle, postId: id }}
       className={cn(
         columns,
         "press group/line border-t border-line py-5 active:scale-100! max-tablet:py-4",
@@ -218,17 +216,17 @@ function YourLine() {
               ? "Nobody can see it until then, and you can’t change it."
               : "You can pick another day, from a week to 18 months away."}
           </p>
-          <m.span
-            initial={false}
-            animate={{ opacity: hasWords ? 1 : 0 }}
-            transition={quick}
+          <span
             // On a phone nothing blinks in the line yet, so the button shows that this is a place to write.
-            className={cn("ml-auto", !hasWords && "invisible touch:visible touch:opacity-100!")}
+            className={cn(
+              "ml-auto transition-opacity duration-140",
+              !hasWords && "invisible opacity-0 touch:visible touch:opacity-100",
+            )}
           >
             <Button type="submit" variant="solid" className="max-tablet:h-11">
               Post
             </Button>
-          </m.span>
+          </span>
         </div>
       </div>
       <span className={cn(dateText, "text-right hover-fade", hasWords ? "text-ink" : "text-ink-3")}>
