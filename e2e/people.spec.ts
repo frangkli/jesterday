@@ -103,6 +103,63 @@ test("what someone changed is not thrown away by a slip, not even by Back", asyn
   await expect(page).toHaveURL(/\/oskarnowak$/);
 });
 
+test("the part of a photo that was in the frame is the part that is kept", async ({
+  page,
+  context,
+}) => {
+  await signIn(context, "oskarnowak");
+  await open(page, "/oskarnowak");
+  // Every quarter of it has a colour of its own.
+  const quarters = ["red", "lime", "blue", "white"];
+  const photo = await page.evaluate((colors) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 800;
+    const context2d = canvas.getContext("2d")!;
+    for (const [index, color] of colors.entries()) {
+      context2d.fillStyle = color;
+      context2d.fillRect((index % 2) * 400, Math.floor(index / 2) * 400, 400, 400);
+    }
+    return canvas.toDataURL("image/png").replace(/^.*,/, "");
+  }, quarters);
+  await page.getByRole("button", { name: "Edit profile" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit profile" });
+  await dialog.getByLabel("Change photo").setInputFiles({
+    name: "four.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(photo, "base64"),
+  });
+  const stage = dialog.getByRole("group", { name: /^Position of the picture/ });
+  await expect(stage).toBeFocused();
+  await dialog.getByRole("slider").fill("0.5");
+
+  // The point where they meet goes a quarter of the frame to the right, and as much up.
+  // It has slid in once a mouse can be over it.
+  await stage.hover();
+  const frame = (await stage.locator("> div").boundingBox())!;
+  const [x, y] = [frame.x + frame.width / 2, frame.y + frame.height / 2];
+  await page.mouse.down();
+  await page.mouse.move(x + frame.width / 4, y - frame.height / 4);
+  await page.mouse.up();
+  await dialog.getByRole("button", { name: "Use it" }).click();
+
+  const kept = dialog.locator("img[src^=blob]");
+  await expect(kept).toHaveCount(1);
+  const around = await kept.evaluate(async (image: HTMLImageElement) => {
+    await image.decode();
+    const canvas = new OffscreenCanvas(100, 100);
+    const context2d = canvas.getContext("2d")!;
+    context2d.drawImage(image, 0, 0, 100, 100);
+    return [20, 30].flatMap((top) =>
+      [70, 80].map((left) => {
+        const [red = 0, green = 0, blue = 0] = context2d.getImageData(left, top, 1, 1).data;
+        if (red > 127) return blue > 127 ? "white" : "red";
+        return green > 127 ? "lime" : blue > 127 && "blue";
+      }),
+    );
+  });
+  expect(around).toEqual(quarters);
+});
+
 test("a block hides both from each other until it ends", async ({
   page,
   context,

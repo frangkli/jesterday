@@ -2,10 +2,11 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { cn } from "#/lib/cn.ts";
 import { cutOut } from "#/lib/media/crop.ts";
+import { MOST_ZOOM } from "#/lib/zoom.ts";
 import { Button } from "#/ui/button.tsx";
 import { DialogBody, DialogButtons } from "#/ui/shared-dialog.tsx";
 
-import { createMover, MOST_ZOOM } from "./photo-mover.ts";
+import { createMover } from "./photo-mover.ts";
 
 /** What a profile keeps of its two pictures. */
 const SIZES = {
@@ -43,7 +44,7 @@ export function PhotoCrop({ picture, url, shape, onDone, onCancel }: PhotoCropPr
 
   const finish = async () => {
     setDone(true);
-    const area = mover.frame();
+    const area = mover.chosen();
     // Never larger than what is there.
     const scale = Math.min(1, area.width / SIZES[shape].width);
     const size = {

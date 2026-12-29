@@ -1,46 +1,49 @@
 import type { PointerEvent } from "react";
 
-export const MOST_ZOOM = 5;
+import {
+  clamp,
+  handOf,
+  inside,
+  MOST_ZOOM,
+  partIn,
+  type Point,
+  type Size,
+  type View,
+  wheelZoom,
+  zoomAt,
+} from "#/lib/zoom.ts";
+
 /** How soon the picture catches up with where it should be. */
 const CATCH_UP_MS = 55;
 /** How much of a pull past the edge gets through. */
 const STRETCH = 0.35;
-
-/** Where the middle of the picture is, seen from the middle of the frame, and how large it is. */
-interface View {
-  x: number;
-  y: number;
-  zoom: number;
-}
-
-const clamp = (value: number, most: number) => Math.min(Math.max(value, -most), most);
+/** For each pixel that a wheel or two fingers on a touchpad report. */
+const SPEED = { wheel: 0.0018, pinch: 0.012 };
 
 /**
  * Moves the picture outside of React, once per frame. A finger holds it directly. The wheel, the
  * keys and letting go only say where it should be, and it catches up from wherever it is.
  */
-export function createMover(
-  picture: { width: number; height: number },
-  onZoom: (zoom: number) => void,
-) {
-  const { width, height } = picture;
+export function createMover(picture: Size, onZoom: (zoom: number) => void) {
   let parts: { frame: HTMLElement; image: HTMLElement };
   let shown: View = { x: 0, y: 0, zoom: 1 };
   let wanted: View = shown;
   let next = 0;
   let last = 0;
-  const fingers = new Map<number, { x: number; y: number }>();
+  const fingers = new Map<number, Point>();
 
-  /** At zoom 1 the picture just covers the frame. */
-  const cover = () => Math.max(parts.frame.offsetWidth / width, parts.frame.offsetHeight / height);
-  const room = (zoom: number) => ({
-    x: (width * cover() * zoom - parts.frame.offsetWidth) / 2,
-    y: (height * cover() * zoom - parts.frame.offsetHeight) / 2,
+  const sizeOfFrame = () => ({
+    width: parts.frame.offsetWidth,
+    height: parts.frame.offsetHeight,
   });
-  const inside = ({ x, y, zoom }: View): View => {
-    const at = Math.min(Math.max(zoom, 1), MOST_ZOOM);
-    const most = room(at);
-    return { x: clamp(x, most.x), y: clamp(y, most.y), zoom: at };
+  /** At zoom 1 the picture just covers the frame. */
+  const cover = () => {
+    const { width, height } = sizeOfFrame();
+    return Math.max(width / picture.width, height / picture.height);
+  };
+  const withinReach = (view: View) => {
+    const [width, height] = [picture.width * cover(), picture.height * cover()];
+    return inside(view, { width, height }, sizeOfFrame());
   };
 
   const draw = () => {
@@ -64,7 +67,7 @@ export function createMover(
   };
 
   const goTo = (view: View) => {
-    wanted = inside(view);
+    wanted = withinReach(view);
     onZoom(wanted.zoom);
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       shown = wanted;
@@ -75,55 +78,30 @@ export function createMover(
     }
   };
 
-  /** The point under the finger or the mouse stays where it is. */
-  const zoomed = (from: View, zoom: number, x = 0, y = 0): View => {
-    const at = Math.min(Math.max(zoom, 1), MOST_ZOOM);
-    const by = at / from.zoom;
-    return { x: x - (x - from.x) * by, y: y - (y - from.y) * by, zoom: at };
-  };
-
-  const middle = () => {
-    const { left, top, width: wide, height: high } = parts.frame.getBoundingClientRect();
-    return { x: left + wide / 2, y: top + high / 2 };
+  const zoomTo = (zoom: number, point: Point = { x: 0, y: 0 }, from = wanted) =>
+    zoomAt(point, clamp(zoom, 1, MOST_ZOOM), from);
+  const fromMiddle = (x: number, y: number) => {
+    const { left, top, width, height } = parts.frame.getBoundingClientRect();
+    return { x: x - left - width / 2, y: y - top - height / 2 };
   };
 
   const onWheel = (event: WheelEvent) => {
     event.preventDefault();
-    const { x, y } = middle();
-    // Pinching on a touchpad comes as a wheel with Ctrl held, in much smaller steps.
-    const by = Math.exp(-event.deltaY * (event.ctrlKey ? 0.012 : 0.0018));
-    goTo(zoomed(wanted, wanted.zoom * by, event.clientX - x, event.clientY - y));
-  };
-
-  /** The middle of all fingers, and how far apart they are. */
-  const spread = () => {
-    const all = [...fingers.values()];
-    const x = all.reduce((sum, finger) => sum + finger.x, 0) / all.length;
-    const y = all.reduce((sum, finger) => sum + finger.y, 0) / all.length;
-    return {
-      x,
-      y,
-      apart: Math.hypot(...all.map((finger) => finger.x - x), ...all.map((finger) => finger.y - y)),
-    };
+    const point = fromMiddle(event.clientX, event.clientY);
+    goTo(zoomTo(wanted.zoom * wheelZoom(event, SPEED), point));
   };
 
   // Where it is held, before it is kept inside its edges.
   let held: View = shown;
   const onPointerMove = (event: globalThis.PointerEvent) => {
     if (!fingers.has(event.pointerId)) return;
-    const before = spread();
+    const before = handOf([...fingers.values()]);
     fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    const now = spread();
-    const center = middle();
+    const now = handOf([...fingers.values()]);
     held = { ...held, x: held.x + now.x - before.x, y: held.y + now.y - before.y };
-    if (fingers.size > 1 && before.apart > 0)
-      held = zoomed(
-        held,
-        (held.zoom * now.apart) / before.apart,
-        now.x - center.x,
-        now.y - center.y,
-      );
-    const edge = inside(held);
+    if (before.spread > 0)
+      held = zoomTo((held.zoom * now.spread) / before.spread, fromMiddle(now.x, now.y), held);
+    const edge = withinReach(held);
     cancelAnimationFrame(next);
     next = 0;
     shown = {
@@ -167,19 +145,12 @@ export function createMover(
       fingers.set(pointerId, { x: clientX, y: clientY });
     },
     pan: (x: number, y: number) => goTo({ ...wanted, x: wanted.x + x, y: wanted.y + y }),
-    zoomBy: (by: number) => goTo(zoomed(wanted, wanted.zoom * by)),
-    zoomTo: (zoom: number) => goTo(zoomed(wanted, zoom)),
+    zoomBy: (by: number) => goTo(zoomTo(wanted.zoom * by)),
+    zoomTo: (zoom: number) => goTo(zoomTo(zoom)),
     /** The part of the picture that is in the frame. */
-    frame: () => {
-      const { x, y, zoom } = inside(wanted);
-      const scale = cover() * zoom;
-      const [across, down] = [parts.frame.offsetWidth / scale, parts.frame.offsetHeight / scale];
-      return {
-        left: width / 2 - x / scale - across / 2,
-        top: height / 2 - y / scale - down / 2,
-        width: across,
-        height: down,
-      };
+    chosen: () => {
+      const view = withinReach(wanted);
+      return partIn(sizeOfFrame(), view, cover() * view.zoom, picture);
     },
   };
 }
