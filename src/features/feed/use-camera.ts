@@ -17,9 +17,9 @@ import {
   MOST_ZOOM,
   type Point,
   type Size,
-  type ZoomView,
   wheelZoom,
   zoomAt,
+  type ZoomView,
 } from "#/lib/zoom.ts";
 
 const HOME: ZoomView = { x: 0, y: 0, zoom: 1 };

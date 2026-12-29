@@ -1,7 +1,7 @@
 import { Parser } from "htmlparser2";
 
 import { oneLine } from "../text.ts";
-import { type PublicAnswer, getPublic, type Internet, publicUrl, readUpTo } from "./public.ts";
+import { getPublic, type Internet, type PublicAnswer, publicUrl, readUpTo } from "./public.ts";
 
 const PAGE_TIME = 6_000;
 /** Some large sites put a lot of script before the lines we need. */

@@ -6,7 +6,7 @@ import type { Media } from "#/shared/contract.ts";
 import type { Box } from "./lightbox.tsx";
 
 /** How wide the post beside the photo is, where there is room for one. */
-export const PANEL = 376;
+export const POST_WIDTH = 376;
 
 /** What there is for the photos, beside the post or without it. */
 export interface Room {
@@ -17,7 +17,11 @@ export interface Room {
 
 function measure(): Room {
   const size = innerWidth < scaled(720) ? "narrow" : innerWidth < scaled(1096) ? "medium" : "wide";
-  return { width: innerWidth - (size === "wide" ? scaled(PANEL) : 0), height: innerHeight, size };
+  return {
+    width: innerWidth - (size === "wide" ? scaled(POST_WIDTH) : 0),
+    height: innerHeight,
+    size,
+  };
 }
 
 export function useRoom() {
@@ -31,7 +35,7 @@ export function useRoom() {
 }
 
 /** The largest the photo can be here without cropping it. */
-export function fit({ width, height }: Media, room: Room): Box {
+export function fitPhoto({ width, height }: Media, room: Room): Box {
   const maxWidth = room.width - (room.size === "narrow" ? 0 : 152);
   // Leaves room for whose it is, at the bottom.
   const maxHeight = room.height - (room.size === "wide" ? 96 : 144);

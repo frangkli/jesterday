@@ -8,9 +8,9 @@ import {
   partInside,
   type Point,
   type Size,
-  type ZoomView,
   wheelZoom,
   zoomAt,
+  type ZoomView,
 } from "#/lib/zoom.ts";
 
 /** How soon the picture catches up with where it should be. */
@@ -78,7 +78,7 @@ export function createMover(picture: Size, onZoom: (zoom: number) => void) {
     }
   };
 
-  const zoomTo = (zoom: number, point: Point = { x: 0, y: 0 }, from = wanted) =>
+  const zoomed = (zoom: number, point: Point = { x: 0, y: 0 }, from = wanted) =>
     zoomAt(point, clamp(zoom, 1, MOST_ZOOM), from);
   const fromMiddle = (x: number, y: number) => {
     const { left, top, width, height } = parts.frame.getBoundingClientRect();
@@ -88,7 +88,7 @@ export function createMover(picture: Size, onZoom: (zoom: number) => void) {
   const onWheel = (event: WheelEvent) => {
     event.preventDefault();
     const point = fromMiddle(event.clientX, event.clientY);
-    goTo(zoomTo(wanted.zoom * wheelZoom(event, SPEED), point));
+    goTo(zoomed(wanted.zoom * wheelZoom(event, SPEED), point));
   };
 
   // Where it is held, before it is kept inside its edges.
@@ -100,7 +100,7 @@ export function createMover(picture: Size, onZoom: (zoom: number) => void) {
     const now = handOf([...fingers.values()]);
     held = { ...held, x: held.x + now.x - before.x, y: held.y + now.y - before.y };
     if (before.spread > 0)
-      held = zoomTo((held.zoom * now.spread) / before.spread, fromMiddle(now.x, now.y), held);
+      held = zoomed((held.zoom * now.spread) / before.spread, fromMiddle(now.x, now.y), held);
     const edge = withinReach(held);
     cancelAnimationFrame(next);
     next = 0;
@@ -145,8 +145,8 @@ export function createMover(picture: Size, onZoom: (zoom: number) => void) {
       fingers.set(pointerId, { x: clientX, y: clientY });
     },
     pan: (x: number, y: number) => goTo({ ...wanted, x: wanted.x + x, y: wanted.y + y }),
-    zoomBy: (by: number) => goTo(zoomTo(wanted.zoom * by)),
-    zoomTo: (zoom: number) => goTo(zoomTo(zoom)),
+    zoomBy: (by: number) => goTo(zoomed(wanted.zoom * by)),
+    zoomTo: (zoom: number) => goTo(zoomed(zoom)),
     /** The part of the picture that is in the frame. */
     chosen: () => {
       const view = withinReach(wanted);

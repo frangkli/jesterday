@@ -25,7 +25,7 @@ import type { Post } from "#/shared/contract.ts";
 import { Avatar } from "#/ui/avatar.tsx";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "#/ui/icons.tsx";
 
-import { fit, PANEL, useRoom } from "./lightbox-room.ts";
+import { fitPhoto, POST_WIDTH, useRoom } from "./lightbox-room.ts";
 import { Slide } from "./lightbox-slide.tsx";
 import type { Box, Showing } from "./lightbox.tsx";
 import { LikeAction } from "./post-actions.tsx";
@@ -97,7 +97,7 @@ function Stage({ showing, returnTo, onStep, onClose, onLanded, onReturnFocus }: 
   const camera = useCamera({
     stage,
     room,
-    photo: photo ? fit(photo, room) : room,
+    photo: photo ? fitPhoto(photo, room) : room,
     rest,
     canStep,
     onStep,
@@ -184,7 +184,7 @@ function Stage({ showing, returnTo, onStep, onClose, onLanded, onReturnFocus }: 
                 <Slide
                   key={item.id}
                   photo={item}
-                  box={fit(item, room)}
+                  box={fitPhoto(item, room)}
                   left={at * width}
                   opensFrom={at === first ? (from ?? "nowhere") : null}
                   isCurrent={at === index}
@@ -263,7 +263,7 @@ function Stage({ showing, returnTo, onStep, onClose, onLanded, onReturnFocus }: 
             exit={{ opacity: 0, transition: { duration: 0.12 } }}
             transition={{ x: settle, opacity: { duration: 0.2 } }}
             className="absolute inset-y-0 right-0 overflow-y-auto overscroll-contain border-l border-line bg-page px-5 pb-8"
-            style={{ width: scaled(PANEL) }}
+            style={{ width: scaled(POST_WIDTH) }}
           >
             <PostBesidePhoto post={post} />
           </m.aside>

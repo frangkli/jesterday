@@ -36,7 +36,7 @@ export function keepInside(view: ZoomView, picture: Size, frame: Size): ZoomView
   return { x: clamp(view.x, -x, x), y: clamp(view.y, -y, y), zoom };
 }
 
-/** The part of a picture that is in the frame, in its own pixels. Each is `scale` large. */
+/** The part of a picture that is in the frame, in its own pixels. Each is shown `scale` times as large. */
 export function partInside(frame: Size, { x, y }: Point, scale: number, picture: Size) {
   const [width, height] = [frame.width / scale, frame.height / scale];
   return {

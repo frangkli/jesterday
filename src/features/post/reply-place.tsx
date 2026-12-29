@@ -12,7 +12,7 @@ import { useHidReply, useIsDeleting, usePending } from "#/lib/posts.ts";
 import type { Gone, Post } from "#/shared/contract.ts";
 import { Glide, glide } from "#/ui/glide.tsx";
 
-import { isDeleted, type ChainLink } from "./chain.ts";
+import { type ChainLink, isDeleted } from "./chain.ts";
 
 /** Whether this is the list of replies that were hidden. */
 export const AreHidden = createContext(false);

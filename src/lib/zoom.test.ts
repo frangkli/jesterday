@@ -6,8 +6,8 @@ import {
   MOST_ZOOM,
   partInside,
   type Point,
-  type ZoomView,
   zoomAt,
+  type ZoomView,
 } from "./zoom.ts";
 
 const frame = { width: 300, height: 200 };
