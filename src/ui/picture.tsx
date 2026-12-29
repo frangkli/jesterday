@@ -11,7 +11,9 @@ export const IsOutOfSight = createContext(false);
  * stay dead until it has every one of them. See `data-loaded` in styles.css.
  */
 const inHtml = (isOutOfSight: boolean) =>
-  ({ loading: isOutOfSight ? "lazy" : "eager", fetchPriority: "low" }) as const;
+  isOutOfSight
+    ? ({ loading: "lazy" } as const)
+    : ({ loading: "eager", fetchPriority: "low" } as const);
 export const SHOW_BELOW = `addEventListener("load",()=>document.documentElement.dataset.loaded="")`;
 
 interface PictureProps extends Omit<ComponentProps<"img">, "ref" | "onError"> {
