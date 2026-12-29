@@ -26,13 +26,7 @@ export function Start({ step, next }: { step: StartStep; next: string | undefine
     else void navigate({ to: "/", replace: true });
   };
   return (
-    <AccountFrame
-      end={
-        <span>
-          {number + 1} of {STEPS.length}
-        </span>
-      }
-    >
+    <AccountFrame step={`${number + 1} of ${STEPS.length}`}>
       <Steps step={number}>
         {step === "handle" && setup && (
           <HandleStep suggestion={setup} onDone={() => goTo("profile", true)} />
