@@ -206,7 +206,7 @@ docker compose run --rm -T --no-deps web tar -C /app/media -x < $from/media.tar
 ./up.sh
 ```
 
-This replaces the whole database with the one from the backup, so what people wrote or deleted since then is as it was on that day. Posts that came due in the meantime go out at once. Try it once before you need it.
+This replaces the whole database with the one from the backup: what people wrote since then is gone, and what they deleted is back. Posts that came due in the meantime go out at once. Try it once before you need it.
 
 ### On Railway
 
