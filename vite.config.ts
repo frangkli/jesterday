@@ -24,8 +24,18 @@ export default defineConfig({
   // Tailscale, for trying it on a phone. Vite turns away every other name but localhost.
   server: { port: 3000, allowedHosts: [".ts.net"] },
   resolve: { tsconfigPaths: true },
-  // The licences of what is in the scripts ask that their text goes along. It is at /licenses.txt.
-  environments: { client: { build: { license: { fileName: "licenses.txt" } } } },
+  environments: {
+    client: {
+      build: {
+        // The licences of what is in the scripts ask that their text goes along. It is at /licenses.txt.
+        license: { fileName: "licenses.txt" },
+        rolldownOptions: {
+          // In one file, what many pages share. Otherwise there are a hundred tiny ones.
+          output: { codeSplitting: { groups: [{ name: "shared", minShareCount: 5 }] } },
+        },
+      },
+    },
+  },
   // Only imported once someone adds a video. Finding it then would reload the page in their hands.
   optimizeDeps: { include: ["mediabunny"] },
   // Nitro would start the whole server inside every test run.
