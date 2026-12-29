@@ -51,7 +51,6 @@ From `src/shell` down to `src/lib` each folder may import the ones below it, and
 - A new setting goes into `src/server/env.ts`, `deploy/.env.example`, `.railway/railway.ts` and the table in `docs/deploy.md`.
 - Log what fails with `logFailure` from `src/server/errors.ts`, never the error itself: Postgres puts the whole row in it, which can be a post that waits.
 - A migration must suit the version before it, which still runs while a new one starts. Never change an old one.
-- What fails goes into the log through `logFailure` in `src/server/errors.ts`, never as it is: Postgres repeats whole rows in its errors, and one can be a post that waits.
 - Something that several server processes must know goes through `announce` in `src/server/bus.ts`, inside the transaction.
 
 ### Data in the browser
@@ -76,6 +75,7 @@ From `src/shell` down to `src/lib` each folder may import the ones below it, and
 - A dialog is a `SharedDialog` with a handle from `createDialog`. When closing would lose something, what is in it says so with `useUnsaved`. For a yes or no there is `ask`.
 - Everything that opens over a page calls `useLayer`, so the browser's Back button closes it.
 - Buttons that switch something on and off are a `StateButton`.
+- The `aria-label` of a button has the words that show on it, because some people press it by saying them.
 - What comes and goes while someone writes is an `Unfold`, and a box that follows the height of what is in it an `AutoHeight`. They go together.
 
 ### Looks and words

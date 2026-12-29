@@ -138,6 +138,8 @@ If the domain doesn’t answer, the reason is usually in `docker compose logs ca
 | Go back              | `git checkout <version> && ./up.sh`           | The three dots beside an earlier deployment, **Rollback**. On the Hobby plan for 72 hours |
 | Change a setting     | Change `.env`, then `./up.sh`                 | **Variables** of `web`                                                                    |
 
+**When something fails,** people see a number, such as “error 48213077”. It is in the log too, with what went wrong.
+
 **A newer version** changes the database first, while the old one still runs. If that fails, the database stays as it was and the old version goes on. Otherwise the new one takes over. On a server, a page that is asked for in that moment takes about 3 seconds longer. Make a [backup](#backups) before.
 
 **Going back** works without touching the database. What the newer version added to it stays there, unused. After an upgrade, the last line of `up.sh` says which version ran before, and the command that brings it back. `git switch main` leads forward again.

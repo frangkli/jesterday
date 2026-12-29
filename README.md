@@ -9,7 +9,7 @@ A social site where nothing goes out now. You write a post and people read it a 
 It is an experiment, and there is no official site. Take it, run it, change it.
 
 - **Try it** on your own machine with sample people and posts: two commands, below.
-- **Put it on the internet** with one command, on a server of your own or on Railway: [docs/deploy.md](docs/deploy.md).
+- **Put it on the internet**, on a server of your own with one command, or on Railway: [docs/deploy.md](docs/deploy.md).
 - **Read how it works**, from pressing Post to the feed a month later: [docs/how-it-works.md](docs/how-it-works.md).
 - **Take part**: [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -89,6 +89,6 @@ How things are done here is in [AGENTS.md](AGENTS.md).
 
 ## Licence
 
-[MIT](LICENSE), for everything written here. The rules for links, mentions and hashtags in `src/shared/text.ts` follow twitter-text ([Apache 2.0](LICENSES/Apache-2.0.txt)). The font is under the [Open Font License](src/assets/fonts/OFL.txt). The sample photos are in the public domain, and [CREDITS.md](sample/CREDITS.md) says who took them.
+[MIT](LICENSE), for everything written here. The rules for links, mentions and hashtags in `src/shared/text.ts` follow twitter-text ([Apache 2.0](LICENSES/Apache-2.0.txt)). The fonts are under the [Open Font License](src/assets/fonts/OFL.txt). The sample photos are in the public domain, and [CREDITS.md](sample/CREDITS.md) says who took them.
 
 Created in [T3 Code](https://t3.codes).
