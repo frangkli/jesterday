@@ -9,10 +9,18 @@ const LATER_MS = 2_000;
 const APART_MS = 20;
 
 /**
- * Pages come in files of their own. Once the first one is there, someone who is signed in gets the
- * others as well, so that they open at once, also without a connection.
+ * Pages come in files of their own. Once the first one is there, everyone gets the parts that most
+ * others are made of, and someone who is signed in gets all pages, so that they open at once, also
+ * without a connection.
  */
-export function fetchPages(router: AnyRouter, client: QueryClient) {
+export function fetchPages(
+  router: AnyRouter,
+  client: QueryClient,
+  parts: { preload?: () => Promise<void> | undefined }[],
+) {
+  setTimeout(() => {
+    for (const part of parts) void part.preload?.();
+  }, LATER_MS);
   const pages = Object.values(router.routesById).filter(({ id }) => id.startsWith("/_app"));
   for (const [index, page] of pages.entries())
     setTimeout(

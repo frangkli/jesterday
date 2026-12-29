@@ -12,7 +12,7 @@ import { createQueryClient } from "./lib/query-client.ts";
 import { rememberPlace, returnToPlace } from "./lib/session.ts";
 import { transitionTypes, watchTransitions } from "./lib/transitions.ts";
 import { routeTree } from "./routeTree.gen";
-import { loadParts } from "./shell/parts.ts";
+import { Frame, Home, loadParts } from "./shell/parts.ts";
 import { watchFocus } from "./state/focus.ts";
 import { toHome, watchHomes } from "./state/homes.ts";
 import { watchStart } from "./state/start.ts";
@@ -46,7 +46,7 @@ export function getRouter() {
     watchLayers(router);
     watchHomes(router);
     changeSteps(router.history, (step) => fromLayer(toHome(step, router.latestLocation.href)));
-    fetchPages(router, queryClient);
+    fetchPages(router, queryClient, [Frame, Home]);
     watchPresses(router);
     rememberPlace(router);
     // They hear of a new page after the router has scrolled it. The last one has to be last: which post
