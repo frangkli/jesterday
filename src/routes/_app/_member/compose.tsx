@@ -1,10 +1,11 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, ScriptOnce, useNavigate } from "@tanstack/react-router";
 import { useEffect, useEffectEvent } from "react";
 import * as z from "zod/mini";
 
 import { Home } from "#/features/home/home.tsx";
 import { load, param, title } from "#/lib/load.ts";
 import { feedQuery, listsQuery } from "#/lib/queries.ts";
+import { KEEP_TYPED } from "#/lib/typed-early.ts";
 import { useCompose } from "#/state/compose.tsx";
 
 /** What other apps and sites send here. Anything that is not text is left out. */
@@ -38,5 +39,10 @@ function Compose() {
     compose.open({ text: [words, url && !words.includes(url) && url].filter(Boolean).join("\n") });
   });
   useEffect(() => void begin(), []);
-  return <Home feed="for-you" />;
+  return (
+    <>
+      <ScriptOnce>{KEEP_TYPED}</ScriptOnce>
+      <Home feed="for-you" />
+    </>
+  );
 }
