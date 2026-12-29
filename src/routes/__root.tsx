@@ -92,6 +92,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 /** Around every page, also one that failed. */
 function Document({ children }: { children: ReactNode }) {
   const theme = readTheme();
+  useEffect(replayClick, []);
   return (
     // The script below may change these before the page is alive.
     <html lang="en" data-theme={themeInHtml(theme)} suppressHydrationWarning>

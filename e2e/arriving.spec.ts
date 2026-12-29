@@ -63,6 +63,52 @@ test("what is typed while the page still loads is not lost", async ({ page }) =>
   await expect(yourLine(page)).toHaveValue("quick fingers");
 });
 
+/** As on a slow connection: the page is there long before what makes it work. */
+const holdScripts = (page: Page) =>
+  page.route(/\/assets\/.*\.js/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.continue();
+  });
+
+test("a like that comes before the page is alive still counts, and only once", async ({
+  page,
+  context,
+}) => {
+  await signIn(context, "remy");
+  await holdScripts(page);
+  await page.goto("/kofimensah", { waitUntil: "commit" });
+  const like = postsOf(page)
+    .first()
+    .getByRole("button", { name: /^(Like|Unlike)/ });
+  const before = await like.getAttribute("aria-label");
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/like")) sent.push(request.method());
+  });
+  // Twice, because nothing seemed to happen.
+  await like.click();
+  await like.click();
+  await expect(like).not.toHaveAttribute("aria-label", before!);
+  await expect(page.getByRole("region", { name: "Notifications" })).toBeAttached();
+  expect(sent).toEqual(["PUT"]);
+});
+
+test("what someone types before the composer opens is in it, and is no shortcut", async ({
+  page,
+  context,
+}) => {
+  await signIn(context, "remy");
+  await holdScripts(page);
+  await page.goto("/compose?text=Well%2C", { waitUntil: "commit" });
+  await expect(page.getByRole("main")).toBeVisible();
+  // N opens the composer, and G and H together go home.
+  await page.keyboard.type(" nothing");
+  const field = page.getByRole("textbox", { name: "Write a post" });
+  await expect(field.last()).toBeFocused();
+  await page.keyboard.type(" yet");
+  await expect(field.last()).toHaveValue("Well, nothing yet");
+});
+
 test("a page of a post that waits or is gone says nothing about it", async ({ page, request }) => {
   await signIn(page.context(), "remy");
   const answer = await page.request.get("/api/v1/scheduled");
