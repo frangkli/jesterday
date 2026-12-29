@@ -282,7 +282,7 @@ test("the field at the side opens search with a press or Enter, not by passing i
   await open(page, "/about");
   const side = page.getByRole("complementary").getByRole("link", { name: "Search" });
   const field = page.getByRole("main").getByLabel("Search");
-  await page.getByRole("button", { name: "Back" }).focus();
+  await page.getByRole("link", { name: "Licences" }).focus();
   await page.keyboard.press("Tab");
   await expect(side).toBeFocused();
   await expect(page).toHaveURL(/\/about$/);
