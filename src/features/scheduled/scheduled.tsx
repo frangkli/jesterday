@@ -87,14 +87,18 @@ function useLeaving(items: ScheduledItem[]): Shown[] {
   return shown;
 }
 
-/** Resting on a row lights up its mark on the line above. */
-const PointAt = createContext<(id: string | null) => void>(() => {});
+/** Resting on a row lights up its mark on the line above, and resting on a mark its row. */
+const Pointing = createContext<{ mark: string | null; onRow: (id: string | null) => void }>({
+  mark: null,
+  onRow: () => {},
+});
 
 function Waiting() {
   const { data } = useSuspenseQuery(scheduledQuery);
   const shown = useLeaving(useWaiting(data));
   const compose = useCompose();
-  const [pointed, setPointed] = useState<string | null>(null);
+  const [row, onRow] = useState<string | null>(null);
+  const [mark, onMark] = useState<string | null>(null);
   const marks = shown.map((item) => ({
     id: item.id,
     dueAt: hasLeft(item) ? item.left.dueAt : item.dueAt,
@@ -124,12 +128,12 @@ function Waiting() {
   return (
     <>
       <div className="max-tablet:px-4">
-        <Horizon marks={marks} pointed={pointed} onPoint={setPointed} onChoose={goTo} />
+        <Horizon marks={marks} pointed={mark ?? row} onPoint={onMark} onChoose={goTo} />
         <div className="h-px bg-line" />
       </div>
-      <PointAt value={setPointed}>
+      <Pointing value={{ mark, onRow }}>
         <Rows name="scheduled" items={shown} keyOf={({ id }) => id} row={ScheduledRow} />
-      </PointAt>
+      </Pointing>
     </>
   );
 }
@@ -175,7 +179,7 @@ const LOST = {
 /** Words on the left, the day on the right. Pressing it shows all of it, on a page only you can see. */
 function WaitingRow({ item }: { item: ScheduledItem }) {
   const { id, what, post, dueAt, originalAuthor } = item;
-  const pointAt = use(PointAt);
+  const { mark, onRow } = use(Pointing);
   const askToDelete = useAskToDelete();
   const askToUnrepost = useAskToUnrepost();
   const drop = useDropRepost();
@@ -189,11 +193,14 @@ function WaitingRow({ item }: { item: ScheduledItem }) {
     else askToDelete(post);
   };
   return (
-    <div onPointerEnter={() => pointAt(id)} onPointerLeave={() => pointAt(null)}>
+    <div onPointerEnter={() => onRow(id)} onPointerLeave={() => onRow(null)}>
       <Row
         post={isLost ? undefined : post}
         label={[isRepost && "Repost.", words].filter(Boolean).join(" ")}
-        className="items-baseline gap-2! py-4! after:left-3! max-tablet:after:left-4!"
+        className={cn(
+          "items-baseline gap-2! py-4! transition-colors duration-150 after:left-3! max-tablet:after:left-4!",
+          mark === id && "bg-fill",
+        )}
       >
         <div className="min-w-0 grow pr-8 max-tablet:pr-3">
           {isRepost && (
