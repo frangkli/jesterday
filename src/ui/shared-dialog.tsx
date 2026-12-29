@@ -110,7 +110,7 @@ export function SharedDialog<Payload>({
                 className,
               )}
             >
-              <div className="flex h-13 shrink-0 items-center justify-between pr-2 pl-5 max-tablet:pl-4">
+              <div className="flex h-13 shrink-0 items-center justify-between pr-1.75 pl-5 max-tablet:pr-0.75 max-tablet:pl-4">
                 <Dialog.Title className="truncate text-15 font-strong">
                   {typeof title === "string" ? title : payload !== undefined && title(payload)}
                 </Dialog.Title>
