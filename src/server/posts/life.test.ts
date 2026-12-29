@@ -384,7 +384,7 @@ describe("scheduling", () => {
   });
 
   test("stops at the limit, also from two tabs", async () => {
-    const waiting = { authorId: ann, kind: "post", dueAt: inDays(30) };
+    const waiting = { authorId: ann, kind: "post" as const, dueAt: inDays(30) };
     await world.db
       .insertInto("posts")
       .values(Array.from({ length: 499 }, () => Object.assign({ id: newId() }, waiting)))

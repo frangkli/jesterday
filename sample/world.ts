@@ -452,7 +452,7 @@ export class World {
     if (author === original.author || this.reposted.has(pair)) return;
     this.reposted.add(pair);
     const written = this.writtenAt(author, due, waited);
-    const repost = { authorId: author.id, kind: "repost", repostOfId: original.id };
+    const repost = { authorId: author.id, kind: "repost" as const, repostOfId: original.id };
     if (deleted) {
       this.posts.push({ ...repost, ...this.deletionTimes(written, due, deleted) });
       return;

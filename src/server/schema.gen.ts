@@ -45,7 +45,7 @@ export interface LeftToDelete {
 
 export interface LeftToTell {
   postId: string;
-  kind: string;
+  kind: "post" | "poll";
   toldTo: ColumnType<string, string | undefined, string>;
   named: ColumnType<(string)[], (string)[] | undefined, (string)[]>;
 }
@@ -100,7 +100,7 @@ export interface Media {
   id: string;
   ownerId: string;
   postId: string | null;
-  kind: string;
+  kind: "image" | "gif" | "video";
   type: string;
   key: string;
   smallKey: string | null;
@@ -132,7 +132,7 @@ export interface Mutes {
 export interface Notifications {
   id: string;
   userId: string;
-  kind: string;
+  kind: "like" | "repost" | "follow" | "reply" | "mention" | "quote" | "tag" | "post" | "published" | "poll";
   actorId: string | null;
   postId: string | null;
   createdAt: ColumnType<Date, Date | string | undefined, Date | string>;
@@ -148,19 +148,19 @@ export interface PollVotes {
 export interface PostPeople {
   postId: string;
   userId: string;
-  how: string;
+  how: "mention" | "tag";
 }
 
 export interface Posts {
   id: string;
   authorId: string;
-  kind: string;
+  kind: "post" | "reply" | "repost";
   parts: ColumnType<StoredPart[], string | undefined, string>;
   parentId: string | null;
   rootId: string | null;
   quoteId: string | null;
   repostOfId: string | null;
-  replyPolicy: ColumnType<string, string | undefined, string>;
+  replyPolicy: ColumnType<"everyone" | "following" | "mentioned", "everyone" | "following" | "mentioned" | undefined, "everyone" | "following" | "mentioned">;
   sensitive: ColumnType<boolean, boolean | undefined, boolean>;
   hiddenReply: ColumnType<boolean, boolean | undefined, boolean>;
   writtenAt: ColumnType<Date, Date | string | undefined, Date | string>;

@@ -47,7 +47,7 @@ async function addDue(count: number, writers: string[], quoteId: string, mention
   const posts = Array.from({ length: count }, (_, n) => ({
     id: newId(),
     authorId: writers[n % writers.length]!,
-    kind: "post",
+    kind: "post" as const,
     parts: JSON.stringify([{ text: `Post ${n} #busy`, media: [], poll: null, link: null }]),
     quoteId,
     dueAt: new Date(),

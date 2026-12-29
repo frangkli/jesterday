@@ -68,7 +68,8 @@ test("no limit gives way to many requests at the same moment", async () => {
   const people = await Promise.all(
     Array.from({ length: 60 }, (_, index) => world.person(`reported${index}`)),
   );
-  const row = { ownerId: carl, kind: "image", type: "image/webp", bytes: 1, width: 1, height: 1 };
+  const kind = "image" as const;
+  const row = { ownerId: carl, kind, type: "image/webp", bytes: 1, width: 1, height: 1 };
   await world.db
     .insertInto("media")
     .values(Array.from({ length: 995 }, () => Object.assign({ id: newId(), key: newId() }, row)))

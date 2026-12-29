@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { Kysely, PostgresDialect } from "kysely";
+import { Kysely, PostgresDialect, sql } from "kysely";
 import pg from "pg";
 
 // Writes src/server/schema.gen.ts from the live database.
@@ -33,18 +33,34 @@ export async function generate(connectionString: string) {
   const pool = new pg.Pool({ connectionString });
   const db = new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) });
   const found = await db.introspection.getTables();
+  const { rows: rules } = await sql<{ place: string; rule: string }>`
+    SELECT conrelid::regclass || '.' || attname AS place, rule
+    FROM pg_constraint JOIN pg_attribute ON attrelid = conrelid AND conkey = ARRAY[attnum],
+      pg_get_constraintdef(pg_constraint.oid) AS rule
+    WHERE rule LIKE '%= ANY (ARRAY[%'`.execute(db);
   await db.destroy();
+  /** The words that a column may have, from a rule such as `CHECK (kind IN ('post', 'reply'))`. */
+  const choices = new Map(
+    rules.map(({ place, rule }) => [
+      place,
+      Array.from(rule.matchAll(/'(.+?)'::text/g), ([, word]) => `"${word}"`).join(" | "),
+    ]),
+  );
   const tables = found.toSorted((a, b) => (a.name < b.name ? -1 : 1));
 
   const interfaces = tables.map(({ name, columns }) => {
     const lines = columns.map((column) => {
       const array = column.dataType.startsWith("_");
       const known = TYPES[array ? column.dataType.slice(1) : column.dataType];
-      if (!known) throw new Error(`${name}.${column.name}: add "${column.dataType}" to TYPES`);
+      const place = `${name}.${column.name}`;
+      if (!known) throw new Error(`${place}: add "${column.dataType}" to TYPES`);
       const wrap = (type: string) =>
         (array ? `(${type})[]` : type) + (column.isNullable ? " | null" : "");
-      const json = JSON_COLUMNS[`${name}.${column.name}`];
-      const [read, write] = [wrap(json ?? known[0]), wrap(known[1] ?? known[0])];
+      const choice = choices.get(place);
+      const [read, write] = [
+        wrap(choice ?? JSON_COLUMNS[place] ?? known[0]),
+        wrap(choice ?? known[1] ?? known[0]),
+      ];
       const optional = column.hasDefaultValue || column.isAutoIncrementing ? " | undefined" : "";
       const type =
         read === write && !optional ? read : `ColumnType<${read}, ${write}${optional}, ${write}>`;

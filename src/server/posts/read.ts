@@ -267,9 +267,7 @@ export async function loadPosts(
               author: people.get(row.parentAuthorId ?? "") ?? null,
             }
           : null,
-      // The database only accepts these three.
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-      replyPolicy: row.replyPolicy as PlainPost["replyPolicy"],
+      replyPolicy: row.replyPolicy,
       canReply:
         viewer !== null &&
         isOut &&

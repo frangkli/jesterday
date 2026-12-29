@@ -266,10 +266,7 @@ async function insertWritten(
       const { kind, key, smallKey, width, height, seconds, color } = uploads.find(
         (upload) => upload.id === id,
       )!;
-      // The database only accepts these three.
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-      const known = kind as StoredPart["media"][number]["kind"];
-      return { id, kind: known, key, smallKey, width, height, seconds, alt, color };
+      return { id, kind, key, smallKey, width, height, seconds, alt, color };
     });
     if (text === "" && media.length === 0) throw invalid("Write something first.");
     if (text !== "" && !isValidText(text))
