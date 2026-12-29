@@ -1,5 +1,5 @@
 import { sql } from "kysely";
-import { afterAll, beforeAll, expect, test, vi } from "vite-plus/test";
+import { afterAll, beforeAll, expect, onTestFinished, test, vi } from "vite-plus/test";
 
 import { createWorld, type World } from "../../../test/world.ts";
 import { howPublishingGoes, startPublisher } from "./publisher.ts";
@@ -50,5 +50,19 @@ test("only posts that don’t go out are bad for the health of the site", async 
   for (let more = 0; more < 20; more++) await world.post(ann, { waiting: true });
   await isLate();
   expect(await isWell()).toBe(false);
+  await rename("broken", "hashtags");
   complaints.mockRestore();
+});
+
+test("posts go out while pages have taken every connection to the database", async () => {
+  const id = await world.post(await world.person("bob"), { waiting: true });
+  await stop();
+  await sql`UPDATE posts SET due_at = now() WHERE id = ${id}`.execute(world.db);
+  const { promise: isOver, resolve: letGo } = Promise.withResolvers<void>();
+  onTestFinished(() => letGo());
+  for (let taken = 0; taken < 10; taken++) void world.db.connection().execute(() => isOver);
+  stop = startPublisher();
+  await expect
+    .poll(() => world.heard())
+    .toContainEqual(expect.objectContaining({ kind: "published", id }));
 });

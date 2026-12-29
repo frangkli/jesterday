@@ -140,6 +140,8 @@ If the domain doesn’t answer, the reason is usually in `docker compose logs ca
 
 **When something fails,** people see a number, such as “error 48213077”. It is in the log too, with what went wrong.
 
+**When all of it is slow,** it may be one visitor who asks for very much. What people send has limits, but reading has none. Then put something in front of the site that limits how often one address may ask.
+
 **A newer version** changes the database first, while the old one still runs. If that fails, the database stays as it was and the old version goes on. Otherwise the new one takes over. On a server, a page that is asked for in that moment takes about 3 seconds longer. Make a [backup](#backups) before.
 
 **Going back** works without touching the database. What the newer version added to it stays there, unused. After an upgrade, the last line of `up.sh` says which version ran before, and the command that brings it back. `git switch main` leads forward again.
@@ -234,7 +236,7 @@ services:
   web: { scale: 2 }
 ```
 
-On Railway, add `replicas: 2` to `web` in `.railway/railway.ts` and run `railway config apply`. Processes on different servers need a bucket, because they can’t share a folder.
+On Railway, add `replicas: 2` to `web` in `.railway/railway.ts` and run `railway config apply`. Processes on different servers need a bucket, because they can’t share a folder. Each opens up to 16 connections to Postgres, which takes 100 in all unless you raise its `max_connections`.
 
 ### Changing how it is deployed
 

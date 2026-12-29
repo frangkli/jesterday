@@ -1,6 +1,6 @@
 import { sql } from "kysely";
 
-import { db } from "../db.ts";
+import { connect, db } from "../db.ts";
 import { env } from "../env.ts";
 import { logFailure } from "../errors.ts";
 import { cleanUpHourly } from "../media/clean-up.ts";
@@ -34,16 +34,18 @@ export async function howPublishingGoes() {
 export function startPublisher() {
   let timer: NodeJS.Timeout | undefined;
   let stopped = false;
+  // Connections of its own, so that posts go out on time however many people are asking for pages.
+  const own = connect(env().DATABASE_URL, 2);
   let running = tick();
 
   async function tick() {
     try {
       let isBusy: boolean;
       do {
-        isBusy = (await publishDue(db())) === BATCH;
+        isBusy = (await publishDue(own)) === BATCH;
         lastRound = Date.now();
         // Between two rounds, so that no post waits until very many people have heard of another.
-        isBusy = (await tellSome(db())) || isBusy;
+        isBusy = (await tellSome(own)) || isBusy;
       } while (isBusy && !stopped);
     } catch (error) {
       logFailure("[publisher]", error);
