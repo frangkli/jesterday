@@ -14,11 +14,10 @@ import type { Post } from "#/shared/contract.ts";
 import { Button } from "#/ui/button.tsx";
 import { Count } from "#/ui/count.tsx";
 import { Glide } from "#/ui/glide.tsx";
-import { ChevronDownIcon } from "#/ui/icons.tsx";
-import { Menu, MenuChoice } from "#/ui/menu.tsx";
 import { More, Pages } from "#/ui/pages.tsx";
 
 import { type ReplyItem, SentReplies } from "./chain.ts";
+import { OrderButton } from "./order-button.tsx";
 import { ReplyBox } from "./reply-box-later.ts";
 import { HiddenReplies, Reply } from "./reply.tsx";
 
@@ -85,12 +84,6 @@ function SignInToReply() {
   );
 }
 
-const SORTS = [
-  { value: "relevant", label: "Most relevant" },
-  { value: "recent", label: "Newest first" },
-  { value: "likes", label: "Most liked" },
-] as const satisfies { value: ReplySort; label: string }[];
-
 /** The order of the replies, how many saw the post, and the ways to who did something with it. */
 function AnswersBar({ post, sort, onSort }: AnswersProps) {
   const { person: me } = useMe();
@@ -115,23 +108,7 @@ function AnswersBar({ post, sort, onSort }: AnswersProps) {
       {(now) =>
         now.kind === "bar" && (
           <div className="flex min-h-11 flex-wrap items-center text-14 whitespace-nowrap text-ink-2 max-tablet:px-4">
-            {canSort && (
-              <Menu
-                alignOffset={-10}
-                trigger={
-                  <button
-                    type="button"
-                    aria-label={`Order of the replies: ${SORTS.find(({ value }) => value === sort)?.label}`}
-                    className="press hit -ml-2.5 flex h-8 items-center gap-0.5 rounded-lg pr-1.5 pl-2.5 font-medium select-none hover:bg-fill hover:text-ink data-popup-open:bg-fill data-popup-open:text-ink"
-                  >
-                    {SORTS.find(({ value }) => value === sort)?.label}
-                    <ChevronDownIcon className="text-ink-3" />
-                  </button>
-                }
-              >
-                <MenuChoice value={sort} onChange={onSort} options={SORTS} closeOnClick />
-              </Menu>
-            )}
+            {canSort && <OrderButton sort={sort} onSort={onSort} />}
             <span className="ml-auto flex flex-wrap gap-x-4 text-13 text-ink-3">
               {counts.views > 0 && (
                 <span>

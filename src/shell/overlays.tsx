@@ -3,6 +3,7 @@ import { PostMenus } from "#/features/feed/post-menus.tsx";
 import { HoverCardHost } from "#/features/people/hover-card.tsx";
 import { PersonMenus } from "#/features/people/person-menus.tsx";
 import { ProfilePhotoViewer } from "#/features/people/profile-photo-viewer.tsx";
+import { OrderMenu } from "#/features/post/order-menu.tsx";
 import { useCompose } from "#/state/compose.tsx";
 import { Toaster } from "#/ui/toaster.tsx";
 import { TooltipHost } from "#/ui/tooltip-host.tsx";
@@ -20,6 +21,7 @@ export default function Overlays() {
     <>
       <PostMenus />
       <PersonMenus />
+      <OrderMenu />
       <ProfilePhotoViewer />
       <AltCard />
       <HoverCardHost />
