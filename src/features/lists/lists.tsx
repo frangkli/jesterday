@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useRef } from "react";
 
-import { Pages } from "#/features/feed/feed.tsx";
 import { cn } from "#/lib/cn.ts";
 import { useJoinedLists, useListChanges, useLists } from "#/lib/lists.ts";
 import { useMe } from "#/lib/me.ts";
@@ -13,6 +12,7 @@ import { Empty } from "#/ui/empty.tsx";
 import { Gliding, useSorting } from "#/ui/gliding.tsx";
 import { GripIcon, LockIcon, PinIcon, SmallPlusIcon } from "#/ui/icons.tsx";
 import { TitleHeader } from "#/ui/page-header.tsx";
+import { Pages } from "#/ui/pages.tsx";
 import { Tooltip } from "#/ui/tooltip.tsx";
 
 import { listForm } from "./open-dialogs.ts";

@@ -1,6 +1,5 @@
 import { type FormEvent, useRef, useState } from "react";
 
-import { Pages } from "#/features/feed/feed.tsx";
 import { useMutedWords } from "#/lib/people.ts";
 import { LIMITS } from "#/shared/limits.ts";
 import { isBlank } from "#/shared/text.ts";
@@ -8,6 +7,7 @@ import { Button } from "#/ui/button.tsx";
 import { Gliding } from "#/ui/gliding.tsx";
 import { SmallCloseIcon } from "#/ui/icons.tsx";
 import { TitleHeader } from "#/ui/page-header.tsx";
+import { Pages } from "#/ui/pages.tsx";
 
 export const MutedWords = () => (
   <>

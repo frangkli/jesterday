@@ -5,7 +5,6 @@ import { createContext, use, useEffect, useRef, useState } from "react";
 
 import { useOpenDrafts } from "#/features/composer/open-drafts.ts";
 import { useAskToDelete, useAskToUnrepost } from "#/features/feed/deletion.tsx";
-import { Pages } from "#/features/feed/feed.tsx";
 import { MediaGrid } from "#/features/feed/media.tsx";
 import { PostText } from "#/features/feed/post-text.tsx";
 import { Row } from "#/features/feed/row.tsx";
@@ -24,6 +23,7 @@ import { Button, IconButton } from "#/ui/button.tsx";
 import { Empty } from "#/ui/empty.tsx";
 import { SmallRepostIcon, TrashIcon } from "#/ui/icons.tsx";
 import { TitleHeader } from "#/ui/page-header.tsx";
+import { Pages } from "#/ui/pages.tsx";
 import { Day } from "#/ui/time.tsx";
 import { Tooltip } from "#/ui/tooltip.tsx";
 

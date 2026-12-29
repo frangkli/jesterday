@@ -11,7 +11,6 @@ import {
   useState,
 } from "react";
 
-import { More } from "#/features/feed/feed.tsx";
 import { FoldLine, useFold } from "#/features/feed/fold.tsx";
 import { ReplyActions } from "#/features/feed/post-actions.tsx";
 import { GONE, People, PostAge, PostBody } from "#/features/feed/post.tsx";
@@ -30,6 +29,7 @@ import { toast } from "#/lib/toast.ts";
 import type { Gone, Post } from "#/shared/contract.ts";
 import { Button } from "#/ui/button.tsx";
 import { Glide, glide } from "#/ui/glide.tsx";
+import { More } from "#/ui/pages.tsx";
 
 export interface ReplyItem {
   post: Post | Gone;

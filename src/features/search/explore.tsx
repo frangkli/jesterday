@@ -2,7 +2,6 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useRef } from "react";
 
-import { Pages } from "#/features/feed/feed.tsx";
 import { PeopleSkeleton } from "#/features/people/people-skeleton.tsx";
 import { PersonRow } from "#/features/people/person-row.tsx";
 import { suggestedQuery, trendsQuery } from "#/lib/queries.ts";
@@ -10,6 +9,7 @@ import { useRecentSearches } from "#/state/recent-searches.ts";
 import { formatCount } from "#/ui/count.tsx";
 import { Gliding } from "#/ui/gliding.tsx";
 import { ClockIcon, SmallCloseIcon } from "#/ui/icons.tsx";
+import { Pages } from "#/ui/pages.tsx";
 
 /** For someone without anything to look for yet: what they looked for before, and what is going on. */
 export function Explore({ onSearch }: { onSearch: (words: string) => void }) {

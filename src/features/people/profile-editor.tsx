@@ -4,7 +4,6 @@ import * as m from "motion/react-m";
 import { type FormEvent, useEffect, useEffectEvent, useState } from "react";
 import { flushSync } from "react-dom";
 
-import { Pages } from "#/features/feed/feed.tsx";
 import { api } from "#/lib/api.ts";
 import { changeName } from "#/lib/cache.ts";
 import { useHandleCheck } from "#/lib/handle-check.ts";
@@ -21,6 +20,7 @@ import { isBlank } from "#/shared/text.ts";
 import { Avatar } from "#/ui/avatar.tsx";
 import { Button } from "#/ui/button.tsx";
 import { CameraIcon, SmallCloseIcon } from "#/ui/icons.tsx";
+import { Pages } from "#/ui/pages.tsx";
 import { DialogBody, DialogButtons, SharedDialog, useUnsaved } from "#/ui/shared-dialog.tsx";
 import { TextField } from "#/ui/text-field.tsx";
 

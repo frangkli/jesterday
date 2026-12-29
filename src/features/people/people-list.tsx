@@ -6,9 +6,9 @@ import {
 } from "@tanstack/react-query";
 import type { ComponentType, ReactNode } from "react";
 
-import { More, Pages } from "#/features/feed/feed.tsx";
 import { Rows } from "#/features/feed/rows.tsx";
 import type { PersonCard } from "#/shared/contract.ts";
+import { More, Pages } from "#/ui/pages.tsx";
 
 import { PeopleSkeleton } from "./people-skeleton.tsx";
 import { PersonRow } from "./person-row.tsx";

@@ -2,7 +2,7 @@ import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type KeyboardEvent, useRef, useState } from "react";
 
-import { Feed, Pages } from "#/features/feed/feed.tsx";
+import { Feed } from "#/features/feed/feed.tsx";
 import { SearchedFor } from "#/features/feed/post-text.tsx";
 import { FeedSkeleton } from "#/features/feed/skeleton.tsx";
 import { MediaTiles } from "#/features/people/media-tiles.tsx";
@@ -16,6 +16,7 @@ import { useRecentSearches } from "#/state/recent-searches.ts";
 import { Button } from "#/ui/button.tsx";
 import { Empty } from "#/ui/empty.tsx";
 import { PageHeader, useGoBack } from "#/ui/page-header.tsx";
+import { Pages } from "#/ui/pages.tsx";
 import { SearchInput } from "#/ui/search-input.tsx";
 import { Tabs } from "#/ui/tabs.tsx";
 

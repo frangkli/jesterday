@@ -2,7 +2,6 @@ import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Suspense } from "react";
 
-import { More, Pages } from "#/features/feed/feed.tsx";
 import { Selective } from "#/features/feed/fold.tsx";
 import { Rows } from "#/features/feed/rows.tsx";
 import { FeedSkeleton } from "#/features/feed/skeleton.tsx";
@@ -17,6 +16,7 @@ import { Count } from "#/ui/count.tsx";
 import { Glide } from "#/ui/glide.tsx";
 import { ChevronDownIcon } from "#/ui/icons.tsx";
 import { Menu, MenuChoice } from "#/ui/menu.tsx";
+import { More, Pages } from "#/ui/pages.tsx";
 
 import { ReplyBox } from "./reply-box-later.ts";
 import { HiddenReplies, Reply, type ReplyItem, SentReplies } from "./reply.tsx";

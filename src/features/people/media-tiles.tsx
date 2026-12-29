@@ -7,13 +7,13 @@ import {
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import { More, Pages } from "#/features/feed/feed.tsx";
 import { useLightbox } from "#/features/feed/lightbox.tsx";
 import { postLink } from "#/features/feed/row.tsx";
 import { Rows } from "#/features/feed/rows.tsx";
 import { cn } from "#/lib/cn.ts";
 import type { FeedPage, Media, Post } from "#/shared/contract.ts";
 import { PlayIcon, StackIcon } from "#/ui/icons.tsx";
+import { More, Pages } from "#/ui/pages.tsx";
 import { Picture } from "#/ui/picture.tsx";
 
 const ACROSS = 3;

@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 
-import { Pages } from "#/features/feed/feed.tsx";
 import { api, orpc } from "#/lib/api.ts";
 import { useListChanges, useListsWith } from "#/lib/lists.ts";
 import { useMe } from "#/lib/me.ts";
@@ -13,6 +12,7 @@ import { isBlank } from "#/shared/text.ts";
 import { AutoHeight } from "#/ui/auto-height.tsx";
 import { Button } from "#/ui/button.tsx";
 import { LockIcon } from "#/ui/icons.tsx";
+import { Pages } from "#/ui/pages.tsx";
 import { DialogBody } from "#/ui/shared-dialog.tsx";
 
 /** Your own lists, checked where someone is in them. A press is all it takes. */

@@ -1,7 +1,6 @@
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
 
-import { More, Pages } from "#/features/feed/feed.tsx";
 import { api } from "#/lib/api.ts";
 import { useMe } from "#/lib/me.ts";
 import { type Gif, gifsQuery, reportPick } from "#/lib/media/gifs.ts";
@@ -12,6 +11,7 @@ import { newId } from "#/shared/id.ts";
 import type { Attachment } from "#/state/draft.ts";
 import type { DialogHandle } from "#/ui/dialog-handle.ts";
 import { Empty } from "#/ui/empty.tsx";
+import { More, Pages } from "#/ui/pages.tsx";
 import { SearchInput } from "#/ui/search-input.tsx";
 import { SharedDialog } from "#/ui/shared-dialog.tsx";
 

@@ -7,7 +7,6 @@ import {
 import { Link } from "@tanstack/react-router";
 import { useEffect, useEffectEvent } from "react";
 
-import { More, Pages } from "#/features/feed/feed.tsx";
 import { goToTop, NewButton } from "#/features/feed/new-posts.tsx";
 import { Rows } from "#/features/feed/rows.tsx";
 import { TextLine, rowFrame } from "#/features/feed/skeleton.tsx";
@@ -19,6 +18,7 @@ import { toast } from "#/lib/toast.ts";
 import type { Notification } from "#/shared/contract.ts";
 import { Empty } from "#/ui/empty.tsx";
 import { PageHeader } from "#/ui/page-header.tsx";
+import { More, Pages } from "#/ui/pages.tsx";
 import { Tabs } from "#/ui/tabs.tsx";
 
 import { NoticeRow } from "./notice.tsx";
