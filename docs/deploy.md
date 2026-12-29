@@ -229,7 +229,7 @@ Choose before people come. What is on the disk doesn’t move by itself.
 
 ### More than one server process
 
-One process serves about 70 pages a second. For more, or so that one can fail, any number can share one database. On a server, `deploy/compose.override.yaml` makes it two:
+One process serves about 35 home pages or 70 single posts a second. For more, or so that one can fail, any number can share one database. On a server, `deploy/compose.override.yaml` makes it two:
 
 ```yaml
 services:
