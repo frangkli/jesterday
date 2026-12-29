@@ -27,10 +27,15 @@ export function useGoBack() {
   };
 }
 
-export function BackButton() {
+export function BackButton({ className }: { className?: string | undefined }) {
   const goBack = useGoBack();
   return (
-    <IconButton label="Back" data-back onClick={goBack} className="mr-2.5 -ml-3 text-ink">
+    <IconButton
+      label="Back"
+      data-back
+      onClick={goBack}
+      className={cn("mr-2.5 -ml-3 text-ink", className)}
+    >
       <BackIcon />
     </IconButton>
   );
@@ -39,7 +44,7 @@ export function BackButton() {
 interface TitleHeaderProps {
   title: ReactNode;
   /** A page you come to from another one. The ones in the navigation have no way back. */
-  back?: boolean;
+  back?: boolean | "phone";
   end?: ReactNode;
 }
 
@@ -47,7 +52,7 @@ export function TitleHeader({ title, back, end }: TitleHeaderProps) {
   const { person } = useMe();
   return (
     <PageHeader>
-      {back && <BackButton />}
+      {back && <BackButton className={back === "phone" ? "tablet:hidden" : undefined} />}
       <h1 className="min-w-0 truncate text-15 font-strong">{title}</h1>
       {end && <div className="ml-auto">{end}</div>}
       {/* A phone has no other place for the name, and whoever followed a link here doesn't know it. */}

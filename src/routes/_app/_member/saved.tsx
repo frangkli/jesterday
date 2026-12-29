@@ -15,7 +15,8 @@ export const Route = createFileRoute("/_app/_member/saved")({
 function Saved() {
   return (
     <>
-      <TitleHeader title="Saved" />
+      {/* A phone has it in the menu on your profile, and not in its bar. */}
+      <TitleHeader title="Saved" back="phone" />
       <Feed
         name="saved"
         query={savedQuery}
