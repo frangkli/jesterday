@@ -173,6 +173,7 @@ export const hasChanges = (draft: Draft) =>
 const DRAFTS = "draft-1";
 /** However long a page takes to go away, it is less than this. */
 const RELOAD_MS = 1000;
+/** What the names of this person's drafts begin with, see `prefixOf`. */
 let prefix = "";
 const keptName = (id: string) => `${prefix}${id}`;
 const locks = new Map<string, () => void>();

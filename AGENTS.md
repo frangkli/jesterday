@@ -35,7 +35,7 @@ From `src/shell` down to `src/lib` each folder may import the ones below it, and
 
 ## Conventions
 
-- `vp run check` must pass: format, lint and types. Never use `tsrs --fast`, it can miss errors.
+- `vp run check` must pass: format, lint and types. Never use `tsrs --fast`, it can miss errors. `vp build` also fails when the React Compiler can't take a component, and says why.
 - Comments say why, in plain words. No comment if the code already says it.
 - Dates cross the API as ISO text. The server decides what time it is.
 
@@ -51,7 +51,6 @@ From `src/shell` down to `src/lib` each folder may import the ones below it, and
 - A new setting goes into `src/server/env.ts`, `deploy/.env.example`, `.railway/railway.ts` and the table in `docs/deploy.md`.
 - Log what fails with `logFailure` from `src/server/errors.ts`, never the error itself: Postgres puts the whole row in it, which can be a post that waits.
 - A migration must suit the version before it, which still runs while a new one starts. Never change an old one.
-- What fails goes into the log through `logFailure` in `src/server/errors.ts`, never as it is: Postgres repeats whole rows in its errors, and one can be a post that waits.
 - Something that several server processes must know goes through `announce` in `src/server/bus.ts`, inside the transaction.
 
 ### Data in the browser
@@ -61,12 +60,13 @@ From `src/shell` down to `src/lib` each folder may import the ones below it, and
 - Words that say something is done come in `onDone`, once the server has it. A change fails at once without a connection, and what was typed comes back.
 - What is kept outside React and shown in several places uses `createOutside` from `src/lib/outside.ts`.
 - To hear what the server says while a page is open, use `useLiveEvent` from `src/lib/live.ts`.
-- What the browser keeps goes through `src/lib/storage.ts`, under a name that ends with the id of whose it is. It goes when they sign out.
+- What the browser keeps goes through `src/lib/storage.ts`, under a name that ends with the id of whose it is. It goes when they sign out. JSON is read back with `readAs`, because an older version may have written it.
 
 ### Pages and lists
 
 - Write `component:` in the route file itself, or the page ends up in the script that everybody loads first. A test in `e2e/rest.spec.ts` watches how much that is.
 - What is not in the first HTML goes into `src/shell/overlays.tsx`, or `member-overlays.tsx` when it takes an account to open it.
+- What waits for a query stands in `Pages`, which says so when it fails, and a list that goes on ends with `More`. Both are in `src/ui/pages.tsx`.
 - Lists of posts are a `Feed`, lists of people a `PeopleList`, anything else long uses `Rows`. They draw only what is near the screen.
 - When rows of a list change places, wrap the list in `Gliding`. `Rows` does so itself.
 - What someone puts away leaves a line with Undo in its place in lists that are `Selective`, through `foldPost`. Elsewhere a toast says it.
