@@ -1,4 +1,3 @@
-import { useNavigate } from "@tanstack/react-router";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
@@ -16,32 +15,20 @@ import { useFiles } from "#/features/composer/use-files.ts";
 import { WritingField } from "#/features/composer/writing-field.tsx";
 import { PostText } from "#/features/feed/post-text.tsx";
 import { PartWords, PostHeader } from "#/features/feed/post.tsx";
-import { postLink } from "#/features/feed/row.tsx";
 import { cn } from "#/lib/cn.ts";
 import { withMod } from "#/lib/keys.ts";
 import { useMe } from "#/lib/me.ts";
-import { settled } from "#/lib/media/uploads.ts";
 import { quick } from "#/lib/motion.ts";
-import { useReply } from "#/lib/posts.ts";
-import { explain } from "#/lib/query-client.ts";
-import { toast } from "#/lib/toast.ts";
 import type { PlainPost } from "#/shared/contract.ts";
-import { newId } from "#/shared/id.ts";
 import { isBlank } from "#/shared/text.ts";
-import { useCompose } from "#/state/compose.tsx";
 import { lastLink, remainingIn, withAttachment } from "#/state/draft.ts";
-import {
-  bringBackReply,
-  forgetReply,
-  readReply,
-  sendOffReply,
-  updateReply,
-  useReplyDraft,
-} from "#/state/reply-drafts.ts";
+import { readReply, updateReply, useReplyDraft } from "#/state/reply-drafts.ts";
 import { AutoHeight } from "#/ui/auto-height.tsx";
 import { Avatar } from "#/ui/avatar.tsx";
 import { Button } from "#/ui/button.tsx";
 import { createDialog } from "#/ui/dialog-handle.ts";
+
+import { useSendReply } from "./use-send-reply.ts";
 
 interface ReplyFormProps {
   post: PlainPost;
@@ -53,16 +40,13 @@ interface ReplyFormProps {
 /** Replies are the one thing here that isn't scheduled, so the button says so. */
 export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
   const { person: me } = useMe();
-  const { setAnswering } = useCompose();
-  const navigate = useNavigate();
-  const reply = useReply();
   const draft = useReplyDraft(post.id);
   const [isFocused, setFocused] = useState(false);
-  const [isWaiting, setWaiting] = useState(false);
   const [describer] = useState(() => createDialog<Describing>());
   const [gifs] = useState(() => createDialog<true>());
   const field = useRef<HTMLTextAreaElement>(null);
   const isOnPage = place === "page";
+  const { isWaiting, send } = useSendReply(post, { isOnPage, field, onSent });
 
   const { text, media, closedLink } = draft;
   const remaining = remainingIn(text);
@@ -88,57 +72,14 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
     });
   const { isOver, handlers } = useFiles(add);
 
-  if (!me) return null;
-
-  const send = async () => {
-    if (!canSend) return;
-    const unsaved = media.filter(({ saved }) => !saved).map(({ key }) => key);
-    if (unsaved.length > 0) {
-      setWaiting(true);
-      await settled(unsaved);
-      setWaiting(false);
-      // Whoever closed it meanwhile didn't want to send it any more.
-      if (!field.current) return;
-    }
-    const written = readReply(post.id);
-    const files = written.media.flatMap(({ saved, alt }) => (saved ? [{ ...saved, alt }] : []));
-    if (files.length < written.media.length) {
-      toast("Something didn’t upload. Try it again or remove it.", undefined, "note");
-      return;
-    }
-    const noLink = link !== null && link === closedLink;
-    const sentAs = written.sentAs ?? { id: newId(), replies: post.counts.replies + 1 };
-    const sent = sendOffReply(post.id, sentAs);
-    const answer = { ...sentAs, text: text.trim(), media: files, noLink };
-    reply(post, answer, {
-      onDone: () => {
-        forgetReply(post.id);
-        // On its page it stands right below.
-        if (!isOnPage)
-          toast(`Replied to ${post.author.name}`, {
-            label: "View",
-            onClick: () => void navigate(postLink(post)),
-          });
-      },
-      onError: (error) => {
-        bringBackReply(post.id, sent);
-        const words = explain(error, "Your reply didn’t go out.");
-        const open = { label: "Open", onClick: () => setAnswering(post) };
-        // Not needed while the box is still there.
-        toast(words, isOnPage && field.current ? undefined : open, "note");
-      },
-    });
-    if (isOnPage) field.current?.focus();
-    onSent?.();
-  };
-
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === "Enter" && withMod(event)) {
       event.preventDefault();
-      void send();
+      if (canSend) void send();
     } else if (event.key === "Escape" && isOnPage) field.current?.blur();
   };
 
+  if (!me) return null;
   const first = post.author.id === me.id ? "yourself" : post.author.name.split(" ")[0];
 
   const words = (
@@ -206,7 +147,7 @@ export function ReplyForm({ post, place, onSent }: ReplyFormProps) {
   const form = {
     onSubmit: (event: { preventDefault: () => void }) => {
       event.preventDefault();
-      void send();
+      if (canSend) void send();
     },
     ...handlers,
   };

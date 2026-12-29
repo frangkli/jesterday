@@ -17,7 +17,7 @@ import { TitleHeader } from "#/ui/page-header.tsx";
 
 import { Answers } from "./answers.tsx";
 import { MainPost } from "./main-post.tsx";
-import { ConversationLine, GoneRow } from "./reply.tsx";
+import { ConversationLine, GoneRow } from "./reply-place.tsx";
 import { UnsentReply } from "./unsent-reply.tsx";
 
 export function PostPage({ id, sort }: { id: string; sort: ReplySort }) {

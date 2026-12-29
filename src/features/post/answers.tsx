@@ -8,8 +8,8 @@ import { FeedSkeleton } from "#/features/feed/skeleton.tsx";
 import { isGone } from "#/lib/cache.ts";
 import { useSignInFirst } from "#/lib/changes.ts";
 import { useMe } from "#/lib/me.ts";
-import { useSentReplies } from "#/lib/posts.ts";
 import { type ReplySort, repliesQuery } from "#/lib/queries.ts";
+import { useSentReplies } from "#/lib/replies.ts";
 import type { Post } from "#/shared/contract.ts";
 import { Button } from "#/ui/button.tsx";
 import { Count } from "#/ui/count.tsx";
@@ -18,8 +18,9 @@ import { ChevronDownIcon } from "#/ui/icons.tsx";
 import { Menu, MenuChoice } from "#/ui/menu.tsx";
 import { More, Pages } from "#/ui/pages.tsx";
 
+import { type ReplyItem, SentReplies } from "./chain.ts";
 import { ReplyBox } from "./reply-box-later.ts";
-import { HiddenReplies, Reply, type ReplyItem, SentReplies } from "./reply.tsx";
+import { HiddenReplies, Reply } from "./reply.tsx";
 
 interface AnswersProps {
   post: Post;
