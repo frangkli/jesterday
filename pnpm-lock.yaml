@@ -184,6 +184,7 @@ settings:
 overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@8.4.5000
   vitest@*: 5.1.2
+  '@tanstack/query-core': 5.108.9
 
 importers:
 
@@ -578,7 +579,7 @@ packages:
     resolution: {integrity: sha512-tmmYs8qK/4nUTEeac6M3G2Qxb41AyZtW022luZRiYf/nwMU1/3s9RhPh5xCU7Cm/LBglGHQm68U4bNAGJmL8uQ==}
     peerDependencies:
       '@orpc/client': 1.17.4
-      '@tanstack/query-core': '>=5.80.2'
+      '@tanstack/query-core': 5.108.9
 
   '@oxc-project/runtime@0.163.0':
     resolution: {integrity: sha512-g96nmZOYk0xnAgk7qApw880sAFKUqWn5ImOK7yBg/26LLBse9Eh1n3O9c/QZMzcRHCYJsyTDYrouFyejzBnmmA==}
@@ -1084,7 +1085,7 @@ packages:
     resolution: {integrity: sha512-K7+BbXvWa1d80oDNPHf7rIBXIW2U0qsLWv88qYLAryY9+O+M2wuN1Fsi/wisgCVi32xp364TOWeqJXVFSiPFUg==}
     engines: {node: '>=20.19'}
     peerDependencies:
-      '@tanstack/query-core': '>=5.102.0'
+      '@tanstack/query-core': 5.108.9
       '@tanstack/react-query': '>=5.102.0'
       '@tanstack/react-router': '>=1.170.33'
       react: '>=18.0.0 || >=19.0.0'
@@ -1188,7 +1189,7 @@ packages:
     resolution: {integrity: sha512-g7NFGlg4FDvsn0r0Z2EHPcYeS5Yq4ionWWm1W46TecO27yyn8Zvjq87xQFurT1wjQgLJQP1TFfM/tmX9BLUT5A==}
     engines: {node: '>=20.19'}
     peerDependencies:
-      '@tanstack/query-core': '>=5.102.0'
+      '@tanstack/query-core': 5.108.9
       '@tanstack/router-core': '>=1.171.28'
 
   '@tanstack/router-utils@1.163.1':
