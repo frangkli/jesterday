@@ -114,7 +114,11 @@ export function Rows<Item extends object>({ name, items, keyOf, row }: RowsProps
   );
 }
 
-/** The rows too far from where the page will be to be drawn, with the height they had. */
+/**
+ * The rows too far from where the page will be to be drawn, with the height they had. Those above it
+ * that never were drawn stay out too: the page goes back by how tall everything was, a guess
+ * included. They are drawn right after, and then the browser keeps what is seen where it is.
+ */
 function findHoles(name: string, keys: string[], scrollY: number) {
   const holes = new Map<string, number>();
   if (typeof window === "undefined") return holes;
@@ -122,7 +126,11 @@ function findHoles(name: string, keys: string[], scrollY: number) {
   let top = 0;
   for (const key of keys) {
     const height = heights.get(`${name} ${key}`);
-    if (height !== undefined && (top + height < from || top > to)) holes.set(key, height);
+    if (height !== undefined) {
+      const bottom = top + height;
+      const isGuess = height === USUAL && bottom <= scrollY;
+      if (bottom < from || top > to || isGuess) holes.set(key, height);
+    }
     top += height ?? 0;
   }
   return holes;

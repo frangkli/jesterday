@@ -1,10 +1,15 @@
 /* oxlint-disable eslint/no-underscore-dangle -- What the router calls them. */
-import type { HistoryState, ParsedLocation, RouterHistory } from "@tanstack/react-router";
+import type {
+  AnyRouter,
+  HistoryState,
+  ParsedLocation,
+  RouterHistory,
+} from "@tanstack/react-router";
 
 /*
  * The one place that leans on how the router works inside: on the names it writes into the entries of
- * the browser's history, and on its two methods that make them. When Back, scrolling or dialogs go
- * wrong after an update of the router, look here first.
+ * the browser's history, on its two methods that make them, and on when it notes the place on a page.
+ * When Back, scrolling or dialogs go wrong after an update of the router, look here first.
  */
 
 declare module "@tanstack/react-router" {
@@ -21,6 +26,16 @@ declare module "@tanstack/react-router" {
 /** The same for a page and for everything open over it. */
 export const pageKey = ({ state, href }: Pick<ParsedLocation, "state" | "href">) =>
   state.page ?? state.__TSR_key ?? href;
+
+let router: AnyRouter | undefined;
+export const watchPlaces = (watched: AnyRouter) => void (router = watched);
+
+/**
+ * What the router keeps the place on a page under. While the next page is on its way something short
+ * stands in for it, and leaving that again must not count as the place on the page before.
+ */
+export const placeKey = (location: ParsedLocation): string =>
+  router?.state.matches.some(({ status }) => status === "pending") ? "" : pageKey(location);
 
 /** After a reload nothing is open, so the entry we are on is a page like any other. */
 export function forgetLayers() {

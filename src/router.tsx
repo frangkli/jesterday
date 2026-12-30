@@ -2,7 +2,7 @@ import { createRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 
 import { ErrorPage, NotFoundPage, PendingPage } from "#/features/errors/page-error.tsx";
-import { changeSteps, forgetLayers, pageKey } from "#/lib/history.ts";
+import { changeSteps, forgetLayers, placeKey, watchPlaces } from "#/lib/history.ts";
 import { fromLayer, watchLayers } from "#/lib/layers.ts";
 
 import { fetchPages } from "./lib/fetch-pages.ts";
@@ -37,12 +37,13 @@ export function getRouter() {
     defaultErrorComponent: ErrorPage,
     defaultNotFoundComponent: NotFoundPage,
     scrollRestoration: true,
-    getScrollRestorationKey: pageKey,
+    getScrollRestorationKey: placeKey,
     defaultViewTransition: { types: transitionTypes },
     // Marks our own scripts, see src/server.ts. The browser reads it from the page.
     ssr: isBrowser ? undefined : { nonce: crypto.randomUUID() },
   });
   if (isBrowser) {
+    watchPlaces(router);
     watchLayers(router);
     watchHomes(router);
     changeSteps(router.history, (step) => fromLayer(toHome(step, router.latestLocation.href)));

@@ -1,6 +1,13 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import { complaintsOf, open, postsOf, signIn } from "./people.ts";
+
+declare global {
+  interface Window {
+    /** For the test of a phone that is too slow to draw what comes near. */
+    isBusy?: boolean;
+  }
+}
 
 test.beforeEach(({ context }) => signIn(context, "remy"));
 
@@ -8,8 +15,11 @@ test("the server writes the feed, without a script", async ({ browser, baseURL }
   const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
   await signIn(context, "remy");
   const page = await context.newPage();
-  await page.goto("/");
-  expect(await postsOf(page).count()).toBeGreaterThan(10);
+  // What takes the server longer than a moment to find comes later, by a script.
+  await expect(async () => {
+    await page.goto("/");
+    expect(await postsOf(page).count()).toBeGreaterThan(10);
+  }).toPass();
   await expect(page.getByRole("heading", { name: "Going out next" })).toBeVisible();
   await context.close();
 });
@@ -58,6 +68,34 @@ test("a like survives a reload, and one that fails goes back", async ({ page }) 
   await expect(like).toHaveAttribute("aria-label", after!);
 });
 
+/** A post on the screen, once the page stands still and all that is seen is drawn. */
+async function findSeen(page: Page) {
+  const look = () =>
+    page.evaluate(() => {
+      const seen = [...document.querySelectorAll("main [data-key]")].filter((row) => {
+        const { top, bottom } = row.getBoundingClientRect();
+        return bottom > 0 && top < innerHeight;
+      });
+      if (seen.some((row) => !row.firstElementChild)) return "";
+      // The first words of a repost are who reposted it, and lead there.
+      const row = seen.find(
+        (one) => one.getBoundingClientRect().top > 100 && !one.textContent.includes("reposted"),
+      );
+      const id = row?.querySelector<HTMLElement>("article[data-post]")?.dataset.post;
+      return id ? `${id} ${row?.getBoundingClientRect().top}` : "";
+    });
+  let last = "";
+  await expect
+    .poll(async () => {
+      const before = await look();
+      await page.waitForTimeout(150);
+      last = await look();
+      return last !== "" && last === before;
+    })
+    .toBe(true);
+  return page.locator(`article[data-post="${last.split(" ")[0]}"]`).first();
+}
+
 test("going back returns to the same place and the same post", async ({ page }) => {
   await open(page, "/");
   await page.mouse.move(600, 400);
@@ -65,19 +103,7 @@ test("going back returns to the same place and the same post", async ({ page }) 
     await page.mouse.wheel(0, 1500);
     await page.waitForTimeout(100);
   }
-  // Rows come and go while the page still moves.
-  await expect
-    .poll(async () => {
-      const top = await page.evaluate(() => scrollY);
-      await page.waitForTimeout(150);
-      return (await page.evaluate(() => scrollY)) === top;
-    })
-    .toBe(true);
-  // The first words of a repost are who reposted it, and lead there.
-  const card = postsOf(page).filter({ visible: true, hasNotText: "reposted" }).nth(6);
-  const id = await card.getAttribute("data-post");
-  const same = page.locator(`article[data-post="${id}"]`).first();
-  await same.scrollIntoViewIfNeeded();
+  const same = await findSeen(page);
   const before = await same.boundingBox();
   await same.locator("p").first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Post" })).toBeVisible();
@@ -85,6 +111,65 @@ test("going back returns to the same place and the same post", async ({ page }) 
 
   await page.goBack();
   await expect(same).toBeFocused();
+  await expect.poll(async () => (await same.boundingBox())?.y).toBeCloseTo(before!.y, 0);
+});
+
+test("going back returns to the same place although rows above it were never drawn", async ({
+  page,
+}) => {
+  // Rows are drawn as they come near, which a slow phone does late. Here those above what is seen
+  // have to wait for as long as `isBusy`.
+  await page.addInitScript(() => {
+    window.isBusy = true;
+    window.IntersectionObserver = class extends IntersectionObserver {
+      constructor(tell: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        const tellOrWait: IntersectionObserverCallback = (entries, observer) => {
+          const late = entries.filter(
+            (entry) => window.isBusy && entry.boundingClientRect.bottom < 0,
+          );
+          if (late.length > 0) setTimeout(tellOrWait, 50, late, observer);
+          tell(
+            entries.filter((entry) => !late.includes(entry)),
+            observer,
+          );
+        };
+        super(tellOrWait, options);
+      }
+    };
+  });
+  await open(page, "/");
+  const rows = page.getByRole("main").locator("[data-key]");
+  const count = await rows.count();
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await expect.poll(() => rows.count()).toBeGreaterThan(count);
+  // Past all that has just come, which is as tall as a guess until it is drawn.
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  const same = await findSeen(page);
+  const before = await same.boundingBox();
+  await same.locator("p").first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Post" })).toBeVisible();
+
+  await page.goBack();
+  await expect(same).toBeFocused();
+  await expect.poll(async () => (await same.boundingBox())?.y).toBeCloseTo(before!.y, 0);
+  const holes = await rows.locator(":scope:empty").count();
+  await page.evaluate(() => (window.isBusy = false));
+  await expect.poll(() => rows.locator(":scope:empty").count()).toBeLessThan(holes);
+  await expect.poll(async () => (await same.boundingBox())?.y).toBeCloseTo(before!.y, 0);
+});
+
+test("going back before the next page has come returns to the same place", async ({ page }) => {
+  await open(page, "/kofimensah/replies");
+  await page.evaluate(() => scrollTo(0, 900));
+  const same = await findSeen(page);
+  const before = await same.boundingBox();
+  await page.route("**/api/v1/posts/**", () => {}); // None of them is answered.
+  await same.locator("p[dir]").last().click();
+  // What stands in for it is shorter.
+  await expect(page.getByRole("status", { name: "Loading posts" }).first()).toBeVisible();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(500);
+
+  await page.goBack();
   await expect.poll(async () => (await same.boundingBox())?.y).toBeCloseTo(before!.y, 0);
 });
 
