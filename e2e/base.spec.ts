@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
-import { complaintsOf, open, postsOf, signIn } from "./people.ts";
+import { complaintsOf, open, postsOf, signIn, steady } from "./people.ts";
 
 declare global {
   interface Window {
@@ -84,16 +84,10 @@ async function findSeen(page: Page) {
       const id = row?.querySelector<HTMLElement>("article[data-post]")?.dataset.post;
       return id ? `${id} ${row?.getBoundingClientRect().top}` : "";
     });
-  let last = "";
-  await expect
-    .poll(async () => {
-      const before = await look();
-      await page.waitForTimeout(150);
-      last = await look();
-      return last !== "" && last === before;
-    })
-    .toBe(true);
-  return page.locator(`article[data-post="${last.split(" ")[0]}"]`).first();
+  let seen = "";
+  await expect.poll(async () => (seen = await steady(look))).not.toBe("");
+  const [id] = seen.split(" ");
+  return page.locator(`article[data-post="${id}"]`).first();
 }
 
 /** As rows above it are drawn, the browser keeps it there to the nearest pixel, each time anew. */
@@ -143,7 +137,7 @@ test("going back returns to the same place although rows above it were never dra
   });
   await open(page, "/");
   const rows = page.getByRole("main").locator("[data-key]");
-  const count = await rows.count();
+  const count = await steady(() => rows.count());
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
   await expect.poll(() => rows.count()).toBeGreaterThan(count);
   // Past all that has just come, which is as tall as a guess until it is drawn.

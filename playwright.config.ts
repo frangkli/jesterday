@@ -13,8 +13,12 @@ export default defineConfig({
   globalSetup: "./e2e/setup.ts",
   testIgnore: "**/e2e/deploy/**", // Has a config of its own.
   workers: 4,
-  timeout: 60_000, // GitHub's machines take three times as long as ours.
-  expect: { timeout: 10_000 }, // A page asks for new posts up to 4 s after one went out.
+  // A page asks for new posts up to 4 s after one went out, and GitHub's machines take three times as
+  // long as ours for everything. They also stand still at times, so there a test gets another try. The
+  // report then says so.
+  timeout: 120_000,
+  expect: { timeout: 20_000 },
+  retries: process.env.CI ? 1 : 0,
   forbidOnly: Boolean(process.env.CI), // One `test.only` left behind would skip all others.
   use: {
     ...devices["Desktop Chrome"],

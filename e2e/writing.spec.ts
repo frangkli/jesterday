@@ -3,7 +3,7 @@ import path from "node:path";
 import { devices, expect, type Page, test } from "@playwright/test";
 
 import type { ScheduledItem } from "../src/shared/contract.ts";
-import { complaintsOf, open, postsOf, signIn } from "./people.ts";
+import { complaintsOf, open, postsOf, signIn, steady } from "./people.ts";
 import { makeDue } from "./posts.ts";
 
 const photo = (name: string) => path.join(import.meta.dirname, "../sample/photos", name);
@@ -422,7 +422,7 @@ test("a deleted post leaves a note on its day, and the others arrive", async ({
   const theirs = await follower.newPage();
   const notes = theirs.getByText(/Remy Castell posted but deleted/);
   await open(theirs, "/?feed=following");
-  const notesBefore = await notes.count();
+  const notesBefore = await steady(() => notes.count());
   const [kept, deleted] = [unique("This one arrives"), unique("This one doesn’t")];
   await open(page, "/");
   for (const words of [kept, deleted]) {

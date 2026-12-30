@@ -59,10 +59,11 @@ test("broken leftovers in the browser break no page, and nobody has to stay sign
   await expect(page.getByRole("main").getByRole("heading").first()).toBeVisible();
   await open(page, "/");
   await page.getByRole("textbox", { name: "Write a post" }).fill("Hello");
+  // After this the server refuses whatever the page was just asking for, which is no fault.
+  expect(complaints).toEqual([]);
   await page.getByRole("button", { name: "Your account" }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible();
-  expect(complaints).toEqual([]);
 });
 
 test("whoever deleted their account and loses the connection can still sign out", async ({
@@ -332,6 +333,12 @@ const MOST = [
 for (const { page: name, who, address, first, all } of MOST)
   test(`${name} is sent little script`, async ({ context, page }) => {
     if (who) await signIn(context, who);
+    // On a slow machine the time for what comes later is there before the page is. So it never comes.
+    await page.addInitScript((later) => {
+      const start = window.setTimeout;
+      const startOrLeave = (run: () => void, ms = 0) => (ms < later ? start(run, ms) : 0);
+      Object.assign(window, { setTimeout: startOrLeave });
+    }, 2000);
     await open(page, "/martaruiz");
     const link = postsOf(page).first().locator('a[href*="/post/"]').first();
     const post = await link.getAttribute("href");

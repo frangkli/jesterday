@@ -77,7 +77,6 @@ for (const [device, settings] of [
   };
 
   test(`everyone can read and use the pages on ${device}`, async ({ browser, baseURL }) => {
-    test.setTimeout(90_000);
     const { context, page, found, look } = await start(browser, baseURL);
     await open(page, "/");
     await look("the welcome page");
@@ -106,7 +105,6 @@ for (const [device, settings] of [
   });
 
   test(`everyone can read and use what opens on ${device}`, async ({ browser, baseURL }) => {
-    test.setTimeout(90_000);
     const { context, page, found, look } = await start(browser, baseURL);
     await signIn(context, "remy");
     const press = (name: string | RegExp) =>

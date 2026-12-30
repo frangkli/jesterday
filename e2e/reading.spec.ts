@@ -2,24 +2,17 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { newId } from "#/shared/id.ts";
 
-import { open, postsOf, signIn } from "./people.ts";
+import { open, postsOf, signIn, steady } from "./people.ts";
 import { as, choose, goOut, rowOf, send, unique } from "./posts.ts";
 
 /** Turns the wheel, and waits until the page is still again. */
 async function scroll(page: Page, by: number) {
   const top = () => page.evaluate(() => scrollY);
-  let last = await top();
+  const before = await top();
   await page.mouse.move(600, 500);
   await page.mouse.wheel(0, by);
-  await expect.poll(top).not.toBe(last);
-  await expect
-    .poll(async () => {
-      const before = last;
-      last = await top();
-      return last - before;
-    })
-    .toBe(0);
-  return last;
+  await expect.poll(top).not.toBe(before);
+  return steady(top);
 }
 
 const selected = (page: Page) =>
@@ -79,7 +72,7 @@ test("someone who comes back after hours finds what is new, and their place", as
 test("the posts a feed gets later are drawn on the way to them", async ({ page }) => {
   await open(page, "/");
   const places = page.getByRole("main").locator("[data-key]");
-  const first = await places.count();
+  const first = await steady(() => places.count());
   await scroll(page, 6000);
   await expect.poll(() => places.count()).toBeGreaterThan(first);
   // As tall as a post usually is, because it was never drawn.
@@ -266,14 +259,7 @@ test("a photo goes back to its place, and the keyboard with it", async ({ page }
   // Closer and back again, without leaving.
   const shown = viewer.locator("img[data-undo]").first();
   const width = async () => (await shown.boundingBox())!.width;
-  let before = 0;
-  await expect
-    .poll(async () => {
-      const last = before;
-      before = await width();
-      return before - last;
-    })
-    .toBe(0);
+  const before = await steady(width);
   await page.keyboard.press("+");
   await expect.poll(width).toBeGreaterThan(before * 1.4);
   await page.keyboard.press("-");
@@ -300,9 +286,11 @@ test("a video plays by itself while it is on screen, without sound", async ({ pa
   await expect(async () => {
     await page.mouse.move(0, 0);
     await page.locator("video").hover();
-    await page.getByRole("button", { name: "Pause", exact: true }).click({ timeout: 1000 });
+    const [isPaused] = await state();
+    if (!isPaused)
+      await page.getByRole("button", { name: "Pause", exact: true }).click({ timeout: 2000 });
+    expect(await state()).toEqual([true, true]);
   }).toPass();
-  expect(await state()).toEqual([true, true]);
 
   const context = await browser.newContext({
     baseURL: test.info().project.use.baseURL,
@@ -388,13 +376,12 @@ test("opening a photo leaves the page behind it where it is, before the post has
     await new Promise((resolve) => setTimeout(resolve, 400));
     await route.continue();
   });
-  // By their tag, because a page behind a dialog has no roles.
-  const rows = page.locator("main article[data-post]");
-  const count = await rows.count();
+  const behind = await photo.elementHandle();
   await page.keyboard.press("Enter");
   const beside = page.getByRole("complementary", { name: "The post" });
   await expect(beside.getByRole("article").first()).toBeVisible();
-  expect(await rows.count()).toBe(count);
+  // Had anything stood in for the page meanwhile, this would be another one.
+  expect(await behind.evaluate((button) => button.isConnected)).toBe(true);
   await expect(beside.getByRole("textbox", { name: "Your reply" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
