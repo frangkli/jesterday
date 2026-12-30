@@ -11,9 +11,10 @@ declare global {
  * On a slow connection people are faster than the first script, so this is in the first HTML. A press
  * is kept until the page is alive, and hidden from everything else, so that it counts once. Menus and
  * dialogs come in files of their own after that, and a press on what opens one is kept for that long.
+ * Once they are there the button says whether it is open, and its presses are no longer kept.
  */
 export const REMEMBER_CLICK = `addEventListener("click",(event)=>{
-window.earlyClick=event.target.closest(window.isAlive?"[aria-haspopup]":"button");
+window.earlyClick=event.target.closest(window.isAlive?"[aria-haspopup]:not([aria-expanded])":"button");
 if(!window.earlyClick||window.isAlive)return;
 event.stopImmediatePropagation();
 event.preventDefault();
@@ -29,7 +30,7 @@ export function replayClick() {
   });
 }
 
-/** Call it when something opens, or it would open again as the next file comes. */
+/** Call it when something opens, or what was pressed before that would open over it later. */
 export function forgetClick() {
   window.earlyClick = null;
 }

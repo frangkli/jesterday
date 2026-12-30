@@ -101,7 +101,10 @@ test("a menu whose file didn’t come gets it later, and the others open meanwhi
   await page.route(/\/member-overlays-/, (route) => (isBroken ? route.abort() : route.continue()));
   await page.goto("/");
   const menu = page.getByRole("menu");
-  await page.getByRole("button", { name: "More" }).first().click();
+  const more = page.getByRole("button", { name: "More" }).first();
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  // As long as a person's. It opens on the way down, and what follows must not count as another one.
+  await more.click({ delay: 100 });
   await expect(menu).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
