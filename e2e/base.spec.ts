@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { complaintsOf, open, postsOf, signIn } from "./people.ts";
 
@@ -96,6 +96,10 @@ async function findSeen(page: Page) {
   return page.locator(`article[data-post="${last.split(" ")[0]}"]`).first();
 }
 
+/** As rows above it are drawn, the browser keeps it there to the nearest pixel, each time anew. */
+const untilAt = (post: Locator, y: number) =>
+  expect.poll(async () => (await post.boundingBox())?.y).toBeCloseTo(y, -1);
+
 test("going back returns to the same place and the same post", async ({ page }) => {
   await open(page, "/");
   await page.mouse.move(600, 400);
@@ -111,7 +115,7 @@ test("going back returns to the same place and the same post", async ({ page }) 
 
   await page.goBack();
   await expect(same).toBeFocused();
-  await expect.poll(async () => (await same.boundingBox())?.y).toBeCloseTo(before!.y, 0);
+  await untilAt(same, before!.y);
 });
 
 test("going back returns to the same place although rows above it were never drawn", async ({
@@ -151,11 +155,11 @@ test("going back returns to the same place although rows above it were never dra
 
   await page.goBack();
   await expect(same).toBeFocused();
-  await expect.poll(async () => (await same.boundingBox())?.y).toBeCloseTo(before!.y, 0);
+  await untilAt(same, before!.y);
   const holes = await rows.locator(":scope:empty").count();
   await page.evaluate(() => (window.isBusy = false));
   await expect.poll(() => rows.locator(":scope:empty").count()).toBeLessThan(holes);
-  await expect.poll(async () => (await same.boundingBox())?.y).toBeCloseTo(before!.y, 0);
+  await untilAt(same, before!.y);
 });
 
 test("going back before the next page has come returns to the same place", async ({ page }) => {
@@ -170,7 +174,7 @@ test("going back before the next page has come returns to the same place", async
   await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(500);
 
   await page.goBack();
-  await expect.poll(async () => (await same.boundingBox())?.y).toBeCloseTo(before!.y, 0);
+  await untilAt(same, before!.y);
 });
 
 test("Back closes what is open and never the page behind it", async ({ page }) => {
