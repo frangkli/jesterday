@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 
-import { devices, expect, type Page, test } from "@playwright/test";
+import { type Browser, devices, expect, type Page, test } from "@playwright/test";
 import type { AxeResults, ElementContext, RunOptions } from "axe-core";
 
 import { open, postsOf, signIn } from "./people.ts";
@@ -64,9 +64,8 @@ async function problemsOf(page: Page) {
 for (const [device, settings] of [
   ["a computer", {}],
   ["a phone", devices["Pixel 7"]],
-] as const)
-  test(`everyone can read and use what is on ${device}`, async ({ browser, baseURL }) => {
-    test.setTimeout(90_000);
+] as const) {
+  const start = async (browser: Browser, baseURL: string | undefined) => {
     const context = await browser.newContext({ ...settings, baseURL, reducedMotion: "reduce" });
     const page = await context.newPage();
     const found: [what: string, problems: string[]][] = [];
@@ -74,7 +73,12 @@ for (const [device, settings] of [
       const problems = await problemsOf(page);
       if (problems.length > 0) found.push([what, problems]);
     };
+    return { context, page, found, look };
+  };
 
+  test(`everyone can read and use the pages on ${device}`, async ({ browser, baseURL }) => {
+    test.setTimeout(90_000);
+    const { context, page, found, look } = await start(browser, baseURL);
     await open(page, "/");
     await look("the welcome page");
     await open(page, "/sign-in");
@@ -97,10 +101,19 @@ for (const [device, settings] of [
       await open(page, address);
       await look(address);
     }
+    expect(found).toEqual([]);
+    await context.close();
+  });
 
+  test(`everyone can read and use what opens on ${device}`, async ({ browser, baseURL }) => {
+    test.setTimeout(90_000);
+    const { context, page, found, look } = await start(browser, baseURL);
+    await signIn(context, "remy");
     const press = (name: string | RegExp) =>
       page.getByRole("button", { name }).filter({ visible: true }).first().click();
     const dialog = page.getByRole("dialog").last();
+    await open(page, "/kofimensah");
+    const post = await postsOf(page).first().getAttribute("data-post");
     await open(page, `/kofimensah/post/${post}`);
     await press("More");
     await look("the menu of a post");
@@ -129,3 +142,4 @@ for (const [device, settings] of [
     expect(found).toEqual([]);
     await context.close();
   });
+}

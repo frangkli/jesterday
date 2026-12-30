@@ -39,6 +39,7 @@ From `src/shell` down to `src/lib` each folder may import the ones below it, and
 - Comments say why, in plain words. No comment if the code already says it.
 - What people notice, or whoever runs a site, goes into `CHANGELOG.md`, under “Next” until that has a number.
 - Dates cross the API as ISO text. The server decides what time it is.
+- Browser tests also run on machines much slower than yours. Wait for the words that say something is done before you leave a page. `taskset -c 0-2 vp run test:e2e` shows what is impatient, or a fault that only slow phones have.
 
 ### API and server
 

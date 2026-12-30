@@ -133,6 +133,8 @@ test("deleting says what it leaves behind, and then leaves that", async ({ page,
   await expect(
     page.getByText("You deleted something that was posted today.").first(),
   ).toBeVisible();
+  // The page is ahead of the server, which has it once this is said.
+  await expect(page.getByText("Deleted", { exact: true })).toBeVisible();
 
   await page.goto(`/remy/post/${id}`);
   await expect(page.getByRole("heading", { name: "This post was deleted" })).toBeVisible();
@@ -294,8 +296,12 @@ test("a video plays by itself while it is on screen, without sound", async ({ pa
     page.locator("video").evaluate((video: HTMLVideoElement) => [video.paused, video.muted]);
   await open(page, "/search?q=between+boat+six");
   await expect.poll(state).toEqual([false, true]);
-  await page.locator("video").hover();
-  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  // Its buttons go again when the mouse rests.
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await page.locator("video").hover();
+    await page.getByRole("button", { name: "Pause", exact: true }).click({ timeout: 1000 });
+  }).toPass();
   expect(await state()).toEqual([true, true]);
 
   const context = await browser.newContext({
@@ -508,8 +514,10 @@ test("your answer to a reply stands under it, and someone else’s is counted th
   await expect(replies.getByText("This post was deleted")).toHaveCount(0);
 
   // What you said to something that is deleted stays, and so does its place.
+  const said = page.waitForResponse("**/replies");
   await say(theirs, "Mine to that");
   await expect(rows).toHaveCount(3);
+  await said;
   await send(marta.request, "DELETE", `/posts/${theirs}`);
   await expect(replies.getByText("This post was deleted")).toBeVisible();
   await expect(rows).toHaveCount(2);

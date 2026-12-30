@@ -19,6 +19,11 @@ async function write(page: Page, words: string) {
   await field.pressSequentially(words);
 }
 const post = (page: Page) => page.getByRole("button", { name: "Post", exact: true }).click();
+/** The page is ahead of the server, which has the post once this is said. */
+const untilPosted = (page: Page, words: string) =>
+  expect(
+    page.getByRole("dialog", { name: /^Goes out .* at/ }).filter({ hasText: words }),
+  ).toBeVisible();
 const waiting = (page: Page, words: string) =>
   page.getByRole("main").getByRole("article", { name: words });
 
@@ -189,6 +194,7 @@ test("a draft survives a reload, and waits in the account when asked to", async 
   // Posting takes it out of the drafts.
   await post(page);
   await expect(page.getByRole("textbox", { name: "Write a post" })).toHaveCount(0);
+  await untilPosted(page, words);
   await open(page, "/scheduled");
   await expect(waiting(page, words)).toBeVisible();
   await page.getByRole("button", { name: "Drafts" }).click();
@@ -253,7 +259,7 @@ test("what the server refuses comes back, and is never posted twice", async ({ p
   await expect(page.getByText(/Check your connection/)).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Write a post" })).toHaveValue(words);
   await page.getByRole("button", { name: "Post", exact: true }).dblclick();
-  await expect(page.getByRole("dialog", { name: /^Goes out .* at/ })).toContainText(words);
+  await untilPosted(page, words);
   await open(page, "/scheduled");
   await expect(waiting(page, words)).toHaveCount(1);
 });
@@ -423,6 +429,7 @@ test("a deleted post leaves a note on its day, and the others arrive", async ({
     await write(page, words);
     await post(page);
     await expect(page.getByRole("textbox", { name: "Write a post" })).toHaveValue("");
+    await untilPosted(page, words);
   }
   const items: ScheduledItem[] = await (await context.request.get("/api/v1/scheduled")).json();
   const both = items.filter(

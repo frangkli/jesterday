@@ -330,6 +330,18 @@ export async function standInForClerk(context: BrowserContext, origin: string) {
     }
   });
 
+  // Someone left, and then another tab wrote its cookie once more. Our server leads such people to
+  // Clerk, which puts their cookies right and sends them back. Playwright can't answer what a redirect
+  // leads to, so here that happens on the way there.
+  const isPage = ({ href, pathname }: URL) =>
+    href.startsWith(origin) && !/^\/(api|assets|media)\//.test(pathname);
+  await context.route(isPage, async (route, request) => {
+    const isLeftOver = ({ name }: { name: string }) => name.startsWith("__session");
+    if (state.account || !(await context.cookies(origin)).some(isLeftOver)) return route.continue();
+    await context.clearCookies({ name: /^__session/ });
+    return route.fulfill({ status: 307, headers: { location: request.url() } });
+  });
+
   // X's own page, and Clerk's address that it leads back to.
   await context.route(`${X}**`, (route) =>
     route.fulfill({
