@@ -14,41 +14,37 @@ A social site where nothing goes out now. You write a post and people read it a 
   <img src="docs/pictures/phone-light.webp" alt="Three phones: choosing a day for a post, the post on its way with a line from today to that day, and someone’s post that went out six months after it was written.">
 </picture>
 
-It is an experiment, and there is no official site. Take it, run it, change it.
+It is an experiment, with no official site, and it doesn’t take contributions. Fork it and make it yours.
 
-- **Try it** on your own machine with sample people and posts: two commands, below.
-- **Put it on the internet**, on a server of your own with one command, or on Railway: [docs/deploy.md](docs/deploy.md).
-- **Read how it works**, from pressing Post to the feed a month later: [docs/how-it-works.md](docs/how-it-works.md).
-- **Take part**: [CONTRIBUTING.md](CONTRIBUTING.md).
+- [Run it on a server](docs/deploy.md)
+- [How it works](docs/how-it-works.md)
 
-It has what you know from X: feeds, threads, photos, videos, polls, quotes, lists, search, live updates and keyboard shortcuts. It is built with TanStack Start, React with its compiler, oRPC and one Postgres database, which is also the queue, the search and the live channel.
+It has what you know from X: threads, photos, videos, polls, quotes, lists, search and live updates. Built with TanStack Start, React, oRPC and Postgres.
 
 ## Try it
 
-You need [Vite+](https://viteplus.dev) (`vp`), which brings the right Node and pnpm, and Docker, for the database.
+You need [Vite+](https://viteplus.dev) (`vp`) and Docker.
 
 ```sh
 vp install
 vp run dev
 ```
 
-Open http://localhost:3000 and sign in as any of the sample people, or as someone new. Nothing needs an account or a key.
-
-The menu at the bottom left has **Local tools**, to be someone else. There is no way to skip the wait, not even here. The sample people have posts waiting too, and the first ones go out within minutes.
+Open http://localhost:3000 and sign in as any of the sample people. No account or key needed. Their first waiting posts go out within minutes.
 
 ### On a phone
 
-The site only listens to your own machine, because the local tools let anyone be anyone. To open it on your other devices, and only there, use [Tailscale](https://tailscale.com):
+The site only listens to your own machine, because anyone who opens it can sign in as anyone. To reach it from your other devices, use [Tailscale](https://tailscale.com):
 
 ```sh
 tailscale serve --bg --https=8443 3000
 ```
 
-It prints an `https://` address, which is also what adding the site to the home screen needs. `tailscale serve --https=8443 off` ends it.
+`tailscale serve --https=8443 off` ends it.
 
 ### Several copies
 
-All checkouts on a machine share one Postgres and one database. To give a checkout its own, or when port 54330 is taken, write this in two files that Git ignores:
+All checkouts share one database. To give one its own, or when port 54330 is taken:
 
 ```sh
 # .env
@@ -65,7 +61,7 @@ Postgres runs until `docker compose down`.
 
 ## Scripts
 
-|                      |                                                                                                      |
+| Command              | What it does                                                                                         |
 | -------------------- | ---------------------------------------------------------------------------------------------------- |
 | `vp run dev`         | Database, sample data and the site, which follows your edits                                         |
 | `vp run check`       | Format, lint and types. `vp check --fix` repairs what it can                                         |
@@ -77,27 +73,6 @@ Postgres runs until `docker compose down`.
 | `vp run db:types`    | Types for the tables, after a change in `migrations`                                                 |
 | `vp run api`         | Writes down what is new in the API, after a change in `src/shared/contract.ts`                       |
 
-## Folders
-
-|                                    |                                                                                              |
-| ---------------------------------- | -------------------------------------------------------------------------------------------- |
-| `src/shared`                       | What the server and every client agree on: the API, dates, text                              |
-| `src/server`                       | Database, publishing, uploads, sign-in, the API                                              |
-| `src/routes`                       | Addresses, and what each of them loads                                                       |
-| `src/shell`                        | The frame around every page                                                                  |
-| `src/features`                     | The screens, by subject                                                                      |
-| `src/ui`                           | Buttons, menus, dialogs, icons                                                               |
-| `src/state`                        | What outlives a page: drafts, theme, the composer                                            |
-| `src/lib`                          | What people do to posts, people and lists, the cache, the API client, browser helpers        |
-| `migrations`                       | The tables, in plain SQL                                                                     |
-| `sample`                           | The people and posts it comes with, all of them invented                                     |
-| `test`, `e2e`                      | Tests that need the whole server, and tests in a browser. Others stand beside what they test |
-| `deploy`, `Dockerfile`, `.railway` | How it gets onto a server                                                                    |
-
-How things are done here is in [AGENTS.md](AGENTS.md).
-
 ## Licence
 
-[MIT](LICENSE), for everything written here. The rules for links, mentions and hashtags in `src/shared/text.ts` follow twitter-text ([Apache 2.0](LICENSES/Apache-2.0.txt)). The fonts are under the [Open Font License](src/assets/fonts/OFL.txt). The sample photos are in the public domain, and [CREDITS.md](sample/CREDITS.md) says who took them.
-
-Created in [T3 Code](https://t3.codes).
+[MIT](LICENSE), except the [fonts](src/assets/fonts/OFL.txt), the [sample photos](sample/CREDITS.md) and the [text rules from twitter-text](LICENSES/Apache-2.0.txt).

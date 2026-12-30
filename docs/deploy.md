@@ -15,7 +15,7 @@ There are two ways, and both run the same thing: on [a server of your own](#on-a
 ## Clerk
 
 > [!NOTE]
-> These steps follow Clerk’s documentation, but signing in was only tested with a stand-in for Clerk, never with real keys. If something is wrong, please open an issue.
+> These steps follow Clerk’s documentation, but signing in was only tested with a stand-in for Clerk, never with real keys.
 
 Do this first, because the site doesn’t start without Clerk’s keys. All of it is in the [Clerk Dashboard](https://dashboard.clerk.com).
 
@@ -95,7 +95,7 @@ At the end it says where the site runs. The site starts again by itself after a 
 ## On Railway
 
 > [!NOTE]
-> These steps follow Railway’s documentation, and the image is tested, but nobody has walked all of this way yet. If a step is wrong, please open an issue.
+> These steps follow Railway’s documentation, and the image is tested, but nobody has walked all of this way yet.
 
 On your own computer you need [Vite+](https://viteplus.dev) and the [Railway CLI](https://docs.railway.com/cli). In your copy of this repository:
 
@@ -162,7 +162,7 @@ docker compose exec web node scripts/moderate.mjs reports          # on a server
 railway ssh --service web -- node scripts/moderate.mjs reports     # on Railway
 ```
 
-|                                 |                                                                                                                                                           |
+| Command                         | What it does                                                                                                                                              |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `reports`                       | What was reported, the most reported first                                                                                                                |
 | `dismiss <address>`             | Nothing is wrong with it. Its reports go away                                                                                                             |
@@ -216,7 +216,7 @@ Open the database and its tab **Backups**. Choose a schedule: on the Hobby plan 
 
 On a server they are in `deploy/.env`, on Railway in the variables of `web`, and on a developer’s machine in `.env.development.local`. The site looks at them when it starts.
 
-|                                                                                                          |                  |                                                                                                                                                                   |
+| Setting                                                                                                  | Needed?          | What it is                                                                                                                                                        |
 | -------------------------------------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `APP_URL`                                                                                                | Needed           | Where people find the site, such as `https://example.com`. It needs a domain or a subdomain of its own                                                            |
 | `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`                                                              | Needed           | From Clerk’s page **API keys**                                                                                                                                    |

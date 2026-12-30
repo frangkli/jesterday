@@ -12,7 +12,7 @@ A social site like X with one twist: posts, quotes and reposts go out later, nev
 
 ## Where things are
 
-|                  |                                                                                                                             |
+| Folder           | What is in it                                                                                                               |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `src/shared`     | The API contract, the date rules and text parsing. A phone app will use this too: no React, no server code, no browser page |
 | `src/server`     | Queries, publishing, uploads, sign-in                                                                                       |
@@ -36,6 +36,7 @@ From `src/shell` down to `src/lib` each folder may import the ones below it, and
 ## Conventions
 
 - `vp run check` must pass: format, lint and types. Never use `tsrs --fast`, it can miss errors. `vp build` also fails when the React Compiler can't take a component, and says why.
+- Keep documents short. Say a thing once, and leave out what the reader can see or doesn’t need.
 - Comments say why, in plain words. No comment if the code already says it.
 - What people notice, or whoever runs a site, goes into `CHANGELOG.md`, under “Next” until that has a number.
 - Dates cross the API as ISO text. The server decides what time it is.
