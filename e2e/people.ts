@@ -31,4 +31,19 @@ export async function untilAlive(page: Page) {
   await expect(page.getByRole("region", { name: "Notifications" }).or(isWelcome)).toBeAttached();
 }
 
+/** Asks until the answer is twice the same. A page that has just come still draws and puts away. */
+export async function steady<Answer>(ask: () => Promise<Answer>) {
+  const answers: Answer[] = [];
+  await expect
+    .poll(
+      async () => {
+        answers.push(await ask());
+        return answers.length > 1 && answers.at(-1) === answers.at(-2);
+      },
+      { intervals: [200] },
+    )
+    .toBe(true);
+  return answers.at(-1)!;
+}
+
 export const postsOf = (page: Page) => page.getByRole("main").locator("article[data-post]");

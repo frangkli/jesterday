@@ -63,7 +63,7 @@ export async function sessionToken() {
 }
 
 const PLACE = "came-from";
-const LeftPage = z.object({ href: z.string(), key: z.string() });
+const LeftPage = z.object({ href: z.string(), key: z.string(), top: z.number() });
 
 /** Remembers where someone was when an action led them to the sign-in page. */
 export function rememberPlace(router: AnyRouter) {
@@ -71,7 +71,7 @@ export function rememberPlace(router: AnyRouter) {
     if (fromLocation && fromLocation.pathname !== "/sign-in" && toLocation.pathname === "/sign-in")
       tabStorage.write(
         PLACE,
-        JSON.stringify({ href: fromLocation.href, key: pageKey(fromLocation) }),
+        JSON.stringify({ href: fromLocation.href, key: pageKey(fromLocation), top: scrollY }),
       );
   });
 }
@@ -85,4 +85,26 @@ export function returnToPlace() {
   if (history.state || left?.href !== location.pathname + location.search) return;
   tabStorage.remove(PLACE);
   continueAs(left.key);
+  holdPlace(left.top);
+}
+
+/** By this long after a page has loaded, all that came with it is drawn. */
+const SETTLED_MS = 1000;
+
+/**
+ * The router scrolls once, as soon as the page is alive. Until its posts have come the page can be too
+ * short for that, and its height goes on changing. Whoever does something meanwhile stays where they are.
+ */
+function holdPlace(top: number) {
+  const held = new AbortController();
+  const { signal } = held;
+  const letGo = () => held.abort();
+  const observer = new ResizeObserver(() => scrollTo({ top, behavior: "instant" }));
+  observer.observe(document.documentElement);
+  signal.addEventListener("abort", () => observer.disconnect());
+  for (const act of ["wheel", "touchmove", "pointerdown", "keydown"])
+    addEventListener(act, letGo, { passive: true, signal });
+  const letGoSoon = () => setTimeout(letGo, SETTLED_MS);
+  if (document.readyState === "complete") letGoSoon();
+  else addEventListener("load", letGoSoon, { signal });
 }
